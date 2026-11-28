@@ -123,11 +123,85 @@ def test_nuclear_gram_rejects_unrepresentable_sensitivity(norm, error):
         make_np_gram(domain, dp.symmetric_distance(), dp.nuclear_distance())
 
 
-def test_nuclear_gram_scalar_substitution():
-    domain = dp.numpy.array2_domain(
-        num_columns=1, size=2, T=float, norm=2.0, p=2, nan=False
+def test_np_gram_frobenius_substitution_sensitivity():
+    norm = 2.0
+    fixed = dp.numpy.array2_domain(
+        num_columns=2, size=3, T=float, norm=norm, p=2, nan=False
     )
-    trans = make_np_gram(domain, dp.symmetric_distance(), dp.nuclear_distance())
-    assert trans.map(1) == 0.0
-    assert trans.map(2) == 4.0
-    assert trans.map(4) == 8.0
+    metric = dp.symmetric_distance()
+    trans = make_np_gram(fixed, metric, output_metric=dp.l2_distance(T=float))
+    assert trans.output_metric == dp.l2_distance(T=float)
+    assert trans.map(1) == 0
+    assert trans.map(2) >= np.sqrt(2) * norm**2
+    assert trans.map(2) < 2 * norm**2
+
+    x = np.array([norm, 0.0])
+    y = np.array([0.0, norm])
+    delta = np.outer(x, x) - np.outer(y, y)
+    assert np.linalg.norm(delta, ord="fro") <= trans.map(2)
+
+    unsized = dp.numpy.array2_domain(num_columns=2, T=float, norm=norm, p=2, nan=False)
+    generic = make_np_gram(unsized, metric, output_metric=dp.l2_distance(T=float))
+    assert generic.map(2) == 2 * norm**2
+
+
+def test_np_gram_l1_row_bound():
+    metric = dp.symmetric_distance()
+    domain = dp.numpy.array2_domain(
+        num_columns=3, size=2, T=float, norm=2.0, p=1, nan=False
+    )
+    frobenius = make_np_gram(domain, metric, dp.l2_distance(T=float))
+    nuclear = make_np_gram(domain, metric, dp.nuclear_distance())
+    assert frobenius.map(2) == pytest.approx(4 * np.sqrt(2))
+    assert nuclear.map(2) == 8
+    X = np.array([[2.0, 0, 0], [0, 2.0, 0]])
+    np.testing.assert_array_equal(frobenius(X), X.T @ X)
+    assert frobenius.output_domain.member(frobenius(X))
+
+
+def test_np_gram_rejects_unrecognized_output_metric():
+    domain = dp.numpy.array2_domain(num_columns=2, T=float, norm=1.0, p=2, nan=False)
+    with pytest.raises(ValueError, match="output_metric"):
+        make_np_gram(
+            domain, dp.symmetric_distance(), output_metric=dp.absolute_distance(T=float)
+        )
+
+
+@pytest.mark.parametrize("p", [1, 2])
+def test_np_gram_scalar_substitution_exact_for_all_output_metrics(p):
+    radius = 2.0
+    domain = dp.numpy.array2_domain(
+        num_columns=1, size=2, T=float, norm=radius, p=p, nan=False
+    )
+    metric = dp.symmetric_distance()
+    x = np.array([[radius], [0.0]])
+    y = np.zeros((2, 1))
+    for output_metric in (
+        dp.l2_distance(T=float),
+        dp.nuclear_distance(),
+    ):
+        trans = make_np_gram(domain, metric, output_metric=output_metric)
+        assert trans.map(1) == 0
+        assert trans.map(2) == radius**2
+        assert trans.map(4) == 2 * radius**2
+        assert trans(x)[0, 0] - trans(y)[0, 0] == radius**2
+
+
+@pytest.mark.parametrize("norm", [2.0, 1e154, 1.2e154])
+def test_np_gram_frobenius_overflow_with_strict_numpy_errors(norm):
+    domain = dp.numpy.array2_domain(
+        num_columns=2, size=2, T=float, norm=norm, p=2, nan=False
+    )
+    with np.errstate(over="raise"):
+        if norm == 1.2e154:
+            with pytest.raises(ValueError, match="Frobenius replacement sensitivity"):
+                make_np_gram(domain, dp.symmetric_distance(), dp.l2_distance(T=float))
+        else:
+            trans = make_np_gram(
+                domain, dp.symmetric_distance(), dp.l2_distance(T=float)
+            )
+            expected = np.nextafter(np.sqrt(2.0) * (norm * norm), np.inf)
+            assert np.isfinite(trans.map(2))
+            assert trans.map(2) == expected
+            assert trans.map(1) == 0
+        assert np.geterr()["over"] == "raise"
