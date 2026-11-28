@@ -30,6 +30,8 @@ Latest polynomial checkpoint: [minimal quadratic score workloads and direct firs
 
 Latest dynamic-panel checkpoint: [shared lag differences and exact sensitivity](DYNAMIC_PANEL.md).
 
+Latest dynamic inference checkpoint: [noise-aware GMM and predictable-score inference](NOISE_AWARE_GMM.md).
+
 ## 1. One-way fixed effects: exact joint sensitivity geometry
 
 For each group let Z comprise bounded rows z=(x,y). Eliminate its
