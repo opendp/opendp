@@ -14,6 +14,8 @@ Latest follow-up: [block innovations, sharp period bound and review dispositions
 
 Newer checkpoint: [fixed occupancy replacement and contact slack](FIXED_OCCUPANCY.md).
 
+Latest checkpoint: [entire-person addition, exact spectral sensitivity and compressed time Gram](PERSON_ADDITION.md).
+
 ## 1. One-way fixed effects: exact joint sensitivity geometry
 
 For each group let Z comprise bounded rows z=(x,y). Eliminate its
