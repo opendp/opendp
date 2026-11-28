@@ -415,3 +415,26 @@ or real-data validation. Review rechecked: no new stable IDs;
 XREV-005/007 dispositions refined, no review/sibling changes.
 Next: multivariate smoothness/dimension regimes, overlap estimands,
 public causal data and higher-order remainder mitigation.
+
+## Projected higher-order correction checkpoint
+
+[HIGHER_ORDER.md](HIGHER_ORDER.md) derives a split-product AIPW bias
+correction with an exact cubic remainder, projection-tail error and
+conditional product variance. The pure Gaussian interaction scales
+as k^3/(n^4*rho_C^2) for the bounded cosine basis. At rho_C~1/n,
+k=o(n^1/3) can suffice for the correction variance under stronger
+nuisance-norm rates and projection conditions; these rates are not
+established for a general learner. [higher-order.mjs](higher-order.mjs)
+and higher-order-{1024,8192}.json record 960 datasets, 11,520
+estimates: correction reduces population bias but worsens average
+private MSE in every n,p,rho group tested. Fixed public reference
+sizes, known uniform X distribution, and held-out training are
+explicit restrictions. Cubic identity, sensitivity and stable
+deletion checks passed. No corrected-estimator interval claim.
+Review XREV-008 through XREV-013 addressed in the note, including
+minimal local statistics, an obstruction to free correlated basis
+extensions, affine inference and cluster contracts, and a bounded
+mean-ratio bet mapping. No production or sibling changes.
+Next: overlap-weighted estimands, multivariate nuisances, public
+causal data, and improved correction only in genuinely bias-dominated
+regimes. Retain first-order DML as the current practical baseline.
