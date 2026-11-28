@@ -1,0 +1,46 @@
+# Incremental review log
+
+2026-11-28 initial pass. Exact heads observed; subsequent passes should compare against these, not reread unchanged material. "Reviewed" below means the specified documents, not the entire branch or its code.
+
+| Branch | Head observed | Material inspected / status |
+|---|---|---|
+| wishart-literature-benchmarks | f8f11a21cf879499f1197b40c73f939349f72bdb | DESIGN_FRONTIER.md, gaussian-mixed-effects/MAJORIZATION.md; initial foundation review; underlying proofs and code not comprehensively reviewed |
+| time-series-moment-benchmarks | b5b569df5f7fe8f47852c9ebe8601969f14e8fc3 | time-series-moments/README.md, coordinate-scores/README.md, compact-scores/README.md; sharpened lag-only result |
+| glm-moment-benchmarks | 209b57682fe2d30194b3aea519c156fda55bfbfd | glm/THEORY.md initial excerpt; parity, slack and dimension; remaining harmonic/weighted studies pending |
+| survival-regression-benchmarks | 188f3dfee84db1ca06cbd574d115df35efa50ab8 | survival/GEOMETRY.md initial excerpt; endpoints and saturation; workload and interval studies pending |
+| structured-sparse-regression-benchmarks | 0e49c1921671ddae9122d9acc925407beb2b7b0d | structured-sparse/GEOMETRY.md initial excerpt; quotient, categorical incidence; contrasts pending |
+| semiparametric-causal-benchmarks | a24213d2d45c2640c018d8b309db02663f1fb193 | semiparametric-causal/README.md initial excerpt; nuisance remainder, fold accounting, deficit geometry; remaining sections pending |
+| panel-fixed-effects-benchmarks | 432d8745f09a60a346b4fe87db825d11d1d6921e | head only; not reviewed |
+| robust-quantile-regression-benchmarks | f8f11a21cf879499f1197b40c73f939349f72bdb | same observed head as Wishart; no separate content reviewed |
+
+Weighted-survey-regression-benchmarks and generalized-mixed-effects-benchmarks were not returned in the initial benchmark branch search; existence not conclusively checked. Literature pointers in THEORY.md. No numerical benchmarks or native integration tests run; initial results are analytical. No changes to other branches. Review branch starts from main (4549351bcd3a877412d8b6fdf41500372d241705) to keep independent notes isolated from evolving research stacks.
+
+## Second pass — 2026-11-28
+
+| Branch | Head observed | Changes / coverage |
+|---|---|---|
+| glm-moment-benchmarks | 216970fa1db5a624c68ab61407aaff23d4ff2a35 | REVIEW.md reviewed; sharp trace boundary and radial generalization; harmonic/weighted revisions not reviewed |
+| panel-fixed-effects-benchmarks | d226cc8bb0ade9ee31e12ed0767529a572f9c7ee | README.md and BLOCK_INNOVATIONS.md reviewed; explicit user-block formula and local workload gap; benchmark code not reviewed |
+| semiparametric-causal-benchmarks | 9bc3de85bd819d36f06ed428e8d27f8d42e3016c | README.md relevant sections and SCORE_VARIANCE.md reviewed; latest reuse.mjs identified, not inspected; added inference note |
+| robust-quantile-regression-benchmarks | 92ef739fdb84e8c69be3bff4a87c475d439b5e72 | python/benchmarks/robust-quantile-regression/README.md reviewed; local_comparison.py identified, not inspected |
+| survival-regression-benchmarks | 188f3dfee84db1ca06cbd574d115df35efa50ab8 | unchanged head; WORKLOAD.md newly reviewed, existing certificate and tree/GLS reversal |
+| wishart-literature-benchmarks | f8f11a21cf879499f1197b40c73f939349f72bdb | unchanged; no additional review |
+| time-series-moment-benchmarks | b5b569df5f7fe8f47852c9ebe8601969f14e8fc3 | unchanged; no additional review |
+| structured-sparse-regression-benchmarks | 0e49c1921671ddae9122d9acc925407beb2b7b0d | unchanged; no additional review |
+
+Direct ref checks for weighted-survey-regression-benchmarks and generalized-mixed-effects-benchmarks returned 404; not available under those names at this checkpoint. No confirmed mathematical defects found in reviewed material. Added two analytical notes; one independently checked by 500,000 paired simulated Gaussian draws, no native tests. No other branch modified.
+
+## Third pass — 2026-11-28
+
+| Branch | Head observed | Coverage |
+|---|---|---|
+| survival-regression-benchmarks | 91838155deb99d3bcd99610175f9d72c082d4171 | REVIEW.md reviewed; exposure/optimization changes identified, not independently reviewed |
+| glm-moment-benchmarks | 9b718aaf22c9b2172218de09819e4a49ed89af58 | LOCAL.md inspected; radius/harmonic changes and code not fully reviewed |
+| panel-fixed-effects-benchmarks | 0099f6775c2656b60160cc334f5970b83c1a6b3d | README index and file list inspected; FIXED_OCCUPANCY and PERSON_ADDITION not yet reviewed |
+| robust-quantile-regression-benchmarks | 15900eb8cc842b512c5c8af0ba24b0c9705001e2 | head and residual_moments.py identified; no substantive review of new code |
+| semiparametric-causal-benchmarks | 58cc320ddc636f08965f554a91d2a8f1b41901c0 | head and ate.mjs identified; no substantive review of new code |
+| wishart-literature-benchmarks | f8f11a21cf879499f1197b40c73f939349f72bdb | unchanged |
+| time-series-moment-benchmarks | b5b569df5f7fe8f47852c9ebe8601969f14e8fc3 | unchanged |
+| structured-sparse-regression-benchmarks | 0e49c1921671ddae9122d9acc925407beb2b7b0d | unchanged |
+
+Weighted survey and generalized mixed-effects branch refs again returned 404. Added independent PSD reconstruction theory and 20,000 paired draws per dimension (36 cells); reran previous two-bin check with 500,000 paired draws and reproduced the recorded results. No native tests, no other branch modified, no confirmed defects in reviewed material. Literature connection to statistical dimension and trace-aware private covariance cited in note. Prioritize substantive independent research, not catching every moving head.
