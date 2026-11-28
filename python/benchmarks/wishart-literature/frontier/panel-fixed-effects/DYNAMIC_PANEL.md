@@ -134,14 +134,10 @@ decoded adjacent score coordinates, which matters for GMM weighting.
 
 For uncollapsed instruments, write P_{s,t}=y_s (y_t-y_{t-1})
 for 0<=s<t<=T-1. Every required product is either P_{s,t}
-or P_{s,t-1} with t>=s+2. Their union is the full triangle
-(except for the vacuous case T<3). The separate naive release has
-(T-1)(T-2) entries; the triangle has T(T-1)/2 entries.
-For T>=4 it is no larger, strictly smaller for T>4.
-Correction: the full triangle actually includes P_{T-2,T-1},
-which neither workload uses (no later equation), so omit it.
-The resulting T(T-1)/2-1 coordinates are strictly fewer for
-T>=4; equal for T=3. Each bound is 2R^2, simultaneously
+or P_{s,t-1} with t>=s+2. Their union is the triangle except P_{T-2,T-1},
+which neither workload uses (no later equation). The separate
+naive release has (T-1)(T-2) entries. The shared triangle has
+T(T-1)/2-1 coordinates, strictly fewer for T>=4; equal for T=3. Each bound is 2R^2, simultaneously
 attained, giving exact squared sensitivity 4R^4 times the
 number of retained products. Triangle products are linearly
 independent as quadratic polynomials (each fixed s is a
@@ -262,6 +258,17 @@ all-lag configurations. This is evidence against using raw
 covariance dominance as a sufficient justification for a
 nonlinear estimator design. No claim about optimal reconstruction.
 Full JSON is generated locally by the executed script.
+
+At beta_ref=.7 and all lags, the exact minimal-strategy diagonal
+score-variance optimum divided by the direct diagonal optimum is
+.8603, .6768, .5929, .5534 for T=8,16,32,64 respectively (one lag:
+ratio one). Thus improved linear risk is much larger than the
+observed coefficient-risk gain. From the executed JSON, median
+configuration population MSE for beta=.3 is .000532 nonprivate,
+.08084 direct isotropic, .06349 minimal diagonal; for beta=.85
+it is .001403, .43489, .43417 respectively. These are medians
+of MSEs, not paired ratios. The near-unit-root setting is notably
+harder for these mechanisms at the stated public bounds.
 
 Potential generality: shared shifted-window cross-products with
 boundary correction may apply to lagged IV, finite-difference
