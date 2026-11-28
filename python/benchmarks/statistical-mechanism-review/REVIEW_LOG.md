@@ -44,3 +44,18 @@ Direct ref checks for weighted-survey-regression-benchmarks and generalized-mixe
 | structured-sparse-regression-benchmarks | 0e49c1921671ddae9122d9acc925407beb2b7b0d | unchanged |
 
 Weighted survey and generalized mixed-effects branch refs again returned 404. Added independent PSD reconstruction theory and 20,000 paired draws per dimension (36 cells); reran previous two-bin check with 500,000 paired draws and reproduced the recorded results. No native tests, no other branch modified, no confirmed defects in reviewed material. Literature connection to statistical dimension and trace-aware private covariance cited in note. Prioritize substantive independent research, not catching every moving head.
+
+## Fourth pass — 2026-11-28
+
+| Branch | Head observed | Coverage |
+|---|---|---|
+| glm-moment-benchmarks | 1891cc8aba4d308c78474e973e93ba714f31a590 | INFERENCE.md inspected; new Poisson work and implementation not reviewed |
+| survival-regression-benchmarks | a5b1efe7e6599e054ac6e6ded089bef04993dbc3 | INFERENCE.md inspected; other new notes and code not reviewed |
+| panel-fixed-effects-benchmarks | 8a3b79ac37b00ef90207d66f00e569a2d420a64f | head and cohort-time checkpoint title observed, no further review |
+| robust-quantile-regression-benchmarks | aebde70dc887c2668b10ff3e97979713474a733e | head and joint scale checkpoint title observed, no further review |
+| semiparametric-causal-benchmarks | c484c25c0ceadf1646c2ca0e8ebcd87c1939cbe2 | head and inference refinement title observed, code not reviewed |
+| wishart-literature-benchmarks | f8f11a21cf879499f1197b40c73f939349f72bdb | unchanged; gaussian-iv-gmm and iv-adaptive README inference sections newly reviewed |
+| time-series-moment-benchmarks | b5b569df5f7fe8f47852c9ebe8601969f14e8fc3 | unchanged |
+| structured-sparse-regression-benchmarks | 0e49c1921671ddae9122d9acc925407beb2b7b0d | unchanged |
+
+Weighted survey and generalized mixed-effects refs again returned 404. Executed bounded Bernoulli confidence-length calculations, eight configurations, no simulation or native integration. Re-executed previous PSD reconstruction and two-bin experiments; values matched recorded precision. No confirmed mathematical defects found in inspected material. Per user direction, append a new commit for this and future research passes rather than amending; this exception applies only to the review branch. No sibling branches modified.

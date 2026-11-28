@@ -63,3 +63,12 @@ All source paths below are relative to python/benchmarks/wishart-literature/. Fu
 - Uncertainty: practical benefit under realistic trace caps and downstream inference; no production numerical certification.
 
 Survival REVIEW.md at 91838155deb99d3bcd99610175f9d72c082d4171 records XREV-001 as already addressed for its marked-histogram workload (its own dual is the same certificate after scalar normalization), XREV-002 not applicable, XREV-003 consistent with its existing exact slack identity. This is scoped disposition, not a requirement to adopt the review framework elsewhere.
+
+## XREV-007 — identification-aware confidence-set lower bounds
+
+- Target: Wishart IV/GMM and adaptive IV (f8f11a21cf879499f1197b40c73f939349f72bdb), optionally GLM (1891cc8aba4d308c78474e973e93ba714f31a590), survival (a5b1efe7e6599e054ac6e6ded089bef04993dbc3), causal and panel inference.
+- Priority: high (reviewer interest). Status: Open. Type: optional diagnostic / independent research.
+- Sources: frontier/gaussian-iv-gmm/README.md, frontier/iv-adaptive/README.md, frontier/glm/INFERENCE.md, frontier/survival/INFERENCE.md.
+- Finding: [IDENTIFICATION.md](IDENTIFICATION.md) combines classical optimal testing and expected-length identities to separate nonprivate identification limits, private experiment limits and test conservatism; includes exact bounded Bernoulli example and nuisance extension. A Gaussian-corrected latent likelihood ratio need not be the actual observed-data likelihood ratio.
+- Optional application: compare with a nonprivate honest-test baseline and, for tractable parametric submodels, the exact noisy-statistic experiment. A small gap in one model is not a stopping rule for other model classes. Reviewer will investigate independently; no required changes to existing tests.
+- Uncertainty: general nuisance/sampling models, likelihood tractability, uniform rather than pointwise optimality, and numerical certification.

@@ -68,3 +68,5 @@ No empirical claim is made. The threshold is already implicit in the compact-sco
 - [PRIVATE_COUNT_INFERENCE.md](PRIVATE_COUNT_INFERENCE.md): Gaussian correction for private count bias penalties, and foldwise inference from reusable sufficient statistics under explicit independence and sampling assumptions.
 
 - [PSD_RECONSTRUCTION.md](PSD_RECONSTRUCTION.md): exact trace/traceless Pareto family, zero-boundary limit, nonzero-rank tangent risk obstruction, and a distinct worst-case Frobenius optimum under fixed Gaussian releases with PSD projection.
+
+- [IDENTIFICATION.md](IDENTIFICATION.md): exact testing-based expected confidence-set measure lower bounds, nuisance geometry, Gaussian coupling bound, and a finite-sample bounded Bernoulli benchmark separating identification and privacy noise.
