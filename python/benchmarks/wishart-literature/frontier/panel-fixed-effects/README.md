@@ -18,6 +18,8 @@ Latest checkpoint: [entire-person addition, exact spectral sensitivity and compr
 
 Latest geometry checkpoint: [sharp block sensitivity, time contrast amplification and balanced count encoding](PARTIAL_GEOMETRY.md).
 
+Latest event-study checkpoint: [cohort-time contrasts and optimal Gaussian workloads](EVENT_STUDY.md).
+
 ## 1. One-way fixed effects: exact joint sensitivity geometry
 
 For each group let Z comprise bounded rows z=(x,y). Eliminate its
