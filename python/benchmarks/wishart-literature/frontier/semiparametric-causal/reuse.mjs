@@ -116,4 +116,26 @@ function run(){
  }
  return {seed:839172,reps,results};
 }
-fs.writeFileSync('reuse-results.json',JSON.stringify(run(),null,2)+'\n');
+function test(){
+ for(const K of [2,4])for(const g of [4,16]){
+  const {raw,rows}=dataset(257,K,g,.05,true);
+  const z=raw.map(f=>f.map(r=>r.map(()=>normal())));
+  const noisy=perturb(raw,z,.3),f=fit(noisy,K,g),v=getMoments(raw,f);
+  let reference=[0,0,0,0];const b=bounds(f);
+  for(const row of rows){
+   const p=f[row.f][row.x],u=row.d-p.m;
+   const a=u*u,s=u*(row.y-p.l)/L,w=p.h1-p.h0+(row.d?(row.y-p.h1)/p.e:-(row.y-p.h0)/(1-p.e));
+   reference[0]+=a;reference[1]+=s;reference[2]+=w;reference[3]++;
+   if(a*a+s*s>b.plr+1e-12||Math.abs(w)>b.ate+1e-12)throw Error("sensitivity");
+  }
+  if(v.some((x,i)=>Math.abs(x-reference[i])>1e-9))throw Error("decode");
+  const row=rows[0],q=raw[row.f][row.x];q[2*row.d]--;q[2*row.d+1]-=row.y/R;
+  const diff=getMoments(raw,f).map((x,i)=>v[i]-x);
+  const p=f[row.f][row.x],u=row.d-p.m;
+  const expected=[u*u,u*(row.y-p.l)/L,p.h1-p.h0+(row.d?(row.y-p.h1)/p.e:-(row.y-p.h0)/(1-p.e)),1];
+  if(diff.some((x,i)=>Math.abs(x-expected[i])>1e-9))throw Error("deletion");
+ }
+ return "4 decoder/deletion/bound checks passed";
+}
+if(process.argv.includes('--test')) console.log(test());
+else fs.writeFileSync('reuse-results.json',JSON.stringify(run(),null,2)+'\n');
