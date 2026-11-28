@@ -24,6 +24,8 @@ Latest inference checkpoint: [cluster-level score moments and finite-sample coho
 
 Latest score-compression checkpoint: [exact shifted-ball directional score geometry and inference diagnostics](SCORE_COMPRESSION.md).
 
+Latest joint-score checkpoint: [selected-column PSD geometry and unknown-nuisance inference](MULTI_SCORE.md).
+
 ## 1. One-way fixed effects: exact joint sensitivity geometry
 
 For each group let Z comprise bounded rows z=(x,y). Eliminate its
