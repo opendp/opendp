@@ -22,6 +22,10 @@ For common residual r and levels tau_j, score a_j=tau_j-I{r<0}, with a common ti
 
 Structured local coefficient MSE beats independent in 36/40 cells, 32-step gradient in 12/40, continued pilot in 8/40. Curvature MSE ratio exactly 2/3 using coupled noise; contrast approximately 1/3. Example median n=400 d=16 mean over five designs: independent .3010, structured .2864, continuation .1507. At n=2000 d=4: .0215, .0215, .0220. These are exploratory, not tuned strong baselines. Curvature and meat release benefits inference but meat is unused in this point-estimation experiment; a score-and-curvature-only release is an essential next baseline. A dense curvature matrix has typical spectral noise O(sqrt(d)/sqrt(rho)) versus population curvature scaling n/d in isotropic unit-norm design, suggesting n >> d^(3/2)/sqrt(rho) for reliable inversion. The floor and trust radius are public heuristics.
 
+## Latest checkpoint
+
+[LOCAL_GEOMETRY.md](LOCAL_GEOMETRY.md) records XREV-001–003 dispositions, exact isotropic score/curvature workload optimality, free complementary Gram and meat information, and the paired Huber Newton/IRLS comparison (`local_comparison.py`). Resume with ordered quantile pilot intervals and scale estimation. The earlier next steps below remain outstanding where not addressed.
+
 ## Next
 
 Derive score-only, score-curvature-only and IRLS weighted moment alternatives; compare objective perturbation and tuned gradient methods. Quantile density smoothing bias and score inversion, joint quantiles with ordered pilots, scale calibration with bounded residual indicators, public datasets and held-out prediction/calibration/coverage. For inference distinguish privacy noise from sampling and pilot dependence. Do not force all objectives into moment releases.
