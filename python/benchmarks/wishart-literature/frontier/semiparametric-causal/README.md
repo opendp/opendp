@@ -355,3 +355,22 @@ mathematical result, not yet a coverage benchmark. Review files have
 no new IDs; the private-count penalty correction may generalize to
 other bounded mean scores. Next: practical nuisance-error certificates,
 coverage and continuous inference inversion, then public causal data.
+
+## Finite-sample nuisance certificate checkpoint
+
+[INFERENCE.md](INFERENCE.md) derives simultaneous nuisance confidence
+boxes from the existing private training statistics (no extra privacy),
+exact signed multiaffine bias bounds over those boxes, and foldwise
+Gaussian-corrected inference using reusable quadratic cell statistics.
+[inference.mjs](inference.mjs) and [inference-results.json](inference-results.json)
+compare direct vs reusable certified e-tests, oracle/naive diagnostics
+and pilot-only intervals on 1,440 datasets. All accepted the true
+parameter, but certified widths remain very conservative, and reuse
+slightly improves widths in this fixed-small-G regime. Widths are grid
+hulls, not continuous confidence intervals. Known public category masses
+and correct conditional category representation are essential assumptions.
+Review XREV-005 accepted and implemented; XREV-004 deferred for inference
+because nonlinear repair invalidates the simple Gaussian correction.
+Prior dispositions unchanged. Next improve nuisance joint confidence
+regions and compare direct projection, unknown category masses and
+asymptotic intervals. No production or sibling changes.
