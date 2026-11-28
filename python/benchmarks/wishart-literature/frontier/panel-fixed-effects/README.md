@@ -12,6 +12,8 @@ that displaces other users is not covered.
 
 Latest follow-up: [block innovations, sharp period bound and review dispositions](BLOCK_INNOVATIONS.md).
 
+Newer checkpoint: [fixed occupancy replacement and contact slack](FIXED_OCCUPANCY.md).
+
 ## 1. One-way fixed effects: exact joint sensitivity geometry
 
 For each group let Z comprise bounded rows z=(x,y). Eliminate its
