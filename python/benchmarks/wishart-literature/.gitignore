@@ -1,0 +1,9 @@
+results.json
+summary.json
+__pycache__/
+floor-results.json
+optimization-results.json
+regression-validation.json
+count-allocation-results.json
+correlated-results.json
+simple-results.json

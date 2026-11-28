@@ -1,0 +1,804 @@
+{
+  "configurations": 36,
+  "replicates": 4000,
+  "fits": 144000,
+  "methods": [
+    "bounded_error_score",
+    "known_proxy_score",
+    "oracle_variance_wald"
+  ],
+  "rows": [
+    {
+      "n": 128,
+      "rho": 0.1,
+      "strength": 0.005,
+      "methods": [
+        {
+          "coverage": 0.998,
+          "unbounded": 0.9775,
+          "median_finite_width": 7.408332376383038
+        },
+        {
+          "coverage": 0.99425,
+          "unbounded": 0.9775,
+          "median_finite_width": 6.884573804493233
+        },
+        {
+          "coverage": 0.99625,
+          "unbounded": 0.0,
+          "median_finite_width": 7.982877813019786
+        }
+      ]
+    },
+    {
+      "n": 128,
+      "rho": 0.1,
+      "strength": 0.03,
+      "methods": [
+        {
+          "coverage": 0.9975,
+          "unbounded": 0.96725,
+          "median_finite_width": 6.885639686080141
+        },
+        {
+          "coverage": 0.99275,
+          "unbounded": 0.96725,
+          "median_finite_width": 6.384606218634939
+        },
+        {
+          "coverage": 0.99525,
+          "unbounded": 0.0,
+          "median_finite_width": 6.85763131341521
+        }
+      ]
+    },
+    {
+      "n": 128,
+      "rho": 0.1,
+      "strength": 0.15,
+      "methods": [
+        {
+          "coverage": 0.997,
+          "unbounded": 0.39375,
+          "median_finite_width": 3.4333799542680308
+        },
+        {
+          "coverage": 0.99175,
+          "unbounded": 0.39375,
+          "median_finite_width": 3.175761180930197
+        },
+        {
+          "coverage": 0.97075,
+          "unbounded": 0.0,
+          "median_finite_width": 1.6675638512637123
+        }
+      ]
+    },
+    {
+      "n": 128,
+      "rho": 0.1,
+      "strength": 0.5,
+      "methods": [
+        {
+          "coverage": 0.997,
+          "unbounded": 0.0,
+          "median_finite_width": 0.7738424890064388
+        },
+        {
+          "coverage": 0.993,
+          "unbounded": 0.0,
+          "median_finite_width": 0.706062542091002
+        },
+        {
+          "coverage": 0.95475,
+          "unbounded": 0.0,
+          "median_finite_width": 0.4875223279093365
+        }
+      ]
+    },
+    {
+      "n": 128,
+      "rho": 1.0,
+      "strength": 0.005,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.77675,
+          "median_finite_width": 7.072760911378539
+        },
+        {
+          "coverage": 0.99375,
+          "unbounded": 0.77675,
+          "median_finite_width": 5.699747395878014
+        },
+        {
+          "coverage": 0.9955,
+          "unbounded": 0.0,
+          "median_finite_width": 6.445346585025181
+        }
+      ]
+    },
+    {
+      "n": 128,
+      "rho": 1.0,
+      "strength": 0.03,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.61325,
+          "median_finite_width": 5.865901101750957
+        },
+        {
+          "coverage": 0.99475,
+          "unbounded": 0.61325,
+          "median_finite_width": 4.649688171663938
+        },
+        {
+          "coverage": 0.99125,
+          "unbounded": 0.0,
+          "median_finite_width": 4.1623247281659435
+        }
+      ]
+    },
+    {
+      "n": 128,
+      "rho": 1.0,
+      "strength": 0.15,
+      "methods": [
+        {
+          "coverage": 0.9995,
+          "unbounded": 0.00125,
+          "median_finite_width": 1.638065212828463
+        },
+        {
+          "coverage": 0.9925,
+          "unbounded": 0.00125,
+          "median_finite_width": 1.2579539236166517
+        },
+        {
+          "coverage": 0.955,
+          "unbounded": 0.0,
+          "median_finite_width": 0.8692328859799323
+        }
+      ]
+    },
+    {
+      "n": 128,
+      "rho": 1.0,
+      "strength": 0.5,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.0,
+          "median_finite_width": 0.4746433935106557
+        },
+        {
+          "coverage": 0.996,
+          "unbounded": 0.0,
+          "median_finite_width": 0.36345027801756985
+        },
+        {
+          "coverage": 0.9505,
+          "unbounded": 0.0,
+          "median_finite_width": 0.26125570054045855
+        }
+      ]
+    },
+    {
+      "n": 128,
+      "rho": 8.0,
+      "strength": 0.005,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.36025,
+          "median_finite_width": 7.971315742988132
+        },
+        {
+          "coverage": 0.99475,
+          "unbounded": 0.36025,
+          "median_finite_width": 5.813189514857987
+        },
+        {
+          "coverage": 0.96375,
+          "unbounded": 0.0,
+          "median_finite_width": 5.52695849068315
+        }
+      ]
+    },
+    {
+      "n": 128,
+      "rho": 8.0,
+      "strength": 0.03,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.24425,
+          "median_finite_width": 5.797923314151078
+        },
+        {
+          "coverage": 0.99525,
+          "unbounded": 0.24425,
+          "median_finite_width": 4.18776374183142
+        },
+        {
+          "coverage": 0.9695,
+          "unbounded": 0.0,
+          "median_finite_width": 3.631521559263523
+        }
+      ]
+    },
+    {
+      "n": 128,
+      "rho": 8.0,
+      "strength": 0.15,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.0,
+          "median_finite_width": 1.4565807020476942
+        },
+        {
+          "coverage": 0.9915,
+          "unbounded": 0.0,
+          "median_finite_width": 1.0484598730605734
+        },
+        {
+          "coverage": 0.9505,
+          "unbounded": 0.0,
+          "median_finite_width": 0.752762779240629
+        }
+      ]
+    },
+    {
+      "n": 128,
+      "rho": 8.0,
+      "strength": 0.5,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.0,
+          "median_finite_width": 0.4375375889948358
+        },
+        {
+          "coverage": 0.9935,
+          "unbounded": 0.0,
+          "median_finite_width": 0.31485881787190184
+        },
+        {
+          "coverage": 0.952,
+          "unbounded": 0.0,
+          "median_finite_width": 0.22709326723621825
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "rho": 0.1,
+      "strength": 0.005,
+      "methods": [
+        {
+          "coverage": 0.999,
+          "unbounded": 0.89825,
+          "median_finite_width": 8.200697648251095
+        },
+        {
+          "coverage": 0.9945,
+          "unbounded": 0.89825,
+          "median_finite_width": 7.339989329852651
+        },
+        {
+          "coverage": 0.999,
+          "unbounded": 0.0,
+          "median_finite_width": 6.924070784936407
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "rho": 0.1,
+      "strength": 0.03,
+      "methods": [
+        {
+          "coverage": 0.9985,
+          "unbounded": 0.5755,
+          "median_finite_width": 4.731885341134772
+        },
+        {
+          "coverage": 0.992,
+          "unbounded": 0.5755,
+          "median_finite_width": 3.9869855915450687
+        },
+        {
+          "coverage": 0.987,
+          "unbounded": 0.0,
+          "median_finite_width": 2.7290828749511187
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "rho": 0.1,
+      "strength": 0.15,
+      "methods": [
+        {
+          "coverage": 0.99925,
+          "unbounded": 0.0,
+          "median_finite_width": 0.9012656263392727
+        },
+        {
+          "coverage": 0.99325,
+          "unbounded": 0.0,
+          "median_finite_width": 0.7368229920750313
+        },
+        {
+          "coverage": 0.9525,
+          "unbounded": 0.0,
+          "median_finite_width": 0.516866155314568
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "rho": 0.1,
+      "strength": 0.5,
+      "methods": [
+        {
+          "coverage": 0.99875,
+          "unbounded": 0.0,
+          "median_finite_width": 0.2638528168405565
+        },
+        {
+          "coverage": 0.993,
+          "unbounded": 0.0,
+          "median_finite_width": 0.21544111656304898
+        },
+        {
+          "coverage": 0.949,
+          "unbounded": 0.0,
+          "median_finite_width": 0.15507443184904404
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "rho": 1.0,
+      "strength": 0.005,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.4685,
+          "median_finite_width": 7.42197777828574
+        },
+        {
+          "coverage": 0.99175,
+          "unbounded": 0.4685,
+          "median_finite_width": 5.531195760285323
+        },
+        {
+          "coverage": 0.972,
+          "unbounded": 0.0,
+          "median_finite_width": 5.345770255144441
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "rho": 1.0,
+      "strength": 0.03,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.109,
+          "median_finite_width": 3.7199343411869585
+        },
+        {
+          "coverage": 0.992,
+          "unbounded": 0.109,
+          "median_finite_width": 2.7142484879005946
+        },
+        {
+          "coverage": 0.96925,
+          "unbounded": 0.0,
+          "median_finite_width": 1.9832582426712229
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "rho": 1.0,
+      "strength": 0.15,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.0,
+          "median_finite_width": 0.7391628509721425
+        },
+        {
+          "coverage": 0.99175,
+          "unbounded": 0.0,
+          "median_finite_width": 0.537817913397594
+        },
+        {
+          "coverage": 0.948,
+          "unbounded": 0.0,
+          "median_finite_width": 0.3870904118137425
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "rho": 1.0,
+      "strength": 0.5,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.0,
+          "median_finite_width": 0.22134232890085542
+        },
+        {
+          "coverage": 0.99425,
+          "unbounded": 0.0,
+          "median_finite_width": 0.16096245182309285
+        },
+        {
+          "coverage": 0.95125,
+          "unbounded": 0.0,
+          "median_finite_width": 0.11612103067737188
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "rho": 8.0,
+      "strength": 0.005,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.19025,
+          "median_finite_width": 8.37976426443937
+        },
+        {
+          "coverage": 0.99375,
+          "unbounded": 0.19025,
+          "median_finite_width": 6.009302080142793
+        },
+        {
+          "coverage": 0.9625,
+          "unbounded": 0.0,
+          "median_finite_width": 5.0818665364235205
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "rho": 8.0,
+      "strength": 0.03,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.03125,
+          "median_finite_width": 3.5382038691756486
+        },
+        {
+          "coverage": 0.99475,
+          "unbounded": 0.03125,
+          "median_finite_width": 2.5243984087552365
+        },
+        {
+          "coverage": 0.9595,
+          "unbounded": 0.0,
+          "median_finite_width": 1.8507708997918184
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "rho": 8.0,
+      "strength": 0.15,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.0,
+          "median_finite_width": 0.7223172469766456
+        },
+        {
+          "coverage": 0.99525,
+          "unbounded": 0.0,
+          "median_finite_width": 0.5154117313522736
+        },
+        {
+          "coverage": 0.95725,
+          "unbounded": 0.0,
+          "median_finite_width": 0.37179547788489187
+        }
+      ]
+    },
+    {
+      "n": 512,
+      "rho": 8.0,
+      "strength": 0.5,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.0,
+          "median_finite_width": 0.21683607621231427
+        },
+        {
+          "coverage": 0.99275,
+          "unbounded": 0.0,
+          "median_finite_width": 0.1547224905250627
+        },
+        {
+          "coverage": 0.9505,
+          "unbounded": 0.0,
+          "median_finite_width": 0.11164185517134317
+        }
+      ]
+    },
+    {
+      "n": 2048,
+      "rho": 0.1,
+      "strength": 0.005,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.60725,
+          "median_finite_width": 6.577765979039488
+        },
+        {
+          "coverage": 0.99275,
+          "unbounded": 0.60725,
+          "median_finite_width": 5.121897466487155
+        },
+        {
+          "coverage": 0.9865,
+          "unbounded": 0.0,
+          "median_finite_width": 5.054147007661159
+        }
+      ]
+    },
+    {
+      "n": 2048,
+      "rho": 0.1,
+      "strength": 0.03,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.005,
+          "median_finite_width": 1.9792461400064114
+        },
+        {
+          "coverage": 0.994,
+          "unbounded": 0.005,
+          "median_finite_width": 1.4827250465326935
+        },
+        {
+          "coverage": 0.96025,
+          "unbounded": 0.0,
+          "median_finite_width": 1.0280220314523953
+        }
+      ]
+    },
+    {
+      "n": 2048,
+      "rho": 0.1,
+      "strength": 0.15,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.0,
+          "median_finite_width": 0.3815671025931654
+        },
+        {
+          "coverage": 0.99325,
+          "unbounded": 0.0,
+          "median_finite_width": 0.28551682325364924
+        },
+        {
+          "coverage": 0.95,
+          "unbounded": 0.0,
+          "median_finite_width": 0.20568932885120783
+        }
+      ]
+    },
+    {
+      "n": 2048,
+      "rho": 0.1,
+      "strength": 0.5,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.0,
+          "median_finite_width": 0.11436368412044676
+        },
+        {
+          "coverage": 0.992,
+          "unbounded": 0.0,
+          "median_finite_width": 0.08553950395560311
+        },
+        {
+          "coverage": 0.9475,
+          "unbounded": 0.0,
+          "median_finite_width": 0.061714771578579825
+        }
+      ]
+    },
+    {
+      "n": 2048,
+      "rho": 1.0,
+      "strength": 0.005,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.22075,
+          "median_finite_width": 7.029269784116256
+        },
+        {
+          "coverage": 0.993,
+          "unbounded": 0.22075,
+          "median_finite_width": 5.0743712261781555
+        },
+        {
+          "coverage": 0.958,
+          "unbounded": 0.0,
+          "median_finite_width": 4.357021846741387
+        }
+      ]
+    },
+    {
+      "n": 2048,
+      "rho": 1.0,
+      "strength": 0.03,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.00025,
+          "median_finite_width": 1.8210223506863326
+        },
+        {
+          "coverage": 0.9945,
+          "unbounded": 0.00025,
+          "median_finite_width": 1.3030985415771374
+        },
+        {
+          "coverage": 0.9505,
+          "unbounded": 0.0,
+          "median_finite_width": 0.9365898808357116
+        }
+      ]
+    },
+    {
+      "n": 2048,
+      "rho": 1.0,
+      "strength": 0.15,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.0,
+          "median_finite_width": 0.36302889533417915
+        },
+        {
+          "coverage": 0.9905,
+          "unbounded": 0.0,
+          "median_finite_width": 0.2597504079999998
+        },
+        {
+          "coverage": 0.951,
+          "unbounded": 0.0,
+          "median_finite_width": 0.1874017421838623
+        }
+      ]
+    },
+    {
+      "n": 2048,
+      "rho": 1.0,
+      "strength": 0.5,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.0,
+          "median_finite_width": 0.10869114521825383
+        },
+        {
+          "coverage": 0.9925,
+          "unbounded": 0.0,
+          "median_finite_width": 0.0777804504411242
+        },
+        {
+          "coverage": 0.9525,
+          "unbounded": 0.0,
+          "median_finite_width": 0.05612420140954762
+        }
+      ]
+    },
+    {
+      "n": 2048,
+      "rho": 8.0,
+      "strength": 0.005,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.07875,
+          "median_finite_width": 7.719437189057984
+        },
+        {
+          "coverage": 0.994,
+          "unbounded": 0.07875,
+          "median_finite_width": 5.504273323487779
+        },
+        {
+          "coverage": 0.9515,
+          "unbounded": 0.0,
+          "median_finite_width": 4.293388054222553
+        }
+      ]
+    },
+    {
+      "n": 2048,
+      "rho": 8.0,
+      "strength": 0.03,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.0,
+          "median_finite_width": 1.8075329944624656
+        },
+        {
+          "coverage": 0.99475,
+          "unbounded": 0.0,
+          "median_finite_width": 1.2869426141064246
+        },
+        {
+          "coverage": 0.9485,
+          "unbounded": 0.0,
+          "median_finite_width": 0.928178494642351
+        }
+      ]
+    },
+    {
+      "n": 2048,
+      "rho": 8.0,
+      "strength": 0.15,
+      "methods": [
+        {
+          "coverage": 1.0,
+          "unbounded": 0.0,
+          "median_finite_width": 0.3609646086546295
+        },
+        {
+          "coverage": 0.99475,
+          "unbounded": 0.0,
+          "median_finite_width": 0.2570019205152616
+        },
+        {
+          "coverage": 0.9475,
+          "unbounded": 0.0,
+          "median_finite_width": 0.18544439443686123
+        }
+      ]
+    },
+    {
+      "n": 2048,
+      "rho": 8.0,
+      "strength": 0.5,
+      "methods": [
+        {
+          "coverage": 0.99975,
+          "unbounded": 0.0,
+          "median_finite_width": 0.10806952788015613
+        },
+        {
+          "coverage": 0.9925,
+          "unbounded": 0.0,
+          "median_finite_width": 0.07694330423034007
+        },
+        {
+          "coverage": 0.94725,
+          "unbounded": 0.0,
+          "median_finite_width": 0.05552082749635206
+        }
+      ]
+    }
+  ]
+}
