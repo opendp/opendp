@@ -59,3 +59,25 @@ Weighted survey and generalized mixed-effects branch refs again returned 404. Ad
 | structured-sparse-regression-benchmarks | 0e49c1921671ddae9122d9acc925407beb2b7b0d | unchanged |
 
 Weighted survey and generalized mixed-effects refs again returned 404. Executed bounded Bernoulli confidence-length calculations, eight configurations, no simulation or native integration. Re-executed previous PSD reconstruction and two-bin experiments; values matched recorded precision. No confirmed mathematical defects found in inspected material. Per user direction, append a new commit for this and future research passes rather than amending; this exception applies only to the review branch. No sibling branches modified.
+
+## Fifth pass — 2026-11-28
+
+User revised reviewer mission: library design, cross-branch generalizations and facilitating collaboration, with independent experiments secondary. New commit per pass remains the workflow.
+
+| Branch | Head observed | Coverage |
+|---|---|---|
+| wishart-literature-benchmarks | f8f11a21cf879499f1197b40c73f939349f72bdb | NumPy _make_np_moments and multivariate-encoding/native.py inspected |
+| regression-structured-wishart | 38db4dfb2eb316295e98ba183259fc25d45b0c92 | regression constructor excerpt inspected |
+| pca-structured-wishart | 0b8d9506f0e75460de0fb3e73bf7bb81118841db | head and changed paths only |
+| certified-wishart | 20c4aa0b2a116984b2d8c6d62f54103280c64294 | head and changed paths only |
+| joint-agg-moments | 1556d06541a978e19c8fe71ce5216151c0d3ae7f | group_by/workload.rs excerpt inspected; experimental branch |
+| gaussian-information-extensions | 68f1ede84b64f0e2dd35f8a1b1a60bb75f7607fb | newly discovered, README sections 1–3 inspected |
+| glm-moment-benchmarks | 425e296c5a171a0c79705b4ea1c7c3696e49d3bf | TILT.md inspected; earlier LOCAL/INFERENCE findings reused |
+| robust-quantile-regression-benchmarks | cf2dbdcd0d4f227b01b0e7e884fa7dbee22983fb | README checkpoint index and prior geometry inspected; linked new proofs not individually reviewed |
+| panel-fixed-effects-benchmarks | f56c91c83e855b7e45c3ae702673eaa250f3609b | README excerpt and cluster checkpoint title inspected; new detailed proof not reviewed |
+| semiparametric-causal-benchmarks | 45f11c5d80f7dda33f0b76b1047e874f2e1c7322 | head and joint.mjs title observed; reuse earlier reviewed notes |
+| survival-regression-benchmarks | a5b1efe7e6599e054ac6e6ded089bef04993dbc3 | unchanged; reuse earlier reviewed notes |
+| time-series-moment-benchmarks | b5b569df5f7fe8f47852c9ebe8601969f14e8fc3 | unchanged |
+| structured-sparse-regression-benchmarks | 0e49c1921671ddae9122d9acc925407beb2b7b0d | unchanged |
+
+Weighted survey and generalized mixed-effects refs still 404. Some earlier sklearn file paths were absent at the Wishart head; used explicit regression-structured-wishart reference instead. Added LIBRARY_DESIGN and XREV-008–011. No experiments, native tests, production code or sibling branch changes. No comprehensive audit of implementation/numerics; design directions provisional. No confirmed mathematical defect asserted.

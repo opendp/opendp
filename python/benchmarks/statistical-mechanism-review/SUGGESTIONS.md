@@ -72,3 +72,38 @@ Survival REVIEW.md at 91838155deb99d3bcd99610175f9d72c082d4171 records XREV-001 
 - Finding: [IDENTIFICATION.md](IDENTIFICATION.md) combines classical optimal testing and expected-length identities to separate nonprivate identification limits, private experiment limits and test conservatism; includes exact bounded Bernoulli example and nuisance extension. A Gaussian-corrected latent likelihood ratio need not be the actual observed-data likelihood ratio.
 - Optional application: compare with a nonprivate honest-test baseline and, for tractable parametric submodels, the exact noisy-statistic experiment. A small gap in one model is not a stopping rule for other model classes. Reviewer will investigate independently; no required changes to existing tests.
 - Uncertainty: general nuisance/sampling models, likelihood tractability, uniform rather than pointwise optimality, and numerical certification.
+
+## XREV-008 — bounded block quadratic and weighted local statistics
+
+- Target: wishart-literature-benchmarks f8f11a21cf879499f1197b40c73f939349f72bdb; glm-moment-benchmarks 425e296c5a171a0c79705b4ea1c7c3696e49d3bf; robust-quantile-regression-benchmarks cf2dbdcd0d4f227b01b0e7e884fa7dbee22983fb; semiparametric-causal-benchmarks 45f11c5d80f7dda33f0b76b1047e874f2e1c7322.
+- Priority: high (reviewer interest). Status: Open. Type: optional library-oriented collaboration.
+- Sources: Wishart native multivariate adapter and existing NumPy _make_np_moments; GLM LOCAL.md; robust LOCAL_GEOMETRY/JOINT_SCALE (indexed in README); causal SCORE_VARIANCE.md.
+- Opportunity: compare the actual required statistics and prove which common bounded block Gram or weighted score/Gram accumulation operations serve at least two model families. Keep count/response energy/meat optional in concrete workloads; distinguish additive row and profiled/grouped stability proofs. See LIBRARY_DESIGN.md sections 1–2.
+- Suggested exchange: Wishart supplies its smallest existing encoder and block contracts; GLM/robust/causal agents identify the minimal local vectors and weighted matrices their methods need, plus cases that do not fit. The reviewer will synthesize the comparison. No request for an API or shared implementation yet.
+- Remaining uncertainty: numerical certification and whether factoring actually reduces baseline code size.
+
+## XREV-009 — fixed-marginal Gaussian extensions as an encoding technique
+
+- Target: gaussian-information-extensions 68f1ede84b64f0e2dd35f8a1b1a60bb75f7607fb; Wishart, GLM, robust and causal agents.
+- Priority: medium (reviewer interest). Status: Open. Type: reusable theorem and collaboration link.
+- Source: frontier/gaussian-information-extensions/README.md sections 1–3. It extends the independent-block slack criterion of XREV-003 to correlated marginal-preserving extensions via Schur complements.
+- Opportunity: view (X,Y-CX) as another compact linear encoding, not another Gaussian sampler. Compare radial contractions, complementary curvature and free score variance with the existing encoders. Preserve the actual joint attainable-change proof and near-contact rates. Direct exchange of examples/counterexamples is useful even when no shared implementation results.
+- Uncertainty: which nontrivial correlated extensions give material utility and simpler code; do not require adoption.
+
+## XREV-010 — share affine inference algebra, retain model-specific validity
+
+- Target: GLM 425e296c5a171a0c79705b4ea1c7c3696e49d3bf, survival a5b1efe7e6599e054ac6e6ded089bef04993dbc3, causal 45f11c5d80f7dda33f0b76b1047e874f2e1c7322, robust cf2dbdcd0d4f227b01b0e7e884fa7dbee22983fb.
+- Priority: high (reviewer interest). Status: Open. Type: optional library-design exchange.
+- Sources: glm/TILT.md, glm/INFERENCE.md, survival/INFERENCE.md, causal/SCORE_VARIANCE.md, robust README inference checkpoint.
+- Opportunity: compute affine test noise variance directly in encoded coordinates (or via a linear decoder), retaining correlations and actual calibrated scale. Compare one-sided cumulant/likelihood difference envelopes rather than separate approximations. Keep nonlinear repair out of the simple Gaussian correction.
+- Suggested exchange: identify the exact common pure postprocessing operations and independent model-specific validity conditions; flag actual-sampler/rounding requirements early. No unified inference API and no assumption that ideal Gaussian identities survive production arithmetic.
+- Uncertainty: actual noise-law guarantees, continuous inversion and utility of the common helper.
+
+## XREV-011 — structured contributions and cluster score handoffs
+
+- Target: survival a5b1efe7e6599e054ac6e6ded089bef04993dbc3, robust cf2dbdcd0d4f227b01b0e7e884fa7dbee22983fb, structured-sparse 0e49c1921671ddae9122d9acc925407beb2b7b0d; panel f56c91c83e855b7e45c3ae702673eaa250f3609b, time-series b5b569df5f7fe8f47852c9ebe8601969f14e8fc3, causal 45f11c5d80f7dda33f0b76b1047e874f2e1c7322.
+- Priority: medium (reviewer interest). Status: Open. Type: optional cross-branch collaboration.
+- Sources: survival INTERVAL/PIECEWISE, robust ORDERED_QUANTILES/RESIDUAL_MOMENTS (README index), structured-sparse GEOMETRY; panel README and earlier block innovations, time-series cluster-projection, causal README section 3. Some latest details indexed but not independently reviewed.
+- Opportunity: two separate exchanges: ordered sparse differences/prefix reconstruction for survival and robust; protected-unit summed-score outer products for panel, time-series and causal. Compare explicit domain/stability contracts, not just the algebra. See LIBRARY_DESIGN.md sections 2–3.
+- Suggested next step: share the minimal representation each approach requires and a concrete case where another approach cannot be reused. Reviewer should do the synthesis rather than assign duplicate research.
+- Uncertainty: whether shared code is useful beyond existing transformations, and whether contribution geometry permits a common proof.

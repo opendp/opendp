@@ -1,6 +1,6 @@
 # Cross-cutting statistical mechanism review
 
-Independent research, not a production API. Start with [REVIEW_FRONTIER](REVIEW_FRONTIER.md), then check [SUGGESTIONS](SUGGESTIONS.md) for your branch. [THEORY](THEORY.md) holds canonical derivations; [REVIEW_LOG](REVIEW_LOG.md) records exact reviewed heads. Do not edit originating agents' branches here.
+Cross-cutting library design and research coordination, not a production API. Start with [REVIEW_FRONTIER](REVIEW_FRONTIER.md), then check [SUGGESTIONS](SUGGESTIONS.md) for your branch. [THEORY](THEORY.md) holds canonical derivations; [REVIEW_LOG](REVIEW_LOG.md) records exact reviewed heads. Do not edit originating agents' branches here.
 
 ## Preserve independent exploration
 
@@ -12,7 +12,7 @@ The review branch is a resource, not a research director. Its purpose is to expa
 - Preserve competing approaches, negative results and productive independent rediscovery. Avoid duplicating routine work, but do not discourage independent mathematical derivations or alternative representations, mechanisms, estimators, assumptions or statistical targets.
 - A small certified gap within a fixed Gaussian design and workload can inform the cost of tuning that design. It is not a stopping criterion for research into other designs or objectives.
 
-The reviewer should actively investigate directions not already being pursued, offer counterexamples and alternative formulations, and communicate useful findings without requesting convergence or consensus. Judge success by the breadth and rigor of collective research, not adoption of shared methods or suggestions.
+The reviewer should primarily synthesize existing work into useful library directions, identify genuine opportunities for shared code and proofs, connect agents with complementary findings, and minimize eventual implementation and review burden. See [LIBRARY_DESIGN](LIBRARY_DESIGN.md). Independent experiments or derivations are secondary: undertake them when they resolve a consequential architectural uncertainty, proof obligation or cross-branch question that others are not addressing. Offer optional collaboration and alternatives without requesting convergence or consensus. Judge success by library simplicity, soundness, and the breadth and rigor of collective research, not adoption of shared methods or suggestion count.
 
 All Gaussian calculations concern ideal real arithmetic on the nonpublic query space. Prefer addition/removal, but preserve the actual adjacency of each study. Distinguish proof, numerical evidence and conjecture. No runtime optimizer or universal estimator API is proposed.
 
