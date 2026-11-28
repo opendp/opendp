@@ -1,0 +1,320 @@
+{
+  "configurations": {
+    "fixed_pca": 64,
+    "fixed_lr": 768,
+    "private_count_lr": 384
+  },
+  "evaluations": {
+    "fixed_pca": 512,
+    "fixed_lr": 6144,
+    "private_count_lr": 3072
+  },
+  "summary": {
+    "fixed_pca": {
+      "all": {
+        "subspace_squared": {
+          "median": 1.0,
+          "p90": 1.000000000000005,
+          "wins": 0,
+          "configurations": 64
+        },
+        "covariance_squared": {
+          "median": 0.9969365077933596,
+          "p90": 1.00178246325911,
+          "wins": 50,
+          "configurations": 64
+        },
+        "trace_squared": {
+          "median": 0.8054142345166264,
+          "p90": 0.9389691572546818,
+          "wins": 63,
+          "configurations": 64
+        },
+        "raw_energy_squared": {
+          "median": 0.7032967032967056,
+          "p90": 0.750000000000001,
+          "wins": 64,
+          "configurations": 64
+        }
+      },
+      "d=2": {
+        "subspace_squared": {
+          "median": 1.0,
+          "p90": 1.0000000000000124,
+          "wins": 0,
+          "configurations": 16
+        },
+        "covariance_squared": {
+          "median": 0.9761970072946834,
+          "p90": 0.9927163518385281,
+          "wins": 16,
+          "configurations": 16
+        },
+        "trace_squared": {
+          "median": 0.8562523346064144,
+          "p90": 0.9392167159639573,
+          "wins": 16,
+          "configurations": 16
+        },
+        "raw_energy_squared": {
+          "median": 0.7499999999999998,
+          "p90": 0.7500000000000213,
+          "wins": 16,
+          "configurations": 16
+        }
+      },
+      "d=4": {
+        "subspace_squared": {
+          "median": 1.0000000000000004,
+          "p90": 1.000000000000015,
+          "wins": 0,
+          "configurations": 16
+        },
+        "covariance_squared": {
+          "median": 0.99474415041294,
+          "p90": 0.998460388841075,
+          "wins": 15,
+          "configurations": 16
+        },
+        "trace_squared": {
+          "median": 0.800741045065637,
+          "p90": 0.8733962801882235,
+          "wins": 16,
+          "configurations": 16
+        },
+        "raw_energy_squared": {
+          "median": 0.7142857142857142,
+          "p90": 0.7142857142857347,
+          "wins": 16,
+          "configurations": 16
+        }
+      },
+      "d=8": {
+        "subspace_squared": {
+          "median": 1.0,
+          "p90": 1.0000000000000053,
+          "wins": 0,
+          "configurations": 16
+        },
+        "covariance_squared": {
+          "median": 0.9992269826401022,
+          "p90": 1.0014231023045599,
+          "wins": 12,
+          "configurations": 16
+        },
+        "trace_squared": {
+          "median": 0.7778888173845605,
+          "p90": 0.911993270269559,
+          "wins": 16,
+          "configurations": 16
+        },
+        "raw_energy_squared": {
+          "median": 0.6923076923076925,
+          "p90": 0.692307692307698,
+          "wins": 16,
+          "configurations": 16
+        }
+      },
+      "d=32": {
+        "subspace_squared": {
+          "median": 1.0,
+          "p90": 1.0000000000000004,
+          "wins": 0,
+          "configurations": 16
+        },
+        "covariance_squared": {
+          "median": 1.000105912916057,
+          "p90": 1.0032758281650642,
+          "wins": 7,
+          "configurations": 16
+        },
+        "trace_squared": {
+          "median": 0.8001671124020401,
+          "p90": 0.9447554008366448,
+          "wins": 15,
+          "configurations": 16
+        },
+        "raw_energy_squared": {
+          "median": 0.6734693877551019,
+          "p90": 0.6734693877551107,
+          "wins": 16,
+          "configurations": 16
+        }
+      }
+    },
+    "fixed_lr": {
+      "all": {
+        "prediction_mse": {
+          "median": 0.9999039596492598,
+          "p90": 1.0389573991614813,
+          "wins": 418,
+          "configurations": 768
+        },
+        "energy_squared": {
+          "median": 0.05637371681705054,
+          "p90": 0.35997701513769903,
+          "wins": 753,
+          "configurations": 768
+        }
+      },
+      "d=2": {
+        "prediction_mse": {
+          "median": 0.9882841913726204,
+          "p90": 1.0997906713273857,
+          "wins": 115,
+          "configurations": 192
+        },
+        "energy_squared": {
+          "median": 0.15616490618126938,
+          "p90": 0.6107933307993262,
+          "wins": 181,
+          "configurations": 192
+        }
+      },
+      "d=4": {
+        "prediction_mse": {
+          "median": 0.999320134227057,
+          "p90": 1.0683319018097364,
+          "wins": 112,
+          "configurations": 192
+        },
+        "energy_squared": {
+          "median": 0.0929722853146867,
+          "p90": 0.4354581724341578,
+          "wins": 189,
+          "configurations": 192
+        }
+      },
+      "d=8": {
+        "prediction_mse": {
+          "median": 0.9999979213345105,
+          "p90": 1.0170167602560174,
+          "wins": 96,
+          "configurations": 192
+        },
+        "energy_squared": {
+          "median": 0.04655685476765932,
+          "p90": 0.22352026496897653,
+          "wins": 191,
+          "configurations": 192
+        }
+      },
+      "d=32": {
+        "prediction_mse": {
+          "median": 0.9999999999999989,
+          "p90": 1.0014474624221619,
+          "wins": 95,
+          "configurations": 192
+        },
+        "energy_squared": {
+          "median": 0.011167618710103886,
+          "p90": 0.06847322495607819,
+          "wins": 192,
+          "configurations": 192
+        }
+      }
+    },
+    "private_count_lr": {
+      "all": {
+        "prediction_mse": {
+          "median": 0.9996378098594474,
+          "p90": 1.0135872900028238,
+          "wins": 246,
+          "configurations": 384
+        },
+        "energy_squared": {
+          "median": 0.1487704312072773,
+          "p90": 1.1024869701576705,
+          "wins": 311,
+          "configurations": 384
+        },
+        "count_squared": {
+          "median": 0.8033342901890483,
+          "p90": 1.0475295137192553,
+          "wins": 285,
+          "configurations": 384
+        }
+      },
+      "d=2": {
+        "prediction_mse": {
+          "median": 0.9841611192673165,
+          "p90": 1.0633542471158632,
+          "wins": 62,
+          "configurations": 96
+        },
+        "energy_squared": {
+          "median": 0.393799064223071,
+          "p90": 1.0894282101352086,
+          "wins": 70,
+          "configurations": 96
+        },
+        "count_squared": {
+          "median": 0.6056761533051565,
+          "p90": 1.0144578155605148,
+          "wins": 81,
+          "configurations": 96
+        }
+      },
+      "d=4": {
+        "prediction_mse": {
+          "median": 0.9967481169891553,
+          "p90": 1.0157025296838569,
+          "wins": 68,
+          "configurations": 96
+        },
+        "energy_squared": {
+          "median": 0.22282140685423668,
+          "p90": 1.1345390327338718,
+          "wins": 76,
+          "configurations": 96
+        },
+        "count_squared": {
+          "median": 0.6773849464049793,
+          "p90": 1.0404685092476633,
+          "wins": 76,
+          "configurations": 96
+        }
+      },
+      "d=8": {
+        "prediction_mse": {
+          "median": 0.9999146701844864,
+          "p90": 1.0110570652073112,
+          "wins": 57,
+          "configurations": 96
+        },
+        "energy_squared": {
+          "median": 0.14517989044688454,
+          "p90": 1.1542766629486008,
+          "wins": 78,
+          "configurations": 96
+        },
+        "count_squared": {
+          "median": 0.8521050637967036,
+          "p90": 1.051295269403644,
+          "wins": 65,
+          "configurations": 96
+        }
+      },
+      "d=32": {
+        "prediction_mse": {
+          "median": 0.9999745762718777,
+          "p90": 1.0021635478784334,
+          "wins": 59,
+          "configurations": 96
+        },
+        "energy_squared": {
+          "median": 0.024639582709816372,
+          "p90": 0.9907594005168523,
+          "wins": 87,
+          "configurations": 96
+        },
+        "count_squared": {
+          "median": 0.9810507285235404,
+          "p90": 1.0688537383353869,
+          "wins": 63,
+          "configurations": 96
+        }
+      }
+    }
+  }
+}

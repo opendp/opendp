@@ -1,0 +1,500 @@
+[
+  {
+    "path": "gaussian-pareto/correlation-results.json",
+    "sha": "73d812af3c485df78a2dd1049477a09529c148b4",
+    "size": 7476,
+    "repository_path": "frontier/gaussian-pareto/correlation-results.json"
+  },
+  {
+    "path": "gaussian-pareto/correlation.py",
+    "sha": "05e42a40199206bdf199f554ae2279434f7aaf11",
+    "size": 3241,
+    "repository_path": "frontier/gaussian-pareto/correlation.py"
+  },
+  {
+    "path": "gaussian-pareto/dominance-results.json",
+    "sha": "a026d6b23589ea3ded4483b3b4ef2e614a606410",
+    "size": 8245,
+    "repository_path": "frontier/gaussian-pareto/dominance-results.json"
+  },
+  {
+    "path": "gaussian-pareto/dominance.py",
+    "sha": "28867c5fb5b590fcb3ce074f2a63934d5b1c522f",
+    "size": 5147,
+    "repository_path": "frontier/gaussian-pareto/dominance.py"
+  },
+  {
+    "path": "gaussian-pareto/regression-coordinates-results.json",
+    "sha": "dcef197322318e25c9752e4fb2470b0f4d2b24c0",
+    "size": 1995,
+    "repository_path": "frontier/gaussian-pareto/regression-coordinates-results.json"
+  },
+  {
+    "path": "gaussian-pareto/regression_coordinates.py",
+    "sha": "a12dcf42236fd13013a089d3c1b1edc4ee044ed3",
+    "size": 4073,
+    "repository_path": "frontier/gaussian-pareto/regression_coordinates.py"
+  },
+  {
+    "path": "gaussian-model-workloads/README.md",
+    "sha": "bae05423cb8be14df1eee9133828c60a2938722e",
+    "size": 5466,
+    "repository_path": "frontier/gaussian-model-workloads/README.md"
+  },
+  {
+    "path": "gaussian-model-workloads/intercept-results.json",
+    "sha": "7f6af22f1a50ada8c3b933d7a6d827ded17a5b06",
+    "size": 23969,
+    "repository_path": "frontier/gaussian-model-workloads/intercept-results.json"
+  },
+  {
+    "path": "gaussian-model-workloads/intercept.py",
+    "sha": "072fa5a84a6f59f91c2a41a6e339991a3ad12727",
+    "size": 3859,
+    "repository_path": "frontier/gaussian-model-workloads/intercept.py"
+  },
+  {
+    "path": "gaussian-model-workloads/results.json",
+    "sha": "6032512e196a2298e0ee72bfd2a641af8f0baafd",
+    "size": 25858,
+    "repository_path": "frontier/gaussian-model-workloads/results.json"
+  },
+  {
+    "path": "gaussian-model-workloads/study.py",
+    "sha": "be383c2d53e6441ef0b465a4c44c835a56389009",
+    "size": 10370,
+    "repository_path": "frontier/gaussian-model-workloads/study.py"
+  },
+  {
+    "path": "gaussian-model-workloads/validate.py",
+    "sha": "7487b9d0a212749cfb749c308852331db3b34120",
+    "size": 2536,
+    "repository_path": "frontier/gaussian-model-workloads/validate.py"
+  },
+  {
+    "path": "gaussian-model-workloads/validation-results.json",
+    "sha": "08d7712d1803a99f1689e4d1c4d3b78b26dfe151",
+    "size": 37309,
+    "repository_path": "frontier/gaussian-model-workloads/validation-results.json"
+  },
+  {
+    "path": "gaussian-moment-design/INTERCEPT_STUDY.md",
+    "sha": "a2c463285692982415ff57e27928d0e6e5e580a4",
+    "size": 3275,
+    "repository_path": "frontier/gaussian-moment-design/INTERCEPT_STUDY.md"
+  },
+  {
+    "path": "gaussian-moment-design/check_encoding.py",
+    "sha": "fa66a478772586c61437590cba072d86754610bc",
+    "size": 3393,
+    "repository_path": "frontier/gaussian-moment-design/check_encoding.py"
+  },
+  {
+    "path": "gaussian-moment-design/correlated-results.json",
+    "sha": "09c0975332a703cfda43b184057772fd80e34ad3",
+    "size": 8881,
+    "repository_path": "frontier/gaussian-moment-design/correlated-results.json"
+  },
+  {
+    "path": "gaussian-moment-design/correlated_regression.py",
+    "sha": "7b417522d287d0117517c7f8adb443afb7f5c3e8",
+    "size": 9482,
+    "repository_path": "correlated_regression.py"
+  },
+  {
+    "path": "gaussian-moment-design/count-preserving-results.json",
+    "sha": "65b40364907d845fb2de46e9e7fcaaab6ebec056",
+    "size": 23615,
+    "repository_path": "frontier/gaussian-moment-design/count-preserving-results.json"
+  },
+  {
+    "path": "gaussian-moment-design/count_preserving.py",
+    "sha": "f7b7e354ff84f690864a61bb854cfa62290421e9",
+    "size": 3900,
+    "repository_path": "frontier/gaussian-moment-design/count_preserving.py"
+  },
+  {
+    "path": "gaussian-moment-design/intercept-study-results.json",
+    "sha": "47568cf55db590132611f5c8da3549d70fc5ddd7",
+    "size": 49929,
+    "repository_path": "frontier/gaussian-moment-design/intercept-study-results.json"
+  },
+  {
+    "path": "gaussian-moment-design/intercept_study.py",
+    "sha": "636a71bf013ada4b5049b7f777873da692edb203",
+    "size": 6157,
+    "repository_path": "frontier/gaussian-moment-design/intercept_study.py"
+  },
+  {
+    "path": "gaussian-moment-design/simple-results.json",
+    "sha": "6f345fb56f53b77c81b3210548638f26711f0c0e",
+    "size": 2178,
+    "repository_path": "frontier/gaussian-moment-design/simple-results.json"
+  },
+  {
+    "path": "gaussian-moment-design/validate_correlated.py",
+    "sha": "5c57443f99c47e2e6ba04839b52c250940b21e50",
+    "size": 1994,
+    "repository_path": "validate_correlated.py"
+  },
+  {
+    "path": "gaussian-regression-next/README.md",
+    "sha": "1e23c2529782d377ee60c52055ec0818ceee3dee",
+    "size": 5756,
+    "repository_path": "frontier/gaussian-regression-next/README.md"
+  },
+  {
+    "path": "gaussian-regression-next/correlated_regression.py",
+    "sha": "7b417522d287d0117517c7f8adb443afb7f5c3e8",
+    "size": 9482,
+    "repository_path": "correlated_regression.py"
+  },
+  {
+    "path": "gaussian-regression-next/count_preserving.py",
+    "sha": "f7b7e354ff84f690864a61bb854cfa62290421e9",
+    "size": 3900,
+    "repository_path": "frontier/gaussian-moment-design/count_preserving.py"
+  },
+  {
+    "path": "gaussian-regression-next/inference-results.json",
+    "sha": "0d4a753370aaf55ed331850a322d4c62bf40fa8f",
+    "size": 56956,
+    "repository_path": "frontier/gaussian-regression-next/inference-results.json"
+  },
+  {
+    "path": "gaussian-regression-next/inference.py",
+    "sha": "4f6be143a32961b69bf87fbaf58b1416845e020c",
+    "size": 3492,
+    "repository_path": "frontier/gaussian-regression-next/inference.py"
+  },
+  {
+    "path": "gaussian-regression-next/intercept_study.py",
+    "sha": "636a71bf013ada4b5049b7f777873da692edb203",
+    "size": 6157,
+    "repository_path": "frontier/gaussian-moment-design/intercept_study.py"
+  },
+  {
+    "path": "gaussian-regression-next/multivariate-results.json",
+    "sha": "6759c13746205fc2ddc3097a48b136905dc8c5b6",
+    "size": 252715,
+    "repository_path": "frontier/gaussian-regression-next/multivariate-results.json"
+  },
+  {
+    "path": "gaussian-regression-next/multivariate-validation.json",
+    "sha": "396948d0783a263d362a8aeb007218ff81d1f1b4",
+    "size": 434426,
+    "repository_path": "frontier/gaussian-regression-next/multivariate-validation.json"
+  },
+  {
+    "path": "gaussian-regression-next/multivariate.py",
+    "sha": "ac99f587eb216197a53113daded99feb44ee0dc3",
+    "size": 6288,
+    "repository_path": "frontier/gaussian-regression-next/multivariate.py"
+  },
+  {
+    "path": "gaussian-regression-next/validate_correlated.py",
+    "sha": "5c57443f99c47e2e6ba04839b52c250940b21e50",
+    "size": 1994,
+    "repository_path": "validate_correlated.py"
+  },
+  {
+    "path": "gaussian-regression-next/validate_multivariate.py",
+    "sha": "0eb323ab2d9487c3303e7f52925ef0d7f27685e6",
+    "size": 1823,
+    "repository_path": "frontier/gaussian-regression-next/validate_multivariate.py"
+  },
+  {
+    "path": "gaussian-replacement-inference/README.md",
+    "sha": "63272c0c3d0d313b8c04877372f407a68370756b",
+    "size": 6749,
+    "repository_path": "frontier/gaussian-replacement-inference/README.md"
+  },
+  {
+    "path": "gaussian-replacement-inference/correlated_regression.py",
+    "sha": "7b417522d287d0117517c7f8adb443afb7f5c3e8",
+    "size": 9482,
+    "repository_path": "correlated_regression.py"
+  },
+  {
+    "path": "gaussian-replacement-inference/iv-results.json",
+    "sha": "6140b54c5fa515686841c516c832645227e807fa",
+    "size": 17934,
+    "repository_path": "frontier/gaussian-replacement-inference/iv-results.json"
+  },
+  {
+    "path": "gaussian-replacement-inference/iv_score.py",
+    "sha": "2d6a32799fe681b0a063bcbae304fcdc521090a1",
+    "size": 2526,
+    "repository_path": "frontier/gaussian-replacement-inference/iv_score.py"
+  },
+  {
+    "path": "gaussian-replacement-inference/multivariate.py",
+    "sha": "ac99f587eb216197a53113daded99feb44ee0dc3",
+    "size": 6288,
+    "repository_path": "frontier/gaussian-regression-next/multivariate.py"
+  },
+  {
+    "path": "gaussian-replacement-inference/replacement-results.json",
+    "sha": "34c16ab2bb5e4842aef1246d4a25f3dc566bf432",
+    "size": 151615,
+    "repository_path": "frontier/gaussian-replacement-inference/replacement-results.json"
+  },
+  {
+    "path": "gaussian-replacement-inference/replacement.py",
+    "sha": "23ba11583ee77bd82d7907f6725e8d649d6ad16d",
+    "size": 2577,
+    "repository_path": "frontier/gaussian-replacement-inference/replacement.py"
+  },
+  {
+    "path": "gaussian-replacement-inference/score-results.json",
+    "sha": "b3c1949b317b4cf921a946fb3c6568a531369b25",
+    "size": 33426,
+    "repository_path": "frontier/gaussian-replacement-inference/score-results.json"
+  },
+  {
+    "path": "gaussian-replacement-inference/score_inference.py",
+    "sha": "c09a187ca01d12eadee58b8e59ad7cd26373f6df",
+    "size": 2859,
+    "repository_path": "frontier/gaussian-replacement-inference/score_inference.py"
+  },
+  {
+    "path": "gaussian-iv-gmm/README.md",
+    "sha": "086596d70dcb13dd2866544e28d86ac190a9beec",
+    "size": 6188,
+    "repository_path": "frontier/gaussian-iv-gmm/README.md"
+  },
+  {
+    "path": "gaussian-iv-gmm/iv.py",
+    "sha": "9cf7eaabc033619191f2eb7aea6c0458110e1fa8",
+    "size": 3572,
+    "repository_path": "frontier/gaussian-iv-gmm/iv.py"
+  },
+  {
+    "path": "gaussian-iv-gmm/nuisance-results.json",
+    "sha": "b540e9450ae5859bccfc4fe5f848cb903917dd8b",
+    "size": 13656,
+    "repository_path": "frontier/gaussian-iv-gmm/nuisance-results.json"
+  },
+  {
+    "path": "gaussian-iv-gmm/nuisance.py",
+    "sha": "aef1e069c2efb9276905296baf23ab5ba2cb04ce",
+    "size": 2938,
+    "repository_path": "frontier/gaussian-iv-gmm/nuisance.py"
+  },
+  {
+    "path": "gaussian-iv-gmm/results.json",
+    "sha": "efca722a6665195844526def6abb966d4587b4d3",
+    "size": 103389,
+    "repository_path": "frontier/gaussian-iv-gmm/results.json"
+  },
+  {
+    "path": "wishart-floor/explore_weights.py",
+    "sha": "6b0fc9f09d6b7eacbaf68deba3d0e029caf6d0cc",
+    "size": 3314,
+    "repository_path": "explore_weights.py"
+  },
+  {
+    "path": "wishart-floor/weight-results.json",
+    "sha": "f07b933591c800346ddb67aaea9c8f6170b9583c",
+    "size": 7103,
+    "repository_path": "weight-results.json"
+  },
+  {
+    "path": "wishart-floor/shared_refinements.py",
+    "sha": "91e1591f05499d157836b9f5338e94d8e6ea563b",
+    "size": 6456,
+    "repository_path": "shared_refinements.py"
+  },
+  {
+    "path": "wishart-floor/shared-refinements-results.json",
+    "sha": "301d70b9bf65e8436b630716ef98a6dcd4ec3735",
+    "size": 6362,
+    "repository_path": "shared-refinements-results.json"
+  },
+  {
+    "path": "wishart-floor/pca_fusion.py",
+    "sha": "71d8a8ae69dc46a466e4e64e6d5a6a3839bf8820",
+    "size": 3736,
+    "repository_path": "pca_fusion.py"
+  },
+  {
+    "path": "wishart-floor/pca-fusion-results.json",
+    "sha": "6f44ad92b920caaa455f4214bf9ed47344307a56",
+    "size": 9391,
+    "repository_path": "pca-fusion-results.json"
+  },
+  {
+    "path": "wishart-floor/floor-results.json",
+    "sha": "243529dbc5df3557129225892650e6544aa7aee3",
+    "size": 6397,
+    "repository_path": "floor-results.json"
+  },
+  {
+    "path": "moment-optimization/optimization-results.json",
+    "sha": "5c6083ffabdc73d895857b144feee862e9d5751b",
+    "size": 407805,
+    "repository_path": "optimization-results.json"
+  },
+  {
+    "path": "moment-optimization/regression-validation.json",
+    "sha": "149587f9844a8b619e0411091016429b168dd0b3",
+    "size": 7554,
+    "repository_path": "regression-validation.json"
+  },
+  {
+    "path": "moment-optimization/count-allocation-results.json",
+    "sha": "b91bbae858c923e34cfabe344d4600ccc0889eb3",
+    "size": 51495,
+    "repository_path": "count-allocation-results.json"
+  },
+  {
+    "path": "wishart-comparison/summary.json",
+    "sha": "752cdd25839594fea161af7758db5c50d5650047",
+    "size": 15170,
+    "repository_path": "summary.json"
+  },
+  {
+    "path": "iv-adaptive/README.md",
+    "sha": "f654fd089098fc68c3ef8d8044ea222315bf4a2a",
+    "size": 9597,
+    "repository_path": "frontier/iv-adaptive/README.md"
+  },
+  {
+    "path": "iv-adaptive/adaptive.py",
+    "sha": "8fa9d8cd62c56df306399d3fc4513ec609ebb4d3",
+    "size": 3786,
+    "repository_path": "frontier/iv-adaptive/adaptive.py"
+  },
+  {
+    "path": "iv-adaptive/pooled.py",
+    "sha": "7011ff2b686edfa620d6227bcf64c1477ae757cb",
+    "size": 4156,
+    "repository_path": "frontier/iv-adaptive/pooled.py"
+  },
+  {
+    "path": "iv-adaptive/adaptive-results.json",
+    "sha": "9cdcc8c6b31fd42a823672bcf064e36f62e92634",
+    "size": 531485,
+    "repository_path": "frontier/iv-adaptive/adaptive-results.json"
+  },
+  {
+    "path": "iv-adaptive/pooled-results.json",
+    "sha": "cf6b9c082a702c6263fbc5fc3667f746533fa30d",
+    "size": 534842,
+    "repository_path": "frontier/iv-adaptive/pooled-results.json"
+  },
+  {
+    "path": "gaussian-mixed-effects/README.md",
+    "sha": "1749e1e6c7e9eb6a98dcdcacecb736c561a94b58",
+    "size": 7012,
+    "repository_path": "frontier/gaussian-mixed-effects/README.md"
+  },
+  {
+    "path": "gaussian-mixed-effects/study.py",
+    "sha": "2fc439296a6933c9c0cfeaf2456f6013131583c2",
+    "size": 5861,
+    "repository_path": "frontier/gaussian-mixed-effects/study.py"
+  },
+  {
+    "path": "gaussian-mixed-effects/results.json",
+    "sha": "42f273547d4545b8dae8929eab324a0a593dc746",
+    "size": 164340,
+    "repository_path": "frontier/gaussian-mixed-effects/results.json"
+  },
+  {
+    "path": "multivariate-encoding/README.md",
+    "sha": "90305ea07a3af7becf06170d89e80a4948658fcd",
+    "size": 9338,
+    "repository_path": "frontier/multivariate-encoding/README.md"
+  },
+  {
+    "path": "multivariate-encoding/encoding.py",
+    "sha": "2039b2895283aae406d6cdc5d7943e36da7a0810",
+    "size": 4997,
+    "repository_path": "frontier/multivariate-encoding/encoding.py"
+  },
+  {
+    "path": "multivariate-encoding/study.py",
+    "sha": "61dbc2ccda57a9a30accce1ac470782dead41fcf",
+    "size": 5085,
+    "repository_path": "frontier/multivariate-encoding/study.py"
+  },
+  {
+    "path": "multivariate-encoding/public_data.py",
+    "sha": "1557c7395ef770d8e56707843a0a86aefc9f7295",
+    "size": 3269,
+    "repository_path": "frontier/multivariate-encoding/public_data.py"
+  },
+  {
+    "path": "multivariate-encoding/native.py",
+    "sha": "7f3f83d0b794a9e8c35526d93fe17c64c032947e",
+    "size": 4205,
+    "repository_path": "frontier/multivariate-encoding/native.py"
+  },
+  {
+    "path": "multivariate-encoding/results.json",
+    "sha": "d2fb60de9bea0549443ef178c67745c53ce8dc07",
+    "size": 135423,
+    "repository_path": "frontier/multivariate-encoding/results.json"
+  },
+  {
+    "path": "multivariate-encoding/public-results.json",
+    "sha": "2131a020c620f5dfcf7260dfad46a55ff40aeb97",
+    "size": 22968,
+    "repository_path": "frontier/multivariate-encoding/public-results.json"
+  },
+  {
+    "path": "gaussian-mixed-effects/REPLACEMENT.md",
+    "sha": "4e859af53a55c8f4170a241cb65b9734ab33f5f9",
+    "size": 6348,
+    "repository_path": "frontier/gaussian-mixed-effects/REPLACEMENT.md"
+  },
+  {
+    "path": "gaussian-mixed-effects/replacement.py",
+    "sha": "732351b9e80c87a1439799bd90d8b72bf505420e",
+    "size": 4492,
+    "repository_path": "frontier/gaussian-mixed-effects/replacement.py"
+  },
+  {
+    "path": "gaussian-mixed-effects/replacement-results.json",
+    "sha": "13dd7c7afa3feb67c07b2abbb466fd3a4b79673d",
+    "size": 125353,
+    "repository_path": "frontier/gaussian-mixed-effects/replacement-results.json"
+  },
+  {
+    "path": "gaussian-mixed-effects/UNEQUAL.md",
+    "sha": "1a2a50e5907c289b3cba3e9026c9e51fcc87a3fe",
+    "size": 6293,
+    "repository_path": "frontier/gaussian-mixed-effects/UNEQUAL.md"
+  },
+  {
+    "path": "gaussian-mixed-effects/unequal.py",
+    "sha": "3b431482c56d08bdb30888c8ac5e7c2001ca63a9",
+    "size": 4903,
+    "repository_path": "frontier/gaussian-mixed-effects/unequal.py"
+  },
+  {
+    "path": "gaussian-mixed-effects/unequal-results.json",
+    "sha": "2e49b89e2914332510f2f8c83a4638869da8a878",
+    "size": 72753,
+    "repository_path": "frontier/gaussian-mixed-effects/unequal-results.json"
+  },
+  {
+    "path": "gaussian-mixed-effects/ROW_REPLACEMENT.md",
+    "sha": "a3aba601c20d80031bccff259f8f6c17b571540b",
+    "size": 8795,
+    "repository_path": "frontier/gaussian-mixed-effects/ROW_REPLACEMENT.md"
+  },
+  {
+    "path": "gaussian-mixed-effects/row_replacement.py",
+    "sha": "0d1019dac08c1897b46b614e8ec6863afbf62072",
+    "size": 5090,
+    "repository_path": "frontier/gaussian-mixed-effects/row_replacement.py"
+  },
+  {
+    "path": "gaussian-mixed-effects/row-replacement-results.json",
+    "sha": "6ce2cb27af65b909cab2102bc3d872c16058c902",
+    "size": 159554,
+    "repository_path": "frontier/gaussian-mixed-effects/row-replacement-results.json"
+  }
+]

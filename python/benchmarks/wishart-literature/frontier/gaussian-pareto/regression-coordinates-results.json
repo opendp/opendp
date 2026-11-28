@@ -1,0 +1,90 @@
+{
+  "configurations": 576,
+  "evaluations": 6912,
+  "summary": {
+    "all": {
+      "normalized": {
+        "median": 1.0,
+        "p90": 1.8866283100376608,
+        "wins": 231,
+        "configurations": 576
+      },
+      "block_minimax": {
+        "median": 0.9453153087491145,
+        "p90": 1.7095459331590401,
+        "wins": 320,
+        "configurations": 576
+      }
+    },
+    "fixed": {
+      "normalized": {
+        "median": 1.0,
+        "p90": 2.096494997275508,
+        "wins": 112,
+        "configurations": 288
+      },
+      "block_minimax": {
+        "median": 0.8686614177132952,
+        "p90": 1.7235039320362797,
+        "wins": 182,
+        "configurations": 288
+      }
+    },
+    "variable": {
+      "normalized": {
+        "median": 1.0,
+        "p90": 1.6711023329113535,
+        "wins": 119,
+        "configurations": 288
+      },
+      "block_minimax": {
+        "median": 1.0079285401180047,
+        "p90": 1.6415905866145335,
+        "wins": 138,
+        "configurations": 288
+      }
+    },
+    "R=0.1": {
+      "normalized": {
+        "median": 0.47509509773936276,
+        "p90": 2.278807640481043,
+        "wins": 131,
+        "configurations": 192
+      },
+      "block_minimax": {
+        "median": 0.5326983582430316,
+        "p90": 1.9731435043401613,
+        "wins": 132,
+        "configurations": 192
+      }
+    },
+    "R=1.0": {
+      "normalized": {
+        "median": 1.0,
+        "p90": 1.0,
+        "wins": 0,
+        "configurations": 192
+      },
+      "block_minimax": {
+        "median": 1.0060641268716433,
+        "p90": 1.1966713730741596,
+        "wins": 90,
+        "configurations": 192
+      }
+    },
+    "R=4.0": {
+      "normalized": {
+        "median": 0.9790059646860233,
+        "p90": 1.9917523904708014,
+        "wins": 100,
+        "configurations": 192
+      },
+      "block_minimax": {
+        "median": 0.9742027011393393,
+        "p90": 1.8885711660953493,
+        "wins": 98,
+        "configurations": 192
+      }
+    }
+  }
+}
