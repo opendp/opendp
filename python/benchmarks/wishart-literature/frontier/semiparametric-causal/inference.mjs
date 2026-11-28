@@ -111,5 +111,9 @@ function test(){
  for(let i=0;i<1000;i++){const z=2*u()-1;if(z*z+(z*z-1)**2>1+1e-12)throw Error('sensitivity');}
  return 'affine decoder, covariance and augmentation checks passed';
 }
-if(process.argv.includes('--test'))console.log(test());
-else fs.writeFileSync('inference-results.json',JSON.stringify(run(),null,2)+'\n');
+export {G, gamma, alpha, theta, raw, noise, pilot, bounds, decode, reject, normal, clip};
+import {fileURLToPath} from 'node:url';
+if(process.argv[1] && fileURLToPath(import.meta.url)===process.argv[1]){
+ if(process.argv.includes('--test'))console.log(test());
+ else fs.writeFileSync('inference-results.json',JSON.stringify(run(),null,2)+'\n');
+}
