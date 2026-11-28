@@ -24,6 +24,8 @@ Structured local coefficient MSE beats independent in 36/40 cells, 32-step gradi
 
 ## Latest checkpoint
 
+[ORDERED_QUANTILES.md](ORDERED_QUANTILES.md) develops dyadic joint score and rank-difference curvature-band releases, conditional density error, and a residual-scale CDF proposal; `quantile_bands.py` was executed in 24 fixed-public-pilot configurations. Review dispositions unchanged. Resume with shared signed residual CDF, private scale and threshold selection, and end-to-end private pilots and inference. Earlier local geometry remains relevant.
+
 [LOCAL_GEOMETRY.md](LOCAL_GEOMETRY.md) records XREV-001–003 dispositions, exact isotropic score/curvature workload optimality, free complementary Gram and meat information, and the paired Huber Newton/IRLS comparison (`local_comparison.py`). Resume with ordered quantile pilot intervals and scale estimation. The earlier next steps below remain outstanding where not addressed.
 
 ## Next
