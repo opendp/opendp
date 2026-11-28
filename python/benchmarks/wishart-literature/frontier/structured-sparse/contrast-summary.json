@@ -1,0 +1,39 @@
+{
+  "seed": 4421,
+  "configurations": 48,
+  "reps": 12,
+  "baseline": "raw",
+  "aggregation": "median of configuration mean risk ratios",
+  "results": [
+    {
+      "d": 4,
+      "fixed_moment": 0.9736591628322606,
+      "fixed_prediction": 1.002913629585001,
+      "fixed_wins": 4,
+      "optimized_moment": 0.37977510874485837,
+      "optimized_prediction": 1.4298339644201081,
+      "optimized_wins": 1,
+      "raw_beats_zero": 15
+    },
+    {
+      "d": 16,
+      "fixed_moment": 0.8872761474384192,
+      "fixed_prediction": 0.9276343098485367,
+      "fixed_wins": 16,
+      "optimized_moment": 0.2924684084944704,
+      "optimized_prediction": 1.4541992256736793,
+      "optimized_wins": 2,
+      "raw_beats_zero": 9
+    },
+    {
+      "d": 64,
+      "fixed_moment": 0.8064623754902509,
+      "fixed_prediction": 0.7158202444637964,
+      "fixed_wins": 13,
+      "optimized_moment": 0.23631795885013643,
+      "optimized_prediction": 1.1917000435543352,
+      "optimized_wins": 2,
+      "raw_beats_zero": 1
+    }
+  ]
+}
