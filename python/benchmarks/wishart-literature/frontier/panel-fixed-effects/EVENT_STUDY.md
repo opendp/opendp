@@ -206,8 +206,8 @@ exact optimum for general weighted control contrasts, joint
 cohort-size-aware linear risk, and private aggregation remain
 open. No public dataset or interval coverage experiment yet.
 
-Geometry checks: exhaustive signed-subset vertices for k=3,7
-(plus trivial k=1 scalar case, no explicit vertex loop for it);
+Geometry checks: exhaustive subset vertices for k=1,3,7
+(the negative vertices give identical quadratic values);
 candidate formulas evaluated through k=63. These corroborate
 feasibility but are not finite-precision certification.
 
