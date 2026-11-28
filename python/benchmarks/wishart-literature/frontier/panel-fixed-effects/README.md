@@ -20,6 +20,8 @@ Latest geometry checkpoint: [sharp block sensitivity, time contrast amplificatio
 
 Latest event-study checkpoint: [cohort-time contrasts and optimal Gaussian workloads](EVENT_STUDY.md).
 
+Latest inference checkpoint: [cluster-level score moments and finite-sample cohort inference](CLUSTER_INFERENCE.md).
+
 ## 1. One-way fixed effects: exact joint sensitivity geometry
 
 For each group let Z comprise bounded rows z=(x,y). Eliminate its
