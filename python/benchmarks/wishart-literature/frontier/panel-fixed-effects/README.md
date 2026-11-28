@@ -10,6 +10,8 @@ Adjacency adds/removes a protected user's rows, with unchanged other
 rows and keys. Contribution caps must hold on both neighbors; truncation
 that displaces other users is not covered.
 
+Latest follow-up: [block innovations, sharp period bound and review dispositions](BLOCK_INNOVATIONS.md).
+
 ## 1. One-way fixed effects: exact joint sensitivity geometry
 
 For each group let Z comprise bounded rows z=(x,y). Eliminate its
@@ -57,8 +59,7 @@ squared sensitivity 5. The additional squares are PSD and the four
 corner families span the count-plus-matrix space (zero isolates count).
 This is another covariance-Pareto maximal design. Use information
 (2 rho/5) q_joint. The count is private, not a count of groups or
-residual degrees of freedom. (The first q_N form is included only as
-a contrast, not a recommended design.)
+residual degrees of freedom.
 
 For a user with L0,L1,Linf, T=min(L1,L0*Linf). Each added row has the
 same sensitivity set. Triangle inequality in the information norm
@@ -150,8 +151,7 @@ weights summing to one. With at most t vertices on the smaller
 bipartition, any such path between opposite partitions uses at most
 2t-1 edges. Thus ||v||_1<=2t-1 and kappa<=4t^2, irrespective of
 the number of individuals, missing periods, parallel edges, or
-private memberships, provided t is a public domain bound. This
-is a conservative positive result, not a sharp worst-case bound.
+private memberships, provided t is a public domain bound. This bound is sharp on the multigraph domain; see the follow-up for proof.
 For complete bipartite incidence with one row per pair, a direct
 solution gives ||v||_1=1+2(m-1)(t-1)/(mt)<3 for an existing pair,
 so kappa<=16. This bound for adding a parallel edge is valid only
@@ -244,7 +244,7 @@ above are derived here, not claims of literature novelty.
 
 Next: run paired Monte Carlo on balanced/unbalanced graph designs,
 compare structured additive and profiled releases at equal rho with
-explicit public domain certificates; sharpen bounded-time-axis
-constant; examine user blocks and fixed public occupancy, then
+explicit public domain certificates; sharpen the simple-graph bounded-time-axis
+constant; examine user block sensitivity and fixed public occupancy, then
 cohort/event study and cluster inference. Public panel datasets and
 private adaptive nuisance fit are still outstanding.
