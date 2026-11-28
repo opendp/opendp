@@ -26,6 +26,8 @@ Latest score-compression checkpoint: [exact shifted-ball directional score geome
 
 Latest joint-score checkpoint: [selected-column PSD geometry and unknown-nuisance inference](MULTI_SCORE.md).
 
+Latest polynomial checkpoint: [minimal quadratic score workloads and direct first moments](POLYNOMIAL_SUBSPACE.md).
+
 ## 1. One-way fixed effects: exact joint sensitivity geometry
 
 For each group let Z comprise bounded rows z=(x,y). Eliminate its
