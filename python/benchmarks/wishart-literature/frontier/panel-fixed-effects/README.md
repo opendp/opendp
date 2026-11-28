@@ -22,6 +22,8 @@ Latest event-study checkpoint: [cohort-time contrasts and optimal Gaussian workl
 
 Latest inference checkpoint: [cluster-level score moments and finite-sample cohort inference](CLUSTER_INFERENCE.md).
 
+Latest score-compression checkpoint: [exact shifted-ball directional score geometry and inference diagnostics](SCORE_COMPRESSION.md).
+
 ## 1. One-way fixed effects: exact joint sensitivity geometry
 
 For each group let Z comprise bounded rows z=(x,y). Eliminate its
