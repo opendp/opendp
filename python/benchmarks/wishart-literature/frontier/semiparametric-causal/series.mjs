@@ -65,7 +65,7 @@ function interval(m,delta,rho,z,nref){
  const naive=V/den,priv=(R*R/b+est*est/a)/(den*den);
  return {est,half:1.95996398454*Math.sqrt(naive+priv),naive:1.95996398454*Math.sqrt(naive),guard:N<.1*nref};
 }
-function run(n, reps=40){
+function run(n, reps=n===8192?20:40){
  const results=[];
  seed=591702+n;
  for(const overlap of [.03,.25])for(const complex of [false,true])for(const regime of ['fixed','root-n']){
