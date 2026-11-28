@@ -393,3 +393,25 @@ XREV-007 accepted as diagnostic (not a lower bound), XREV-006 not applicable;
 prior dispositions retained. Next: variance-adaptive direct inference,
 unknown population cell weights, and less favorable continuous nuisance
 models with asymptotic DML inference. No production or sibling changes.
+
+## Continuous-series DML checkpoint
+
+[SERIES_DML.md](SERIES_DML.md) derives a private orthonormal series
+learner for unknown covariate density and marked arm subdensities,
+without dense Gram matrices. The nuisance rate is
+O_p(sqrt(p/n)+p/(n*sqrt(rho_N))+approximation error). Equal-rate
+root-n orthogonality imposes p=o(n^.5) and
+p=o(n^.75*sqrt(rho_N)); at rho_N of order 1/n this is p=o(n^.25).
+The compact private count/score/square release supports asymptotic
+Gaussian-aware Wald intervals, including the regime n*rho_S -> t>0.
+[series.mjs](series.mjs) and series-results-{512,2048,8192}.json
+record 800 datasets (11,200 estimates), with 40/40/20 replicates
+per configuration after the original full sweep exceeded execution
+limits. Basis sensitivity, stable deletion and score checks passed.
+Gaussian variance correction helps, but clipping-induced bias
+and excessive series complexity can cause severe undercoverage.
+The study is continuous but finite Fourier-family, not high-dimensional
+or real-data validation. Review rechecked: no new stable IDs;
+XREV-005/007 dispositions refined, no review/sibling changes.
+Next: multivariate smoothness/dimension regimes, overlap estimands,
+public causal data and higher-order remainder mitigation.
