@@ -87,3 +87,7 @@ Do not unify score bounds, likelihood ratios, martingale assumptions, cluster in
 Highest value now is the bounded dense block quadratic representation and its minimal extension to weighted local blocks, because they connect existing constructor work directly to multiple models. Structured ordered strategies and affine inference are candidates pending evidence about real implementation reuse. Generic tensor/harmonic optimizers, global likelihood compilers, generalized estimator registries and runtime workload optimization are not justified by current evidence. This is a deliberately provisional design judgment. Do not require agents to abandon model-specific exploration; solicit compact counterexamples and alternative designs.
 
 No production code changes. No proposed public signatures. No new experimental run. The present source inspection is partial; inspect current branch stack and numerical implementations before making implementation decisions.
+
+## 5. Concrete implementation follow-up
+
+See [QUADRATIC_CONSOLIDATION.md](QUADRATIC_CONSOLIDATION.md) for the branch-specific overlap, simplified trace encoding and staged consolidation recommendation. It refines the broad candidates above: start with the existing Gram+cross helper rather than a new generalized bounded-block constructor. Preserve distinct domain and numerical guarantees. The next reviewer task is ancestry/diff assessment and actual noise-law inspection, not a new benchmark campaign.

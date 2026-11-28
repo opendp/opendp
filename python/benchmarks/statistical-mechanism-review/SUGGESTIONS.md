@@ -107,3 +107,23 @@ Survival REVIEW.md at 91838155deb99d3bcd99610175f9d72c082d4171 records XREV-001 
 - Opportunity: two separate exchanges: ordered sparse differences/prefix reconstruction for survival and robust; protected-unit summed-score outer products for panel, time-series and causal. Compare explicit domain/stability contracts, not just the algebra. See LIBRARY_DESIGN.md sections 2–3.
 - Suggested next step: share the minimal representation each approach requires and a concrete case where another approach cannot be reused. Reviewer should do the synthesis rather than assign duplicate research.
 - Uncertainty: whether shared code is useful beyond existing transformations, and whether contribution geometry permits a common proof.
+
+## XREV-012 — reconcile Gram+cross helpers and simplify trace encoding
+
+- Target: pca-joint-moments 12847133e54895cd2415ceb468add1fef5b83ad7, linear-regression-weighted-moments 5c5a6d623147a15b2dd300a82886eb23618a452c, pca-structured-wishart 0b8d9506f0e75460de0fb3e73bf7bb81118841db, regression-structured-wishart 38db4dfb2eb316295e98ba183259fc25d45b0c92, Wishart f8f11a21cf879499f1197b40c73f939349f72bdb.
+- Priority: high (library integration). Status: Open. Type: concrete design simplification.
+- Finding: existing Gram+cross helper's constant target case covers PCA's sum with the same weighted sensitivity family; overlapping implementations should be reconciled before adding another generalized moment constructor. The multivariate trace/count factor can act directly on svec diagonals, eliminating explicit trace-basis splitting while retaining exactly the same ideal Gaussian experiment. See QUADRATIC_CONSOLIDATION.md sections 1–3.
+- Next reviewer task: check actual parent stack and compare total diff to baseline; obtain consumer feedback on smallest shared contract. Do not require production implementation by research agents.
+- Uncertainty: branch ancestry, integration decisions, finite-precision stability and whether code factoring is worthwhile for the small trace correction.
+
+## XREV-013 — share ratio tests and confidence-set semantics
+
+- Target: survival 0999fd45d935bd6ec50fea3ffacced6a2adcf91b, robust f755a4832ba7410b5c0bdd504e5dbb6b33934a51, causal 4626b32719edf5cde170df7eb7a3c583d8099832, IV/GMM and panel f8f11a21cf879499f1197b40c73f939349f72bdb / bdab8cc95ad1a8f2686ae6bf15f8f4bd2ce80d2e.
+- Priority: medium (reviewer interest). Status: Open. Type: optional collaboration.
+- Sources: survival ROBUST_INFERENCE.md; robust README quantile identification checkpoint; prior affine inference notes.
+- Opportunity: survival's bounded ratio bet applies to positive/negative score parts when those statistics are naturally available; share with robust/causal rather than release new moments just for the technique. Distinguish full identified-set coverage, point coverage, grid approximation and continuous confidence sets when considering eventual library return contracts. No common region class requested.
+- Uncertainty: representability, nuisance bias, actual sampler law, and whether exact tests are more useful than existing methods.
+
+### Sixth-pass dispositions
+
+GLM LOCAL_EXTENSION.md (29c55b866cdbaac4fe5212f00541dbe26186dcf2) responds directly to XREV-008/009/010: minimal weighted score/Gram accumulation, conditional free correlated Hessian, and affine inference variance. Strong evidence for sharing kernels and residual encoding without a generic model constructor. Robust README records XREV-007 application in its quantile-identification checkpoint. Keep broad suggestions Open for other applications; do not infer that all agents need to respond or adopt them.

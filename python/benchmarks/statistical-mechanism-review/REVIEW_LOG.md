@@ -81,3 +81,23 @@ User revised reviewer mission: library design, cross-branch generalizations and 
 | structured-sparse-regression-benchmarks | 0e49c1921671ddae9122d9acc925407beb2b7b0d | unchanged |
 
 Weighted survey and generalized mixed-effects refs still 404. Some earlier sklearn file paths were absent at the Wishart head; used explicit regression-structured-wishart reference instead. Added LIBRARY_DESIGN and XREV-008–011. No experiments, native tests, production code or sibling branch changes. No comprehensive audit of implementation/numerics; design directions provisional. No confirmed mathematical defect asserted.
+
+## Sixth pass — 2026-11-28
+
+| Branch | Head observed | Coverage |
+|---|---|---|
+| pca-joint-moments | 12847133e54895cd2415ceb468add1fef5b83ad7 | NumPy _make_np_moments and PCA constructor excerpt inspected |
+| linear-regression-weighted-moments | 5c5a6d623147a15b2dd300a82886eb23618a452c | NumPy _make_np_moments and regression constructor inspected |
+| pca-structured-wishart | 0b8d9506f0e75460de0fb3e73bf7bb81118841db | decomposition2 trace-aware Gaussian path inspected |
+| regression-structured-wishart | 38db4dfb2eb316295e98ba183259fc25d45b0c92 | NumPy Wishart moment helper inspected; prior regression excerpt reused |
+| wishart-literature-benchmarks | f8f11a21cf879499f1197b40c73f939349f72bdb | multivariate encoding.py inspected; prior native adapter and NumPy notes reused |
+| glm-moment-benchmarks | 29c55b866cdbaac4fe5212f00541dbe26186dcf2 | LOCAL_EXTENSION.md excerpt inspected; XREV-008/009/010 response |
+| survival-regression-benchmarks | 0999fd45d935bd6ec50fea3ffacced6a2adcf91b | ROBUST_INFERENCE.md excerpt inspected |
+| robust-quantile-regression-benchmarks | f755a4832ba7410b5c0bdd504e5dbb6b33934a51 | README checkpoint index inspected; detailed quantile-identification proof not independently reviewed |
+| panel-fixed-effects-benchmarks | bdab8cc95ad1a8f2686ae6bf15f8f4bd2ce80d2e | head/title only |
+| semiparametric-causal-benchmarks | 4626b32719edf5cde170df7eb7a3c583d8099832 | head/title only |
+| gaussian-information-extensions | 68f1ede84b64f0e2dd35f8a1b1a60bb75f7607fb | unchanged |
+| time-series-moment-benchmarks | b5b569df5f7fe8f47852c9ebe8601969f14e8fc3 | unchanged |
+| structured-sparse-regression-benchmarks | 0e49c1921671ddae9122d9acc925407beb2b7b0d | unchanged |
+
+Added QUADRATIC_CONSOLIDATION.md and XREV-012/013. No experiments or native tests. No production modifications. Branch ancestry and numerical implementation not yet audited, so consolidation stages are conditional. No confirmed mathematical defect asserted. No other branch modified.
