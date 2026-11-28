@@ -321,3 +321,18 @@ possible extensions to product-structured IV and local GLM scores require
 checking their score identities. No edits to review or sibling branches.
 Retain independent causal priorities: reusable fold statistics vs direct
 scores, nuisance-induced bias, AIPW, overlap, and inference.
+
+## Adaptive compression checkpoint
+
+[REUSE.md](REUSE.md) derives exact reusable treatment-cell statistics,
+conditional endpoint calibration, fixed-pilot decoder variance scaling,
+and dependence caveats. Paired PLR and heterogeneous AIPW simulation
+([reuse.mjs](reuse.mjs), [reuse-results.json](reuse-results.json)) uses
+14,400 datasets and public design-reference guards (not realized count).
+Direct scores strongly improve PLR with growing strata; AIPW benefits
+less and is sensitive to sparse nuisance fits. Four decoder/deletion
+checks passed. Rechecked review files: no new IDs; XREV-003 also yields
+free scalar pseudo-outcome variance given a joint count/score release.
+Next benchmark that joint AIPW encoding and structured nuisance fits,
+then misspecification, clipping and bias-aware coverage. No sibling or
+production changes.
