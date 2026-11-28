@@ -28,6 +28,8 @@ Latest joint-score checkpoint: [selected-column PSD geometry and unknown-nuisanc
 
 Latest polynomial checkpoint: [minimal quadratic score workloads and direct first moments](POLYNOMIAL_SUBSPACE.md).
 
+Latest dynamic-panel checkpoint: [shared lag differences and exact sensitivity](DYNAMIC_PANEL.md).
+
 ## 1. One-way fixed effects: exact joint sensitivity geometry
 
 For each group let Z comprise bounded rows z=(x,y). Eliminate its
