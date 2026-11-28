@@ -151,7 +151,7 @@ def run():
             sub=[r for r in rows if r['method']==name and r['conditional']==cond];print(cond,name,'mean coverage width full',np.mean([[r['coverage'],r['width'],r['full']] for r in sub],axis=0),'min cov',min(r['coverage'] for r in sub))
         for strength in [.05,.35]:
             for n in [50,800]:
-                print('cond,str,n',cond,strength,n,[(name,float(np.mean([r['width'] for r in rows if r['method']==name and r['conditional']==cond and r['strength']==strength and r['n']==n]))) for name in ['nonprivate','split','joint'])
+                print('cond,str,n',cond,strength,n,[(name,float(np.mean([r['width'] for r in rows if r['method']==name and r['conditional']==cond and r['strength']==strength and r['n']==n]))) for name in ['nonprivate','split','joint']])
     with open('multi_score_results.json','w') as f:json.dump(dict(reps=reps,rows=rows),f,indent=2)
 
 if __name__=='__main__': run()
