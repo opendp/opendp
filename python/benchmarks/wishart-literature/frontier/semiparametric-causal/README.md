@@ -275,9 +275,13 @@ simulations, not private realized target errors.
 The first experiment is a categorical-confounding PLR pilot, with
 known bounded outcomes, fixed two-fold assignment, ideal Gaussian
 noise, and a saturated nuisance model. Compare one-way split at
-full budget on both disjoint stages, two-fold residualized and
-nonorthogonal scores across nuisance allocations, nonprivate and
+full budget on both disjoint stages, two-fold residualized scores across nuisance allocations,
+nonorthogonal holdout regression adjustment, nonprivate and
 private oracle residualized scores. See study.mjs/results.json.
+The benchmark uses public fixed simulation sizes (including the denominator
+floor and regression adjustment normalization); it does not yet certify
+private-count addition/removal for these implementations. Fold assignments
+represent stable public user IDs, not ranks recomputed on neighboring data.
 The benchmark deliberately does not yet test AIPW, real data,
 user clusters, variance releases or interval coverage. Next:
 compare direct vs reconstructed score with fold-sufficient
@@ -285,3 +289,22 @@ statistics; implement the AIPW exact range mechanism and test
 heterogeneous effects and positivity; add Gaussian-corrected
 bias-aware inference, then public ACIC/IHDP data (respect simulated
 counterfactual assumptions). No production changes.
+
+### Executed initial benchmark
+
+Run node study.mjs in this directory. The recorded result was generated
+by executing the checked-in computational body with its Node file I/O
+replaced by an in-memory return. Seed 182736, 36 configurations,
+120 replicates each (4,320 datasets, 43,200 estimates). Unweighted means
+of configuration MSE: nonprivate oracle .000374, nonprivate crossfit
+.000609, private oracle .006005, holdout .023723, adjustment .036425;
+crossfit nuisance fractions .05/.15/.35/.65/.85 give
+.030616/.022793/.017283/.017936/.027102 respectively. The .35 and .65
+allocations are close; no uncertainty estimate or optimality claim.
+All configurations share synthetic design assumptions. The oracle uses
+known synthetic nuisances, not an attainable general private fit.
+This initial pilot uses public fixed sizes for normalization and does
+not establish add/remove privacy for arbitrary varying realized sizes.
+The ideal Gaussian RNG is not a production sampler. Next use a private
+count or fixed public normalization/floor independent of realized size,
+and add an explicit adjacency test and paired Monte Carlo comparisons.
