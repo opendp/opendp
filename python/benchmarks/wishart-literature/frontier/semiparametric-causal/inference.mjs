@@ -67,7 +67,9 @@ function reject(folds,mu,mode,level){
   for(const sign of [-1,1])for(const t of bets){
    const lam=t/R,c=(-Math.log1p(-t)-t)/(R*R);
    const bias=mode==='oracle'?sign*range.actual:mode==='naive'?0:sign===1?range.high:-range.low;
-   const d=Math.log1p(lam*bias/range.r);
+   // On a failed certificate event the signed bound may be infeasible.
+   // Clamping from below is conservative on the valid event.
+   const d=Math.log1p(lam*Math.max(-R,bias/range.r));
    const v=[-sign*lam*k-c*(1+k*k)-d,sign*lam+2*c*k,-c];
    let ex=0;for(let i=0;i<3;i++){ex+=v[i]*m[i];for(let j=0;j<3;j++)ex-=.5*v[i]*C[i][j]*v[j];}
    sum+=Math.exp(Math.min(ex,700));
@@ -76,7 +78,7 @@ function reject(folds,mu,mode,level){
  return sum>folds.length*2*bets.length/level;
 }
 function run(){
- const results=[],reps=120,grid=Array.from({length:81},(_,i)=>-1+i/40);
+ const results=[],reps=120,grid=Array.from({length:401},(_,i)=>-1+i/200);
  for(const n of [512,4096,32768])for(const overlap of [.1,.3])for(const rho of [.25,2]){
   const labels=['direct-cert','reuse-cert','direct-oracle','direct-naive','pilot-only'], acc=labels.map(()=>[0,0,0,0]);let cert=0,bb=0,actual=0,bb2=0;
   for(let i=0;i<reps;i++){
