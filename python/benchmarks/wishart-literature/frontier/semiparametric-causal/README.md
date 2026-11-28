@@ -308,3 +308,16 @@ not establish add/remove privacy for arbitrary varying realized sizes.
 The ideal Gaussian RNG is not a production sampler. Next use a private
 count or fixed public normalization/floor independent of realized size,
 and add an explicit adjacency test and paired Monte Carlo comparisons.
+
+## Cross-cutting review checkpoint
+
+Reviewed statistical-mechanism-review/SUGGESTIONS.md and REVIEW_FRONTIER.md
+on 2026-11-28. See [SCORE_VARIANCE.md](SCORE_VARIANCE.md) for explicit
+XREV-001/002/003 dispositions and model-specific proofs: free simultaneous
+quartic corrections to residual Gram and count, exact diagonal feasible
+region, near-contact covariance maximality, and exact rank-one workload
+optimality. The quartic construction also applies to bounded scalar OLS;
+possible extensions to product-structured IV and local GLM scores require
+checking their score identities. No edits to review or sibling branches.
+Retain independent causal priorities: reusable fold statistics vs direct
+scores, nuisance-induced bias, AIPW, overlap, and inference.
