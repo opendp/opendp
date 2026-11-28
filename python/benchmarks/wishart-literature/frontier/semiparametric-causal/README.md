@@ -374,3 +374,22 @@ because nonlinear repair invalidates the simple Gaussian correction.
 Prior dispositions unchanged. Next improve nuisance joint confidence
 regions and compare direct projection, unknown category masses and
 asymptotic intervals. No production or sibling changes.
+
+## Joint certificates and direct conditional contrasts
+
+[JOINT_INFERENCE.md](JOINT_INFERENCE.md) derives hierarchical joint
+sub-Gaussian confidence ellipsoids for the nuisance errors, a bilinear
+operator-norm bias certificate with explicit clipping shift, and an
+honest continuous direct ATE contrast interval with private counts.
+[joint.mjs](joint.mjs) and [joint-results.json](joint-results.json) compare
+box/joint reusable e-tests, direct contrasts from reused and one-shot
+histograms, and a conservative nonprivate comparator. All methods covered
+on 1,440 synthetic datasets. Direct one-shot inference is substantially
+narrower at small/moderate n; joint e-tests become competitive at large n.
+The joint certificate can lose under weak overlap due to rare cells.
+Known public category masses and correct conditional means are required.
+Grid e-test hulls and continuous contrast widths differ in discretization.
+XREV-007 accepted as diagnostic (not a lower bound), XREV-006 not applicable;
+prior dispositions retained. Next: variance-adaptive direct inference,
+unknown population cell weights, and less favorable continuous nuisance
+models with asymptotic DML inference. No production or sibling changes.
