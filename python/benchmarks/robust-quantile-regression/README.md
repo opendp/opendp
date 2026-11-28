@@ -24,6 +24,8 @@ Structured local coefficient MSE beats independent in 36/40 cells, 32-step gradi
 
 ## Latest checkpoint
 
+[JOINT_SCALE.md](JOINT_SCALE.md) derives exact concomitant score/curvature sensitivity, free tail-score/count observations and GLS covariance dominance. `joint_scale.py` executed 800 datasets with a private common pilot and fixed-budget joint Newton, fused Newton, gradient and two-stage IRLS comparisons; fused Newton improves objective excess over direct Newton in all 20 cells, but does not dominate coefficient error. New review dispositions XREV-004 and XREV-005 recorded. Resume with directional score inference, joint nuisance projection, and public data / strong baselines.
+
 [RESIDUAL_MOMENTS.md](RESIDUAL_MOMENTS.md) establishes exact grid-aligned Bernstein residual moments with histogram sensitivity, bounded-variation Haar reconstruction, intercept-mark redundancy, and the joint Huber perspective coefficient/scale derivatives. `residual_moments.py` compares the shared release to adaptive scalar scale plus dedicated local moments (36 configurations; adaptive wins 34). Review dispositions unchanged. Resume with direct joint coefficient/scale calibration, end-to-end pilots and inference, and genuinely multi-threshold workloads.
 
 [ORDERED_QUANTILES.md](ORDERED_QUANTILES.md) develops dyadic joint score and rank-difference curvature-band releases, conditional density error, and a residual-scale CDF proposal; `quantile_bands.py` was executed in 24 fixed-public-pilot configurations. Review dispositions unchanged. Resume with shared signed residual CDF, private scale and threshold selection, and end-to-end private pilots and inference. Earlier local geometry remains relevant.
