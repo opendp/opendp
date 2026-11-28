@@ -336,3 +336,22 @@ free scalar pseudo-outcome variance given a joint count/score release.
 Next benchmark that joint AIPW encoding and structured nuisance fits,
 then misspecification, clipping and bias-aware coverage. No sibling or
 production changes.
+
+## Structured ATE and private-count inference checkpoint
+
+[ATE.md](ATE.md) develops propensity clipping error decomposition,
+centered exact-endpoint score calibration, joint private count/score/free
+square release, local workload allocation and an exact private-count
+Gaussian correction to bias-aware e-values. [ate.mjs](ate.mjs) and
+[ate-results.json](ate-results.json) compare 8 correct public groups
+against 64 saturated categories, AIPW/IPW/outcome regression, clipping
+and nuisance misspecification on 1,200 datasets (129,600 paired
+comparisons). Endpoint, augmentation and double-robustness checks
+passed. Stronger clipping and correct grouping markedly improve the
+synthetic AIPW risk; outcome regression can dominate lightly clipped
+AIPW. Oracle structural grouping and nuisance truths are diagnostics,
+not deployable private model selection. The count-aware e-value is a
+mathematical result, not yet a coverage benchmark. Review files have
+no new IDs; the private-count penalty correction may generalize to
+other bounded mean scores. Next: practical nuisance-error certificates,
+coverage and continuous inference inversion, then public causal data.
