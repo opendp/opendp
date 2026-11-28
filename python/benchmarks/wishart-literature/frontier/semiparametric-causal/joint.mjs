@@ -9,7 +9,7 @@ function joint(p,cell,rho){
  let op=0,lin2=0,L=0;
  for(let j=0;j<G;j++){
   const [[n0],[n1]]=cell[j],l0=n0-q,l1=n1-q,lc=l0+l1;
-  if(Math.min(l0,l1)<=0)return Infinity;
+  if(Math.min(l0,l1)<=0||Math.min(n0,n1)<1)return Infinity;
   const {e}=p[j],m=clip(n1/(n0+n1),0,1);
   L=Math.max(L,1/lc+.5/Math.min(l0,l1));
   const a=1/(G*e*Math.sqrt(l1)),b=1/(G*(1-e)*Math.sqrt(l0));
