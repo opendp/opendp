@@ -65,9 +65,10 @@ function interval(m,delta,rho,z,nref){
  const naive=V/den,priv=(R*R/b+est*est/a)/(den*den);
  return {est,half:1.95996398454*Math.sqrt(naive+priv),naive:1.95996398454*Math.sqrt(naive),guard:N<.1*nref};
 }
-function run(){
- const reps=100,results=[];
- for(const n of [512,2048,8192])for(const overlap of [.03,.25])for(const complex of [false,true])for(const regime of ['fixed','root-n']){
+function run(n, reps=40){
+ const results=[];
+ seed=591702+n;
+ for(const overlap of [.03,.25])for(const complex of [false,true])for(const regime of ['fixed','root-n']){
   const rho=regime==='fixed'?.25:20/n,acc=new Map();
   for(let i=0;i<reps;i++){
    const rows=dataset(n,overlap,complex),a=sums(rows),z=a.map(f=>f.map(d=>d.map(v=>v.map(()=>normal())))),zs=[normal(),normal(),normal()];
@@ -87,7 +88,7 @@ function run(){
   }
   for(const [key,s] of acc){const [p,method,delta]=key.split(':');const a=s.map(x=>x/reps);results.push({n,overlap,complex,regime,rho,p:+p,method,delta:+delta,bias:a[0],mse:a[1],coverage:a[2],naiveCoverage:a[3],width:a[4],guard:a[5],propL2:a[6],outcomeL2sum:a[7],absPopulationBias:a[8]});}
  }
- return {seed:591702,reps,results};
+ return {seed:591702+n,reps,results};
 }
 function test(){
  for(const p of [3,8,20])for(let i=0;i<100;i++){
@@ -105,4 +106,9 @@ function test(){
  return 'basis sensitivity, score moment and stable deletion checks passed';
 }
 if(process.argv.includes('--test'))console.log(test());
-else fs.writeFileSync('series-results.json',JSON.stringify(run(),null,2)+'\n');
+else {
+ const n=Number(process.argv[2]||512);
+ if(![512,2048,8192].includes(n))throw Error('choose n=512,2048,8192');
+ fs.writeFileSync('series-results-'+n+'.json',JSON.stringify(run(n),null,2)+'\n');
+}
+
