@@ -74,3 +74,7 @@ No empirical claim is made. The threshold is already implicit in the compact-sco
 ## 5. Symmetry-reduced public partition precision
 
 [PARTITIONED_GAUSSIAN.md](PARTITIONED_GAUSSIAN.md) proves free local energy-deficit and pooled-mass precision under the hard/soft mass envelope, spanning-contact maximality for a broad regime, and an exact symmetry-reduced sensitivity oracle for full classwise mass/sum/Gram moments. The current staging repository already implements the local full-Gram deficit; the remaining codec refinements are small.
+
+## 6. Selected multiblock Gaussian symmetry and exact star trace amplification
+
+[MULTIBLOCK_GAUSSIAN.md](MULTIBLOCK_GAUSSIAN.md) sharpens the one-Gram/star replacement amplification, gives a graph-weighted addition saturation theorem and improved radial-cancellation certificate, and establishes completeness of the scalar/energy covariance family for invariant product-ball workloads.
