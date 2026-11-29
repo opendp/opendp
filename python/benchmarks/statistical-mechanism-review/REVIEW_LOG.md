@@ -101,3 +101,9 @@ Weighted survey and generalized mixed-effects refs still 404. Some earlier sklea
 | structured-sparse-regression-benchmarks | 0e49c1921671ddae9122d9acc925407beb2b7b0d | unchanged |
 
 Added QUADRATIC_CONSOLIDATION.md and XREV-012/013. No experiments or native tests. No production modifications. Branch ancestry and numerical implementation not yet audited, so consolidation stages are conditional. No confirmed mathematical defect asserted. No other branch modified.
+
+## Seventh pass — 2026-11-28
+
+User requested refining specific domain, metric and transformation abstractions, with attention to Polars truncation and a general moment grammar. Reopened main 4549351bcd3a877412d8b6fdf41500372d241705 sources: sklearn _domains/_estimator, context.py, NumPy domain and SSCP definitions, Polars Python Bound/Margin/truncation, Rust metrics/polars/mod.rs, metrics/ffi.rs, make_stable_lazyframe/mod.rs and truncate/mod.rs. Main _make_np_svec path absent; the symmetric-vector implementation is on experimental branches previously inspected. No source change. Heads observed (new research content not independently reviewed in this pass): GLM 7426e036896eab04265b4f0ca2c30520b4c10dce; survival a5ae2de419bdc7a74086e54efc9c20990ce2b5eb; robust 3b6b8958038c20c6315adcde8a43fb36e545da11; panel 94fd3e5b7431f3d42883df368128e1f27491fe13; causal 2a6d95f1c1251d03bed0e276465e734d9ade932a. Wishart, time-series, sparse and information-extension heads unchanged from sixth pass.
+
+Added NUMERICAL_ABSTRACTIONS.md with design analysis, elementary sensitivity reduction/certificate and Max-Cut barrier; XREV-014–016. No experiment, tests, code, other branch modifications or claims of production numerical soundness. Proposed domain shape, bridge and grammar remain decisions for review; actual FFI and extrinsic-domain integration not implemented. No new commit amendment.

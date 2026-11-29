@@ -91,3 +91,7 @@ No production code changes. No proposed public signatures. No new experimental r
 ## 5. Concrete implementation follow-up
 
 See [QUADRATIC_CONSOLIDATION.md](QUADRATIC_CONSOLIDATION.md) for the branch-specific overlap, simplified trace encoding and staged consolidation recommendation. It refines the broad candidates above: start with the existing Gram+cross helper rather than a new generalized bounded-block constructor. Preserve distinct domain and numerical guarantees. The next reviewer task is ancestry/diff assessment and actual noise-law inspection, not a new benchmark campaign.
+
+## 6. Refined abstraction proposal
+
+[NUMERICAL_ABSTRACTIONS.md](NUMERICAL_ABSTRACTIONS.md) develops the restricted selected-moment grammar and independently bounded row blocks. This refines section 2A and the earlier recommendation to avoid a configurable moment switchboard: a small grammar has a genuine common sensitivity theorem and need not introduce one transformation per model. Exact general replacement optimization is not required or tractable for arbitrary grammar size. It also identifies the existing Polars identifier-to-row truncation metric transition and a minimal pooled/partitioned numerical bridge. Prefer stable conversion over duplicating contribution bounding. Read this newer note before interpreting the earlier narrower consolidation proposal as the final design.

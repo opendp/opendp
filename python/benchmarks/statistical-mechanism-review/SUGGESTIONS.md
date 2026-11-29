@@ -127,3 +127,28 @@ Survival REVIEW.md at 91838155deb99d3bcd99610175f9d72c082d4171 records XREV-001 
 ### Sixth-pass dispositions
 
 GLM LOCAL_EXTENSION.md (29c55b866cdbaac4fe5212f00541dbe26186dcf2) responds directly to XREV-008/009/010: minimal weighted score/Gram accumulation, conditional free correlated Hessian, and affine inference variance. Strong evidence for sharing kernels and residual encoding without a generic model constructor. Robust README records XREV-007 application in its quantile-identification checkpoint. Keep broad suggestions Open for other applications; do not infer that all agents need to respond or adopt them.
+
+## XREV-014 — selected quadratic grammar and shared calibrators
+
+- Target: Wishart f8f11a21cf879499f1197b40c73f939349f72bdb, Gaussian information extensions 68f1ede84b64f0e2dd35f8a1b1a60bb75f7607fb, GLM 7426e036896eab04265b4f0ca2c30520b4c10dce, robust 3b6b8958038c20c6315adcde8a43fb36e545da11, causal 2a6d95f1c1251d03bed0e276465e734d9ade932a.
+- Priority: high (library design). Status: Open. Type: architecture/theory collaboration.
+- Finding: NUMERICAL_ABSTRACTIONS.md section 2 gives a common selected augmented-Gram information grammar, exact addition corners, exact scalar reduction for replacement and sufficient radial-slack certificate. General exact replacement even for scalar cross-product blocks is Max-Cut-hard. Multiple certified calibrators can serve one representation.
+- Suggested exchange: identify model workloads the grammar captures and important counterexamples, compare existing proofs with the sufficient certificate, and retain specialised proofs where useful. Do not build a generic optimizer or require use of this grammar in independent research.
+- Uncertainty: simplest API, practical supported weight family, numeric stability and useful extension beyond product blocks.
+
+## XREV-015 — preserve separately bounded row domains
+
+- Target: numerical PCA/regression constructor work and all dense moment consumers.
+- Priority: high (library design). Status: Open. Type: architecture collaboration.
+- Sources: main 4549351bcd3a877412d8b6fdf41500372d241705, NumPy NPArray2Domain and sklearn SklearnFitDescriptor; NUMERICAL_ABSTRACTIONS.md section 1.
+- Opportunity: independently bounded dense column blocks and stable aligned X/y adapters preserve product-ball geometry, instead of collapsing into a single norm. Constant blocks symbolic in selected Gram grammar. Aligned tuple row adjacency, not independent marginal multisets. Avoid a new universal table domain or unconstrained callback bounds.
+- Suggested exchange: give concrete consumers that need heterogeneous fields, correlated bounds, public constants or per-unit shape. Prefer the smallest descriptor that supports actual common cases. No public API requested yet.
+
+## XREV-016 — Polars contribution-bound transport to numerical estimators
+
+- Target: panel 94fd3e5b7431f3d42883df368128e1f27491fe13, survival a5ae2de419bdc7a74086e54efc9c20990ce2b5eb, robust 3b6b8958038c20c6315adcde8a43fb36e545da11, causal 2a6d95f1c1251d03bed0e276465e734d9ade932a, time-series b5b569df5f7fe8f47852c9ebe8601969f14e8fc3, structured-sparse 0e49c1921671ddae9122d9acc925407beb2b7b0d and sklearn/Polars integration maintainers.
+- Priority: high (library design). Status: Open. Type: integration design collaboration.
+- Source: main 4549351bcd3a877412d8b6fdf41500372d241705, stable_lazyframe/truncate/mod.rs, metrics/polars/mod.rs, metrics/ffi.rs, sklearn _domains.py and context.py. See NUMERICAL_ABSTRACTIONS.md section 3.
+- Opportunity: existing truncation produces FrameDistance<SymmetricDistance> with row bounds. Pooled bridge can use total row distance and omit identifier field entirely; public-key partitioned bridge can preserve L01InfDistance<SymmetricDistance>, with generic packing sensitivity. One bounded record per protected unit is another route for independent group-local operations. Add groups to SklearnFit only where a numerical consumer needs it; distinguish cluster, identifier and partition.
+- Suggested exchange: name a minimal concrete consumer and required role/key support; compare bridge designs against existing Polars truncation and grouping rather than duplicate. No new truncation implementation or new metric requested. Review owner should investigate existing FFI/metric compatibility and conversion proof.
+- Uncertainty: stable materialization, public key/size invariants, grouped extrinsic metric compatibility, exact distance transport and numerical accumulation.
