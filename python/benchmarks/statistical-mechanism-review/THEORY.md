@@ -70,3 +70,7 @@ No empirical claim is made. The threshold is already implicit in the compact-sco
 - [PSD_RECONSTRUCTION.md](PSD_RECONSTRUCTION.md): exact trace/traceless Pareto family, zero-boundary limit, nonzero-rank tangent risk obstruction, and a distinct worst-case Frobenius optimum under fixed Gaussian releases with PSD projection.
 
 - [IDENTIFICATION.md](IDENTIFICATION.md): exact testing-based expected confidence-set measure lower bounds, nuisance geometry, Gaussian coupling bound, and a finite-sample bounded Bernoulli benchmark separating identification and privacy noise.
+
+## 5. Symmetry-reduced public partition precision
+
+[PARTITIONED_GAUSSIAN.md](PARTITIONED_GAUSSIAN.md) proves free local energy-deficit and pooled-mass precision under the hard/soft mass envelope, spanning-contact maximality for a broad regime, and an exact symmetry-reduced sensitivity oracle for full classwise mass/sum/Gram moments. The current staging repository already implements the local full-Gram deficit; the remaining codec refinements are small.
