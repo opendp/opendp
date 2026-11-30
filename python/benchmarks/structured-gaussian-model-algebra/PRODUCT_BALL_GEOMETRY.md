@@ -1,0 +1,63 @@
+# Noncommuting kernel geometry on separate feature balls
+
+2026-11-29. Follow-up to README §6, COMMUTING_GEOMETRY and ALG-002/010. Ideal real arithmetic. Whole independent protected-unit addition/removal, common public observation geometry, fixed public kernels. No production implementation, inference or novelty claim.
+
+## 1. A rank-one rounding lemma preserving observation-space energy
+
+Let S be PSD with trace one, spectral decomposition S=sum_i a_i u_i u_i', with orthonormal real u_i, a_i>=0, sum a_i=1. Define a random unit vector U by assigning probability a_i² to u_i and probability a_i a_j to each of (u_i+u_j)/sqrt(2) and (u_i-u_j)/sqrt(2) for i<j. The probabilities sum to one and E[UU']=S.
+
+Let K_l be symmetric kernels (not necessarily commuting). For PSD copy matrices T,D, define
+
+    F(S)=sum_ij T_ij tr(K_i S K_j S)
+          + sum_ij D_ij tr(K_i S) tr(K_j S).
+
+**Lemma:** E[F(UU')] >= F(S). In fact the same distribution works simultaneously for every pair of PSD copy matrices T,D on the given kernel space, and preserves every linear functional of S.
+
+Proof. Define L(u,v)=(sum_j sqrt(T)_ij u'K_j v)_i and G(u)=(sum_j sqrt(D)_ij u'K_j u)_i. Expand F(S) as the sum over i,j of a_i a_j [||L(u_i,u_j)||²+G(u_i)'G(u_j)]. Diagonal terms equal F(u_i u_i'). For i!=j let w±=(u_i±u_j)/sqrt(2). Polarization gives L(u_i,u_j)=(L(w+,w+)-L(w-,w-))/2. Therefore ||L(u_i,u_j)||² <= (||L(w+,w+)||²+||L(w-,w-)||²)/2. Also G(u_i)+G(u_j)=G(w+)+G(w-), so G(u_i)'G(u_j) <= ||(G(u_i)+G(u_j))/2||² <= (||G(w+)||²+||G(w-)||²)/2. Multiply by 2 a_i a_j and sum. Preservation of S follows by expanding w±w±'. This is a strengthening of the rank-one maximum proof in README §6: the rounding preserves all first moments in S, not just a maximum. Scaling proves the same statement for fixed trace e>=0.
+
+## 2. Exact addition reduction for independent blocks, fixed public columns and selected Gram/cross workloads
+
+Let Z_a be n x d_a private feature blocks with independent Frobenius caps ||Z_a||F<=R_a; include scalar response as a block of width one if desired. No constraint ties their observation directions. Let F be an n x q fixed public design (e.g. a normalized intercept or temporal basis columns). For the protected unit, request selected within-block symmetric kernel Grams Z_a'K_i Z_a, directed cross-block Grams Z_a'B_i Z_b (a<b; B_i need not be symmetric), and public-private cross blocks Z_a'C_i F. A public constant contribution, including count and public-public Grams, may be included. Public kernels may differ between blocks.
+
+Normalize each within-block Gram into traceless and trace coordinates, with normalized trace vector e_a/sqrt(d_a), e_a=(tr(K_i S_a))_i, S_a=Z_a Z_a'. Use the following feature-rotation invariant precision family:
+- traceless within-block copy precision T_a>=0, acting identically on every traceless feature coordinate;
+- arbitrary joint PSD scalar precision O coupling all normalized trace coordinates and public constant coordinates (count included);
+- arbitrary PSD copy factors for each private cross-block and each private-public linear block (the latter may mix public columns and kernel copies).
+Assume the diagonal trace-copy block O_aa satisfies O_aa-T_a>=0 for each d_a>=2. A width-one block needs no such condition (no traceless component; rank one already automatic). On retained coordinates assume positive definiteness if an ordinary Gaussian covariance is needed; PSD encoders are also allowed for selected reduced workloads. Zero blocks may be removed. Separate rotations/reflections O(d_a) preserve the product balls and these quadratic forms. When the workload is invariant, averaging precision gives this block family before the additional PSD-order restriction; the restriction is sufficient for the theorem, not a claim of optimality within all invariant precisions.
+
+**Theorem:** The exact squared encoded addition sensitivity is achieved with every private block either zero or rank one of full allowed Frobenius radius R_a. Fixed public columns remain fixed. There is no requirement that the nonzero blocks share an observation direction. Consequently the search reduces to 2^b energy corners and at most b observation-space unit directions for b private blocks, regardless of their feature dimensions.
+
+Proof. The norm is a function of S_a alone:
+- the within-block contribution quadratic in S_a is F_a(S_a) from §1, with T=T_a and D=(O_aa-T_a)/d_a (normalization of trace is essential);
+- cross scalar trace terms involving other blocks and fixed public constants are linear in S_a holding all other S fixed;
+- cross Gram inner products are tr(B_i S_b B_j' S_a) (with the order chosen according to the block orientation), hence bilinear in S_a,S_b;
+- private-public inner products have form tr(C_i F F' C_j' S_a), or the corresponding contraction after mixing public columns, linear in S_a.
+Apply §1 to S_a, preserving its trace and expectation, holding all other blocks fixed. Every other term has unchanged expectation, and the self term does not decrease on average. Some rank-one realization is at least as large as the original. Repeat for each block. For d_a=1 no rounding is necessary. Every rounded S_a=e_a0 u_a u_a' is attainable by Z_a=sqrt(e_a0) u_a v_a' for any unit feature vector v_a. Holding directions and other energies fixed, the objective is a convex quadratic in e_a0 in [0,R_a²]: its quadratic coefficient is the nonnegative within-block encoded norm of a unit Gram, and all cross and scalar terms are affine. Thus one endpoint suffices; repeat over blocks. Compactness gives attainment. No optimization over a private data set is required; this is a public separation problem.
+
+For fixed public columns, public-public Gram coordinates and a count may be redundant; remove the public affine identities before noise. The proof allows arbitrary coupling of count and normalized traces in O subject to the diagonal ordering. Adding an entire person with a fixed intercept column changes the count and those constant moments; absent units contribute zero. A truly public total count under replacement cancels, but this theorem does not establish replacement geometry. If the fixed design or public kernels differ across public unit types, maximize the bound over allowed types; if their choice is private, the type-specific query must be part of the actual stable contribution and public envelope. Do not treat a private trajectory schedule as a public observation kernel.
+
+## 3. What the theorem does and does not buy
+
+This is an exact noncommuting, multiple-feature-ball addition oracle for a substantial family of trace-aware designs. It generalizes the review's row-product-ball energy corners and the parent's single trajectory-ball rank-one theorem without expanding observation dimensions into feature dimensions. It covers separately bounded predictor and response trajectories with a public intercept; it also supports antisymmetric observation components in directed cross-block moments, since their squared Frobenius contractions are bilinear in the observation densities. It does NOT apply to skew within-block moments, rotations mixing independent feature groups, fixed columns depending on private data, coupled within/between features, restricted time occupancy, or person edits inside a shared institution without additional analysis.
+
+Dropping the PSD ordering is not generally valid: README §6 gives n=d=2 traceless-only dominated trace precision with a rank-two witness strictly exceeding every rank-one one. Adding cross terms does not remove that counterexample. The order restriction is on each diagonal scalar trace block only; arbitrary off-diagonal trace/count coupling within PSD O is allowed. This is strictly more flexible than requiring the entire trace matrix to exceed a block diagonal traceless matrix.
+
+The number of directions is independent of feature width, but can still be large in the number of private blocks and observation dimension. Noncommuting temporal direction maximization is not generally easy; use simple analytic upper bounds or known structure, and do not claim a sampled maximum certifies privacy. For commuting kernels and a common ball retain the stronger finite oracle ALG-010, which also covers replacement without PSD ordering. No universal exact optimizer proposed.
+
+## 4. Executed diagnostics
+
+Run OPENBLAS_NUM_THREADS=1 python check_product_geometry.py (NumPy, seed 291130). 350 random noncommuting kernel/PSD-copy cases, observation dimensions 2..8, four kernels, density from a three-column matrix. Verified the explicit rank-one mixture preserves S and has expected quadratic value at least F(S). Minimum observed slack 0.0792571533, maximum violation zero.
+
+150 additional configurations with two independently bounded feature blocks (widths 2,3), a fixed normalized public intercept, noncommuting symmetric kernels, PSD trace/count precision with O_aa>=T_a, arbitrary cross and intercept-linear copy factors. Sequential rank-one rounding and energy corner selection never reduced the encoded norm; minimum sampled mixture gain .0225943068, minimum corner gain .0563461153. These checks exercise the proof's identities, not a global direction optimizer, numerical privacy guarantee or fit benchmark.
+
+Also independently reran the previously archived check_geometry.py logic in the local Python runtime (equivalent transcription; no network clone). 252 commuting configurations, 10,080 random pairs, maximum relative witness discrepancy 2.6675857295e-15, maximum sampled radius ratio .8124235384; 210 two-ball cases max relative numerical optimum/witness gap 1.1833673405e-13. Sampled affine-pencil ranks and singular value thresholds reproduced, including n=10 rank 53/55 at tolerance 1e-12. These are the actual executed results; earlier numerical summaries are now independently corroborated by this run.
+
+## 5. Cross-branch review
+
+Compared all 16 named branches against this branch again. The parent remains ancestral and broader branches have unchanged ahead counts relative to the preceding comparison (not a proof of immutable heads). New checkpoints inspected:
+- [Random slopes LOCAL_COVARIANCE_SCORES](https://github.com/opendp/opendp/blob/longitudinal-random-slopes/python/benchmarks/longitudinal-random-slopes/LOCAL_COVARIANCE_SCORES.md): condition-number controlled matrix-weighted averaging and noncommuting tree prediction, plus relative covariance score sensitivity. Important distinction: conditioning bounds permit occupancy-independent radius under common active subspace and bounded depth, not arbitrary singular noncommuting edges.
+- [Irregular schedules COMPACT_COVARIANCE](https://github.com/opendp/opendp/blob/longitudinal-irregular-schedules/python/benchmarks/longitudinal-irregular-schedules/COMPACT_COVARIANCE.md): selected ordinary and reference-difference covariance moments, two Gram blocks instead of full inverse family; identification and clipping caveats. Their own coordination note gives pooled/contrast precision for positive reference-energy partitions.
+- Coordination files on [varying coefficients](https://github.com/opendp/opendp/blob/longitudinal-varying-coefficients/python/benchmarks/longitudinal-varying-coefficients/COORDINATION.md), [irregular schedules](https://github.com/opendp/opendp/blob/longitudinal-irregular-schedules/python/benchmarks/longitudinal-irregular-schedules/COORDINATION.md), [likelihood compression](https://github.com/opendp/opendp/blob/longitudinal-likelihood-compression/python/benchmarks/longitudinal-likelihood-compression/COORDINATION.md), [validation](https://github.com/opendp/opendp/blob/longitudinal-model-validation/python/benchmarks/longitudinal-model-validation/COORDINATION.md): agents independently disposition ALG results; this checkpoint responds particularly to VC-003/006 (separate bounds and actual centered domains), LLC-004/005 (nonadditive grouped summary not a product ball), and validation's fixed-intercept caveat.
+- [Review numerical abstractions](https://github.com/opendp/opendp/blob/statistical-mechanism-review/python/benchmarks/statistical-mechanism-review/NUMERICAL_ABSTRACTIONS.md): relevant earlier product-ball grammar; our theorem lifts certain within-block corner calibrations to noncommuting observation kernels but does not solve arbitrary cross-block replacement.
+
+Future: sharpen actual centered within/between bounds with public subspace restrictions; compare relative covariance-score pilots to full likelihood; investigate noncommuting replacement using actual old/new feature alignment rather than density-only reductions. No production changes or edits to other branches.
