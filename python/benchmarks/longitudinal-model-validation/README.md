@@ -1,5 +1,7 @@
 # Longitudinal model validation
 
+**Numerical correction:** The original symmetric Gaussian helper had excess off-diagonal variance. The theoretical results are unchanged, but the empirical tables below are historical and require reruns with the corrected helper. See [ALIGNMENT.md](ALIGNMENT.md) for the correction and newly executed results.
+
 Checkpoint 2026-11-29. Branched from structured-longitudinal-moments. Read parent README, PERSON_HIERARCHY, ANCHOR_DIFFERENCES and FIT_STUDY, and statistical-mechanism-review REVIEW_FRONTIER and SUGGESTIONS. The parent already compared anchor encodings and compact moments; this independent pilot extends to an intercept, distinct within/between coefficients, continuous nonprivate ML/REML, and adaptive feasible GLS. No production code, PRs or issues.
 
 ## Reproduction
