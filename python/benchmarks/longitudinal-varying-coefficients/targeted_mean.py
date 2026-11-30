@@ -122,16 +122,17 @@ def run(reps=16):
                     # Diagnostic public-information direct target from a fixed zero pilot, all mean budget .75rho.
                     bz,clz,dz=update(f,y,np.zeros(6),np.eye(T),nref,.75*rho,scnoise)
                     cvz=covprivate(y-f@bz,ns,.25*rho,cvnoise)
+                    cvols=covprivate(y-f@b0,ns,.25*rho,cvnoise)
                     bunder,_,_=update(f,y,pilot,np.eye(T),nref,.5*rho,scnoise,(.5,.5))
                     bover,_,_=update(f,y,pilot,np.eye(T),nref,.5*rho,scnoise,(2.,2.))
                     def loss(b):return [np.sum((b-truth)**2),np.mean((ft@b-mt)**2),*[np.sum((b[k:k+2]-truth[k:k+2])**2) for k in (0,2,4)]]
-                    acc[rho].append((np.array([loss(b) for b in (allb,split,pilot,b0,b1,b2,bz,bunder,bover)]),np.array([(cv-ref)**2 for cv in (cvsplit,cvpilot,cvz)]),np.array([cl0,cl1,cl2,clz]),np.array([d0,d1,d2,dz])))
+                    acc[rho].append((np.array([loss(b) for b in (allb,split,pilot,b0,b1,b2,bz,bunder,bover)]),np.array([(cv-ref)**2 for cv in (cvsplit,cvpilot,cvz,cvols)]),np.array([cl0,cl1,cl2,clz]),np.array([d0,d1,d2,dz])))
             for rho,a in acc.items():
                 vals,covs,clips,ds=map(np.array,zip(*a));means=vals.mean(0);rows.append((means,covs.mean(0),clips.mean(0),ds.mean(0)))
                 diff=vals[:,3,0]-vals[:,1,0];print(G,ri,rho,'integrated',means[:,0].round(5),'paired diff SE',round(diff.std(ddof=1)/np.sqrt(reps),5),flush=True)
     vals,covs,clips,ds=map(np.array,zip(*rows));
     for j,label in enumerate(('all','split','pilot','targeted OLS','targeted blend','targeted marginal GLS','direct zero pilot','under curvature','over curvature')):
         print(label,'ratios vs split',np.median(vals[:,j]/vals[:,1],axis=0),'wins',(vals[:,j]<vals[:,1]).sum(0))
-    print('cov rmse',np.median(np.sqrt(covs),axis=0));print('resclip',clips.mean(0),'radius',np.median(ds,axis=0));print('targeted OLS vs all',np.median(vals[:,3]/vals[:,0],axis=0),(vals[:,3]<vals[:,0]).sum(0));print('targeted blend vs OLS',np.median(vals[:,4]/vals[:,3],axis=0),(vals[:,4]<vals[:,3]).sum(0));print('direct vs all',np.median(vals[:,6]/vals[:,0],axis=0),(vals[:,6]<vals[:,0]).sum(0));return rows
+    print('cov rmse',np.median(np.sqrt(covs),axis=0));print('late covariance vs split',np.median(covs[:,3]/np.maximum(covs[:,0],1e-30),axis=0),(covs[:,3]<covs[:,0]).sum(0));print('late covariance vs early',np.median(covs[:,3]/np.maximum(covs[:,1],1e-30),axis=0),(covs[:,3]<covs[:,1]).sum(0));print('resclip',clips.mean(0),'radius',np.median(ds,axis=0));print('targeted OLS vs all',np.median(vals[:,3]/vals[:,0],axis=0),(vals[:,3]<vals[:,0]).sum(0));print('targeted blend vs OLS',np.median(vals[:,4]/vals[:,3],axis=0),(vals[:,4]<vals[:,3]).sum(0));print('direct vs all',np.median(vals[:,6]/vals[:,0],axis=0),(vals[:,6]<vals[:,0]).sum(0));return rows
 
 if __name__=='__main__':run()
