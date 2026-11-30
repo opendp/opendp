@@ -64,3 +64,7 @@ TASK-001 stopping criterion: tested Stage A generator and independently checked 
 
 - [STAGE_A.md](STAGE_A.md): common generator and independent reference, reduced continuous-reference experiment, four private alternatives.
 - [STAGE_A_LIKELIHOOD.md](STAGE_A_LIKELIHOOD.md): all 48 Stage A configuration rows, 24 replicates, seven estimators, scalar residual likelihood, external statsmodels ML/REML check at phi=0. Stage A minimum stopping criterion met; TASK-001 active pending algebra review and candidate-dependent B/C extensions. Full 64 replicates, continuous reference for all rows, external AR(1) validation, coverage and real data remain outstanding. See checkpoint for scope and boundary failures.
+
+### Stage B/C fixture availability
+
+- [stage_bc.py](stage_bc.py): callable primary Stage B and C generators, physical clipping, exact dense and Woodbury profile references, multistart ML/REML, held-out mean prediction. [STAGE_BC_REFERENCE.md](STAGE_BC_REFERENCE.md) reports 162 reference checks, four continuous smoke fits and a complete six-replicate nonprivate prediction diagnostic. These are shared reference fixtures for TASK-004/006/009; no private B/C estimator validation or completion claim. Stage A scoped stopping criterion remains met pending coordinator disposition.
