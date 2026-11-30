@@ -9,6 +9,8 @@ Research checkpoint 2026-11-29. Ideal arithmetic, no production mechanism/API, n
 
 Latest follow-up: [Compressed lag moments and trajectory contribution bounds](TRAJECTORY_LAGS.md). Preserve O(p*d²) lag compression and prioritize whole-trajectory/person privacy with occupancy and L0/L1/Linf caps. The kernel representation should extend, not replace, compressed temporal statistics.
 
+New follow-up: [Person-private hierarchical likelihoods](PERSON_HIERARCHY.md). Sharp person-level sensitivity for regularized group-mean scatter; exact common-schedule likelihood and uniform relative quadratic approximation through public parameter anchors, avoiding private size-bin matrix moves.
+
 ## 1. Exact inverse covariance span for balanced nested random intercepts with AR(1)
 
 Let T>=4 be the common public time count, n the public number of trajectories in a protected top-level cluster. Assume strictly nested balanced partitions of the n trajectories, with group sizes 1=n_0<n_1<...<n_L=n, each dividing its successor. P_l is the orthogonal projection onto vectors constant within level-l groups; P_0=I. Define E_l=P_l-P_{l+1} for l<L and E_L=P_L. These are orthogonal projectors summing to I. All are public and nonzero.
