@@ -4,6 +4,8 @@ Checkpoint 2026-11-29. Parent 396a4ceffc2a78ce80bc4af450d9955b3cd96b82. Ideal ar
 
 Latest follow-up: [Selected Fourier precision and known GLS](SELECTED_PRECISION.md). Reproduced the initial study, derived a covariance-dominating cross precision refinement over projected dense Gaussian, proved the raw Gram copy-factor optimum, and benchmarked held-out prediction against direct public-shape GLS.
 
+Latest follow-up: [Within/between quotient and block-specific precision](WITHIN_BETWEEN.md). Exact quotient, joint free precision for time-constant blocks, centered leverage certificate, and executed matched fit comparison. Coordination and reusable IDs VC-007–009 are recorded in that checkpoint; see [standing coordination protocol](COORDINATION.md).
+
 ## Exact representation and semantics
 
 Let P=11^T/T, C=I-P, X_i the original features, Z_i=[1,C X_i,P X_i,y_i], and q=1+2d, r=q+1. Form basis columns b_k and diagonal matrices D_k. Design F_i=[D_1 Z_i[:,:q],...,D_K Z_i[:,:q]]. This gives the intended alpha(t), beta_W(t), beta_B(t). Centering must precede multiplication: C D_k X = D_k C X + (D_k P-P D_k)X. The commutator generally does not vanish. For a varying within effect the fitted within contribution can have nonzero temporal mean; requiring that mean to vanish changes the model. Profiling individual intercepts with C after expansion annihilates constant between terms but not necessarily time-varying between terms. Do not label this an ordinary fixed effects fit. Exogeneity of random effects and the chosen within/between covariates matters separately.
