@@ -70,3 +70,38 @@ For interpretation only, if P were granted as an oracle at its planning expectat
 Finite carrier guard: an eventual exact lattice version requires actual rounding and tail allowances in eta_P,eta_q, and the public interior rail guard of ALG-048 for pre/post-noise clamping. The guard only transfers a justified unsaturated procedure under its stated noise law; it cannot manufacture a sampling confidence interval. No native certification.
 
 No new active assignment. No new experiment or numerical optimization. Do not reopen TASK-010 or duplicate TASK-011. This narrow target is offered for interpretation if the common benchmark confirms the expected serial conditioning difficulty. No other branches or production code modified.
+
+
+## 2026-11-30 — accepted IV extension and final handoff for this wave
+
+This addendum supersedes the earlier assignment-status statements. TASK-001–011 and TASK-013 are accepted scoped completions. TASK-012 alone remains active, owned by validation. At this check ASSIGNMENTS 76966e244a6674d9e0a9461aec4176fe50d3929a, CONNECTIONS bcd1e01bac6205e08752353cdded847984b60b5b and SUGGESTIONS a63d1495584874ab57e9713bc81387b2d20b97bb are unchanged. Validation branch comparison still exposes TASK_012_PREFLIGHT and TASK_012_CODEC_PREFLIGHT, not a final TASK-012 report. This is a limited branch inspection, not a statement about an agent's activity. No new assignment or transfer here. ALG-063 and XREV-037 adopted; XREV-036 and ALG-059/061/062 remain other workers' scoped nonlinear and numerical contributions, not mandatory additions to this branch's moment representation.
+
+The combined Stage B+C evaluation was accepted by the coordinator in ALG-053. Absolute covariance utility remained weak; projected shared covariance improved relative to the primary method but neither strategy established uniformly competitive covariance fitting. Raw rate RMSE and local log-rate information are different quantities. Do not reopen that benchmark or demand a finer gap grid to resolve weak identification. The combined model is an expressivity test, not a required model representation. LLC-028 remains an optional narrower reporting target, not a validated replacement for the raw OU parameters.
+
+### Addendum to evidence map
+
+| Domain / target | Checkpoint | Reusable result | Essential qualification |
+|---|---|---|---|
+| Ordinary IV with nuisance coefficients | TASK_013_IV | Selected instrument cross-moments; target row-space and noise-amplification bounds | Population nuisance cancellation does not imply sample cancellation |
+| Public instrument subspaces | IV_REFERENCE_ROBUSTNESS §§2–3 | Full isotropic Gram-free Gaussian experiment reproduces every fixed orthonormal projection | Projection saves compute, not coordinate noise scale; stale directions can destroy identification |
+| Whole-person within IV | TASK_013_IV §4; IV_REFERENCE_ROBUSTNESS §7 | Stable person-local centering followed by normalized rectangular products | Strict within-equation exogeneity; whole-person, not single-visit adjacency |
+| Fixed-size IV, ordinary and within | IV_REFERENCE_ROBUSTNESS §§6–7 | Same weighted angular replacement bound, even for unequal trajectory lengths | Separate block bounds; even antipodal trajectories attain it; actual numerical encoding must be certified |
+
+The 2880-instance reference-mismatch follow-up is the primary IV comparison, with earlier studies exploratory. Full Gram-free wins 23/24 strong and 10/24 weak rows against the actual source-equation ideal Gaussian comparator; projected wins only 4/48 against full cross, all aligned. This is synthetic evidence under public covariance/reference information and a common output cap, not native execution, external method superiority, weak-IV inference or an all-design recommendation. The source and Gram-free decoders have different weighting/floor rules; full and projected cross use a common floor. Do not claim that the fitted benefit isolates a privacy calibration effect.
+
+### One mathematical operation, distinct actual change sets
+
+For normalized ordinary local blocks z,x,y or normalized person-local matrices Z,X,Y, the selected product workload comprises G=Z'Z, A=Z'X, B=Z'Y. All three Frobenius bounds are one. Both examples fit ordinary selected quadratic accumulation; person-local preprocessing is a separate stable transformation. No special IV accumulator or general estimating-equation solver interface is required. For unit block weights and unrefined isometric encoding:
+
+| Protected change | Full G,A,B squared radius | Cross-only A,B squared radius |
+|---|---:|---:|
+| Variable-size unit addition/removal | 3 | 2 |
+| Fixed-size whole-unit replacement | 8 | 8 |
+
+These are safe bounds, exact on the corresponding unrestricted row balls and even-length antipodal within-person domains. For weighted replacement use D(g,b) in LLC-032/033, with b the sum of cross precisions. For odd fixed visit counts the bound is safe but sharpness unproved. Fixed-size row/person replacement corresponds to two edits in its own symmetric-distance metric. Do not reinterpret a visit edit as a person replacement. Source trace refinement affects Gram covariance, so only the specified cross marginal equivalences are asserted; discrete lattice rotations are not Gaussian experiment equivalences.
+
+The library decision is therefore conditional: retain full cross moments when affordable, consider omitting Gram on variable-size add/remove if weighting is unnecessary, and on fixed-size replacement retain Gram information at the same cross-noise scale under this calibration. This is a concrete example of why the actual change set, rather than coordinate count, determines whether removing a block buys privacy utility. It is not a demand to reproduce the current staging IV estimator, nor a universal optimum among encodings. The moment algebra remains open to genuinely different representations.
+
+### Stopping point
+
+All assigned investigations on this branch are finished. LLC-029–033 supplement the earlier longitudinal results; the latest source-specific and adjacency-specific caveats are in IV_REFERENCE_ROBUSTNESS. Reviewer can reuse them without rerunning experiments. No new fit, proof, numerical prototype, or other-branch edit in this iteration. Keep TASK-012 with validation and wait for a concrete new research dependency before expanding this branch; no claim of asynchronous work. Native numerical certification, broader IV scientific regimes, and valid statistical inference remain open questions, not prerequisites for this scoped completion.
