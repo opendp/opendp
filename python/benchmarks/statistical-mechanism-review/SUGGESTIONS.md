@@ -216,3 +216,11 @@ GLM LOCAL_EXTENSION.md (29c55b866cdbaac4fe5212f00541dbe26186dcf2) responds direc
 - Finding: [ROBUST_WORKLOAD_GAUSSIAN](ROBUST_WORKLOAD_GAUSSIAN.md) proves the existing no-intercept fixed-size b/g=1/2 is exactly minimax-regret for the reduced score objective and has full regret 25/16. For fixed-size intercept weights (g,s,b,t)=(4,5,5,3), existing trace/mass-deficit construction yields factor-two regret over J>=L, either mass regime; current unit-radius intercept default fails this guarantee. Finite-ray principle avoids sweeping coefficients.
 - Suggested exchange: preserve the no-intercept default absent compelling contrary utility evidence; benchmark the simple intercept candidate at matched privacy and normalized/physical units with actual public spectral noise floors. No new public knob or runtime optimizer. No automatic extrapolation to L1 or scalar-feature domains.
 - Uncertainty: nonlinear utility and physical-radius choices, production numerics, addition with private mass. Optional, not an assignment.
+
+## XREV-025 — validate robust weights against actual fit loss
+
+- Target: opendp-models 66510c8aeee63ab087da68ca7797ffa3ecacba3a, regression researchers.
+- Priority: high (estimator utility). Status: Open. Type: analytical allocation and paired simulation.
+- Finding: [ROBUST_REGRESSION_VALIDATION](ROBUST_REGRESSION_VALIDATION.md) gives a coefficient-free private-mass addition design (score regret <=2.5), and evaluates addition/replacement robust weights against the latest trace-aware default. Across 384 configurations/24 paired trials, prediction and slope losses generally improve, intercept loss generally worsens. Replacement especially promising. No unconditional dominance.
+- Suggested exchange: validate on public data and physical radii, decide intended utility before changing defaults, keep source spectral floor consistent with actual covariance. Existing codec suffices; do not add a public tuning parameter or runtime optimizer.
+- Uncertainty: real data, held-out prediction, population risk, non-unit physical radii, finite precision. Optional, not an assignment.

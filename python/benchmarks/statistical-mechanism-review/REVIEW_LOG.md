@@ -139,3 +139,7 @@ Reopened INTERCEPT_WORKLOAD_GAUSSIAN.md and opendp-models 2fe0f8c45a2c2874e03942
 ## Fifteenth pass — 2026-11-29
 
 Reopened STAR_WORKLOAD_GAUSSIAN.md and INTERCEPT_REPLACEMENT_GAUSSIAN.md; confirmed opendp-models main unchanged at 2fe0f8c45a2c2874e0394205a8d99e77aa7a4aaa, reused exact-head constructor review. Added ROBUST_WORKLOAD_GAUSSIAN.md and XREV-024: finite-ray regret reduction, no-intercept default justification, factor-two intercept guarantee and numerical comparisons. Executed local NumPy/SciPy diagnostics: 2,000 dimension/mass configurations and 100,000 sampled changes, plus ten three-ray minimax numerical comparisons. All sampled bounds passed. No actual estimator fits, native tests, production edits or sibling changes. Research checkpoint only.
+
+## Sixteenth pass — 2026-11-29
+
+Refetched opendp-models 66510c8aeee63ab087da68ca7797ffa3ecacba3a gaussian.py, linear regression and quadratic solver; pooled mass and one-sided general energy support now present. Reopened ROBUST_WORKLOAD_GAUSSIAN. Added ROBUST_REGRESSION_VALIDATION.md, reproducible benchmark and XREV-025: coefficient-free addition score bound and paired nonlinear fit comparisons. Executed 10,000 dimension checks and 384 configurations with 24 paired trials (18,432 simulated private fits). Prediction/slopes typically improve, intercepts typically worsen; no default-change recommendation. No native tests, real data, production edits or sibling changes. Completed research checkpoint.
