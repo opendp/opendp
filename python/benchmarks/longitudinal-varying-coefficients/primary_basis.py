@@ -39,8 +39,10 @@ def lag_decode(x,y,R,h):
     Z,f=clip(x,y,R); w=x-x.mean(); a=x.mean()
     X=np.column_stack((np.ones(T),np.full(T,f),f*w,np.full(T,f*a),f*y))
     idx=np.array([0,1,2,2,3,3,4]); powr=np.array([0,1,0,1,0,1,0]); F=X[:,idx]*b[:,None]**powr
-    U=np.column_stack((np.ones(T-h),b[h:],b[h:]**2))
-    M=np.einsum('tm,ti,tj->mij',U,X[h:],X[:-h]); weights=b[h:,None,None]**powr[None,:,None]*b[:-h,None,None]**powr[None,None,:]
+    U=np.linalg.qr(np.column_stack((np.ones(T-h),b[h:],b[h:]**2)))[0]
+    assert np.linalg.norm(X)**2<=R*R+1e-10
+    M=np.einsum('tm,ti,tj->mij',U,X[h:],X[:-h]); assert np.linalg.norm(M)<=R*R/2+1e-10
+    weights=b[h:,None,None]**powr[None,:,None]*b[:-h,None,None]**powr[None,None,:]
     D=np.linalg.lstsq(U,weights.reshape(T-h,49),rcond=None)[0].reshape(3,7,7)
     L=np.einsum('mij,mij->ij',D,M[:,idx[:,None],idx[None,:]])
     return L,F[h:].T@F[:-h]
