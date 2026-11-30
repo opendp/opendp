@@ -105,3 +105,35 @@ Consequences for ideal Gaussian experiment comparison:
 Executed 20,000 small random arithmetic checks in JS (LCG seed 31130, g in {0,.25,1,2,5}, b in {.25,1,2,4}, dimension two; split b equally between cross blocks), plus 20 constructed angular-contact checks. Max sampled squared change/bound .541303 (not a tight sample), max contact discrepancy 3.56e-15. This verifies formula algebra at sampled inputs and exact analytic witness numerically, not a native DP certificate, actual source fixed trace-factor check or fitted experiment. No standalone new benchmark script; proof above is the result.
 
 LLC-032: the price of retaining a Gram depends on the actual adjacency, not merely on dictionary size. Addition and replacement geometries can produce opposite conclusions about which moment blocks are free. This boundary is a narrow correction to deployment extrapolation, not a retraction of any previous result. TASK-013 remains closed, no new active assignment. All other completed work retained. No sibling branch, production code, issue or PR changes.
+
+
+## 7. Exact replacement extension to whole-person within IV (LLC-033)
+
+2026-11-30. Coordination checked again: ASSIGNMENTS 76966e244a6674d9e0a9461aec4176fe50d3929a, CONNECTIONS bcd1e01bac6205e08752353cdded847984b60b5b, SUGGESTIONS a63d1495584874ab57e9713bc81387b2d20b97bb all unchanged since the fourteenth review. TASK-013 formally closed, TASK-012 validation-owned, no new assignment. Resolve the specific remaining extension boundary in section 6, without new fitting or codec research.
+
+Consider one complete person with T>=1 visits, independently bounded raw instrument/regressor/normalized outcome rows, each in its respective unit ball. Center each block within person and divide by sqrt(T), giving matrices Z,X,Y with Frobenius norms <=1 (Y may be scalar-outcome column or vector-outcome matrix). The selected contribution is G=Z'Z, A=Z'X, B=Z'Y. A whole-person replacement may change T to another admissible T_new; use the corresponding normalized centered matrices Z_new,X_new,Y_new. All column dimensions and bounds public; row dimensions may differ. The same proof works on any local transformations that certify these three Frobenius bounds. It does not apply to changing a single visit inside a person at row adjacency, or to a private global centering transformation that changes other people.
+
+Write H=Z_new' Z_new, a=tr(G)<=1, c=tr(H)<=1, t=sqrt(tr(GH)). PSD G,H imply 0<=t<=sqrt(ac)<=1. For the Gram difference,
+
+    ||G-H||F²=tr(G²)+tr(H²)-2tr(GH)<=a²+c²-2t².
+
+For the instrument-feature block,
+
+    ||Z'X-Z_new'X_new||F²
+      = ||Z'X||F²+||Z_new'X_new||F²
+        -2 tr(X' Z Z_new' X_new)
+      <= a+c+2 ||Z Z_new'||op
+      <= a+c+2t.
+
+The first inequality uses ||Z||op<=sqrt(a), ||X||F<=1 and Cauchy-Schwarz in the Frobenius inner product. The final inequality uses ||Z Z_new'||F²=tr(GH), even when trajectory lengths differ. Identical reasoning bounds the instrument-outcome difference. With nonnegative squared precision g on Gram and b the sum of cross precisions, the weighted total is at most
+
+    g(a²+c²-2t²)+b(a+c+2t)
+      <= 2(g+b+bt-gt²).
+
+Maximize over t in [0,1] to obtain exactly the same safe D(g,b) as section 6. This proof does not depend on within-row angular independence or treating a person as T protected units. In fact it uses a relaxation to three Frobenius balls on local transformed matrices and does not require C_i to be a within projector if the norms are otherwise certified.
+
+Sharpness: if the domain permits even T and T_new, construct antipodal raw trajectories. For each block choose rows alternating u,-u with ||u||=1. Centering changes nothing, and normalized products equal the outer products for one row. Pick instrument vectors of inner product h=min(1,b/(2g)) (h=1 when g=0), and opposite new regressor and outcome vectors. For instrument dimension >=2 this attains D(g,b); at g<=b/2, h=1 gives the contact even in dimension one. For variable-length domains it suffices that two such even lengths are allowed, including equal lengths. For exclusively odd fixed lengths and rowwise bounds the radius remains safe but sharpness is not asserted. No need to change the per-person normalization or scientific weighting: /T means the equal-person mean of within products rather than weighting each person by visits.
+
+Hence at unit weights, both full and Gram-free within IV have whole-person replacement squared radius 8, with equality in the T=4 domain of the earlier experiment. The corresponding whole-person addition bounds are still 3 and 2, respectively (also attained on the antipodal fixture). A fixed-size person domain means one replacement in person distance, or two whole-person symmetric edits, not two visits. In the same ideal isotropic encoding, retaining the Gram is free in cross-noise variance for fixed-size person replacement, not for variable-size person addition. Grouping and contribution enforcement must realize exactly that adjacency. This closes the previous section's stated gap for this bounded, person-local within contract. It does not certify the actual source grouped panel transform on event adjacency, intercept augmentation, private observation weights, lattice encoders, or other restrictions. Strict instrument exogeneity after within transformation remains necessary for the stated statistical target.
+
+Executed 8,000 randomized arithmetic checks in JS (LCG seed 113026, instrument width 3, feature width 2, scalar outcome, independently varying lengths 2..8, centered and normalized raw bounded rows, g in {0,.25,1,2,5}, b in {.25,1,2,4}, equal split of b). Maximum sampled weighted squared change/bound .446654; this is not an estimate of the tight radius. Checked 60 explicit antipodal contacts with even lengths (2,2), (4,8), (8,6), max absolute discrepancy 8.89e-15. Exact proof establishes the bound; these are numerical algebra checks, not a native privacy or statistical utility test. No new script/fit benchmark or other branch change. LLC-033 offered as a clarification of LLC-030/032 for synthesis only. TASK-013 remains closed. Stop further IV expansion unless the coordinator identifies a concrete new consumer.
