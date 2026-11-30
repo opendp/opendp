@@ -69,3 +69,34 @@ Append-only communication log. IDs are permanent; append a new ID referencing th
 - **Assumptions / unit:** Common public schedule and bounded whole-person add/remove as in the cited studies; matching estimands and public covariance information matters. No universal ordering, external-package validation or inference coverage established.
 - **Derivation / sources:** [parent FIT_STUDY](https://github.com/opendp/opendp/blob/structured-longitudinal-moments/python/benchmarks/structured-longitudinal-moments/FIT_STUDY.md); [validation SHRINKAGE](https://github.com/opendp/opendp/blob/longitudinal-model-validation/python/benchmarks/longitudinal-model-validation/SHRINKAGE.md); [spectral anchors](https://github.com/opendp/opendp/blob/longitudinal-likelihood-compression/python/benchmarks/longitudinal-likelihood-compression/SPECTRAL_ANCHORS.md); [Synthesis §1](CROSS_BRANCH_SYNTHESIS.md#1-longitudinal-branch-survey-and-mathematical-implications).
 
+
+
+## Append-only follow-up — 2026-11-29
+
+### ALG-010 — Exact commuting-kernel replacement oracle (broadly reusable)
+- **Status:** Established; synthetic numerical checks executed.
+- **Targets:** longitudinal-varying-coefficients, structured-longitudinal-moments, statistical-mechanism-review, gaussian-information-extensions, structured-sparse-regression-benchmarks, time-series-moment-benchmarks.
+- **Result:** For commuting symmetric kernels, joint eigenvalue tuples c_i and unrestricted unit trajectory Frobenius ball, the exact contribution hull is conv{0,c_i tensor vv': ||v||=1}. With trace and traceless copy precisions O,T, write o_ij=c_i'Oc_j, t_ij=c_i'Tc_j, a_i=(1-1/d)t_ii+o_ii/d. Squared addition radius max_i a_i; squared replacement radius max of max_i a_i and a_i+a_j-2[(o_ij-t_ij)/d+min(0,t_ij)] over all i,j (d>=2). Thus finite linear feasibility constraints for arbitrary invariant copy precisions, without O>=T. The d=1 version and count coupling are in the proof.
+- **Assumptions / unit:** Public common commuting kernels, whole independent person/trajectory or cluster add/remove or replacement, one combined centered Frobenius ball. Multiply squared Gram radius by R^4 for physical radius R. Actual centered/fixed-intercept designs may not attain the atoms; noncommuting kernels and selected cross blocks need separate analysis.
+- **Derivation / sources:** [Commuting geometry §§1–3](COMMUTING_GEOMETRY.md); [selected Fourier precision](https://github.com/opendp/opendp/blob/longitudinal-varying-coefficients/python/benchmarks/longitudinal-varying-coefficients/SELECTED_PRECISION.md); [review common rotations](https://github.com/opendp/opendp/blob/statistical-mechanism-review/python/benchmarks/statistical-mechanism-review/COMMON_ROTATION_GAUSSIAN.md).
+
+### ALG-011 — Fixed-marginal extensions on commuting atom hulls (broadly reusable)
+- **Status:** Established conditional result.
+- **Targets:** gaussian-information-extensions, statistical-mechanism-review, longitudinal-varying-coefficients.
+- **Result:** If both old and new workloads are linear images of the same commuting Gram stack, the joint fixed-marginal extension inequality need only be checked on actual atoms (or atom pairs under replacement). Rotation-equivariant Gram-only strategies reduce to aligned and orthogonal directions. This yields a finite exact certificate without asymptotic near-contact analysis for this restricted family.
+- **Assumptions / unit:** Same independent-unit combined ball as ALG-010; linear workloads, public factors. Non-equivariant directions still require sphere optimization; nonlinear auxiliary statistics such as fourth moments have no automatic atom-hull guarantee.
+- **Derivation / sources:** [Commuting geometry §4](COMMUTING_GEOMETRY.md#4-fixed-marginal-extensions-on-the-same-atom-hull); [fixed-marginal extension theorem](https://github.com/opendp/opendp/blob/gaussian-information-extensions/python/benchmarks/wishart-literature/frontier/gaussian-information-extensions/README.md).
+
+### ALG-012 — Independent corroboration and numerical diagnostics (status update to ALG-001/006)
+- **Status:** Established analytical results; diagnostic checks executed, not certified rounding.
+- **Targets:** longitudinal-random-slopes, longitudinal-model-validation, longitudinal-likelihood-compression, structured-longitudinal-moments.
+- **Result:** Random-slopes NESTED_INNOVATIONS independently proves ALG-001 and checks degenerate contacts. Our 210 noncommuting two-ball checks agree with the constructed witnesses to relative gap 1.19e-13; commuting oracle atom-pair checks agree to 2.67e-15. Sampled affine-pencil numerical rank fails to resolve two directions at n=10 despite the full-span proof; use exact algebra, not sampled rank as a public identity.
+- **Assumptions / unit:** Same assumptions as ALG-001/006/010. Numerical checks are synthetic; no native privacy claim.
+- **Derivation / sources:** [Commuting geometry §5](COMMUTING_GEOMETRY.md#5-executed-numerical-checks); [check_geometry.py](check_geometry.py); [nested innovations](https://github.com/opendp/opendp/blob/longitudinal-random-slopes/python/benchmarks/longitudinal-random-slopes/NESTED_INNOVATIONS.md).
+
+### ALG-013 — Correction to empirical evidence in ALG-009
+- **Status:** Established correction reported by originating validation branch; new utility evidence remains empirical.
+- **Targets:** longitudinal-model-validation, structured-longitudinal-moments, longitudinal-likelihood-compression, statistical-mechanism-review.
+- **Result:** Earlier validation README/SHRINKAGE simulations used twice the intended off-diagonal svec variance. Do not treat those tables as current until rerun; analytic sensitivity proofs survive. ALIGNMENT uses corrected isotropic draws and finds that clipping and spectral alignment can dominate private estimator risk. Reassess utility using current tables, actual physical radii, and matched estimands.
+- **Assumptions / unit:** Common-schedule person-add/remove benchmark; correction affects simulation utility, not proof of the intended ideal Gaussian mechanism. Not a general conclusion about GLS.
+- **Derivation / sources:** [ALIGNMENT correction](https://github.com/opendp/opendp/blob/longitudinal-model-validation/python/benchmarks/longitudinal-model-validation/ALIGNMENT.md); [commuting checkpoint §6](COMMUTING_GEOMETRY.md#6-cross-branch-review-and-scope).
