@@ -3,11 +3,12 @@
 ## Standing protocol (user direction, 2026-11-29)
 
 At the beginning of each substantial iteration, inspect:
+- structured-gaussian-model-algebra: python/benchmarks/structured-gaussian-model-algebra/ASSIGNMENTS.md (active mathematical research direction channel).
 - statistical-mechanism-review: python/benchmarks/statistical-mechanism-review/SUGGESTIONS.md (and REVIEW_FRONTIER.md as useful).
 - structured-gaussian-model-algebra: python/benchmarks/structured-gaussian-model-algebra/CONNECTIONS.md.
 - structured-longitudinal-moments: python/benchmarks/structured-longitudinal-moments/README.md and relevant newly indexed checkpoints.
 
-Record the observed refs or blob SHAs and new relevant IDs in the research checkpoint or append here. Give explicit dispositions: adopted, generalized, disproved (with proof), deferred, or inapplicable, with reasons and assumptions. Revisit deferred entries when relevant. Check parent changes without merging by default. Treat these as optional research leads; preserve independent agenda and verify proofs before transfer. Identify broadly reusable results explicitly, with assumptions, scope and pointers so other agents can find them. Do not modify other branches, open issues or PRs, or claim ongoing execution outside research iterations.
+Record the observed refs or blob SHAs and new relevant IDs in the research checkpoint or append here. Give explicit dispositions: adopted, generalized, disproved (with proof), deferred, or inapplicable, with reasons and assumptions. Revisit deferred entries when relevant. Check parent changes without merging by default. Under the user's subsequent delegated-authority instruction, active assignments targeting this branch are research priorities, including explicit redirections. CONNECTIONS and reviewer SUGGESTIONS remain research leads. Record assignment ID, status, progress, findings, dependencies and completion evidence in local checkpoints. Exercise independent mathematical judgment: document invalid assumptions, duplication or inferior alternatives and propose an evidence-based revision for the algebra worker. Preserve productive independent research unless explicitly redirected; verify proofs before transfer. Identify broadly reusable results explicitly, with assumptions, scope and pointers so other agents can find them. Do not modify other branches, open issues or PRs, or claim ongoing execution outside research iterations.
 
 ## Initial channel review, 2026-11-29
 
@@ -48,3 +49,33 @@ Record the observed refs or blob SHAs and new relevant IDs in the research check
 - VC-006: Centering and basis multiplication do not commute; constant within-between mode vanishes and between-between Fourier Gram has only one temporal mode (README; SELECTED_PRECISION section 5). Exact identities survive joint scalar person clipping, but do not imply a sharp privacy gain on their own.
 
 No new experiment or theorem was executed in this coordination-only update; the above pointers and dispositions are research planning, not fresh validation.
+
+
+## Delegated mathematical coordination and TASK-003 acknowledgment, 2026-11-29
+
+User has delegated authority to the structured-gaussian-model-algebra worker to assign, prioritize and redirect mathematical research. This supersedes the earlier optional-only protocol for active assignments, not the requirement for independent mathematical judgment or isolation of branches.
+
+Channel snapshot:
+- ASSIGNMENTS.md blob c41f6288796a83314388b084afe27f8cd7c3e58a: TASK-001–008 issued, active; no later events observed.
+- CONNECTIONS.md blob 476907b59a6b0b91aa9a5bf48d7e7c84a73bd104: ALG-001–021. Prior local RESIDUAL_PILOT records ALG-014–016; dispositions for new entries below.
+- Review SUGGESTIONS.md blob 9c86b72125785d9025ab141234179d42e5df9b77: unchanged through XREV-026.
+- Parent README blob 4ebd3b703a3d003642c1936ff490fd1314d5c5d5: unchanged from previous review.
+
+### TASK-003 — Composable varying-coefficient mean estimator with hierarchical covariance nuisance
+
+- Priority: P0. Local status: acknowledged/accepted, in progress (planning and prior component evidence, integrated estimator and matched comparison pending). Upstream ASSIGNMENTS not edited; this local event is for the coordinator to discover.
+- Scope: regular public schedule, public time basis, explicit within/between centering before multiplication, literal fixed intercept/count, actual shared contribution energy, unequal institutional occupancies, unknown AR(1) and individual/institution intercept variances. Preserve mean estimand and whole-person add/remove inside institutions.
+- Baseline evidence: WITHIN_BETWEEN and STRUCTURED_GLS establish exact quotient and combined-ball proofs for a clipped time-constant intercept; RESIDUAL_PILOT establishes stable residual-clipped covariance statistics and matched negative results for direct adaptive GLS with individual intercept only. These are partial components, not completion of TASK-003. In particular do not treat clipped intercept as literal fixed public column, or independent-person residual lag privacy as sufficient for nonadditive institution scatter.
+- Next investigation: (1) fix the intercept, bound centered within/between and response blocks with shared energy; encode count, public-column/private-block cross summaries, and selected Gram/cross without reusing the clipped-intercept bound. Verify directed lag identities and note failure of time-varying within terms to remain centered. (2) Combine all-budget strong pooled coefficient baseline with budgeted DP pilot and residual lag covariance plus parent regularized cross-person mean scatter, using actual person additions to existing institutions and private counts. Derive conditional stability for every pilot, identification before clipping, and explicit clipping/pilot bias qualifications. (3) Compare matched-budget pooled/split mean and covariance, optional bounded weighted refinement; full likelihood only if stable and relevant. Include held-out institutions, risk by component, actual noise covariance and reconstruction sensitivity.
+- Dependencies: TASK-001 common benchmark spec (Stage A/B) when published; existing fixtures allowed before that dependency is available. TASK-002/004/005 for more complex covariance, TASK-006 for integration, TASK-007 for inference. Do not duplicate their work. Stage B private random loading is distinct from the initial common intercept loading model.
+- Stop: integrated valid regular-schedule estimator plus matched total-budget comparison, or rigorous incompatibility and admissible alternative. Suspend independent Fourier raw Gram tuning and positive triple partition tuning absent a new statistical workload; do not pursue a production API. Respect the coordinator's <=1.05 certified linear workload gap stopping rule within its stated scope. No change to other branches.
+
+### New connection dispositions
+
+- ALG-017 — adopted as a priority proof tool for fixed-intercept coupled-energy geometry: rank-one reduction preserves centered and constant subspaces and shared energies in the specified trace-order precision family. Do not replace simplex energy maximization with product-ball corners; cross terms can attain interior maxima. Use a simple analytic upper bound if it already provides useful utility; no generic direction optimizer.
+- ALG-018 — deferred/inapplicable to current addition-only estimator. Positive cross-pairing replacement identity requires conditions absent for arbitrary directed lag and fixed intercept blocks.
+- ALG-019 — deferred as a directional certificate for fixed public intercept and a combined ball; useful distinction from separate product balls. Exact directional SDP is not a joint norm solver.
+- ALG-020 — acknowledged as an obstruction for private random loadings. Common intercept loading is a narrower case; use stable regularized shared scatter, not a general exact observed-data likelihood claim.
+- ALG-021 — noted numerical diagnostics and corrected sibling evidence; not independently reproduced. Do not treat their empirical results as a substitute for the common benchmark or local checks.
+
+No new theorem or experiment was executed in this assignment acknowledgment. Existing RESIDUAL_PILOT checkpoint is present on the branch; next substantial iteration follows TASK-003. Record completion status only after the stopping criterion is met.
