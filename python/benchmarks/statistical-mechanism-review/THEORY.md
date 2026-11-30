@@ -78,3 +78,7 @@ No empirical claim is made. The threshold is already implicit in the compact-sco
 ## 6. Selected multiblock Gaussian symmetry and exact star trace amplification
 
 [MULTIBLOCK_GAUSSIAN.md](MULTIBLOCK_GAUSSIAN.md) sharpens the one-Gram/star replacement amplification, gives a graph-weighted addition saturation theorem and improved radial-cancellation certificate, and establishes completeness of the scalar/energy covariance family for invariant product-ball workloads.
+
+## 7. Correlated pooled within/between scatter
+
+[WITHIN_BETWEEN_GAUSSIAN.md](WITHIN_BETWEEN_GAUSSIAN.md) gives two simultaneously bounded matrix modes, exact copy-isotropic covariance frontier and closed-form public loss optimization for unnormalized row-add/remove scatter, including selected product-ball Gram blocks. Distinct from balanced group and fixed-membership replacement results.

@@ -115,3 +115,7 @@ User requested research on symmetry-reduced elliptic Gaussian mechanisms. Reopen
 ## Ninth pass — 2026-11-29
 
 Reopened opendp-models main 2fe0f8c45a2c2874e0394205a8d99e77aa7a4aaa gaussian.py, existing IV and balanced mixed-effects notes at wishart-literature-benchmarks f8f11a21cf879499f1197b40c73f939349f72bdb and prior review notes. Added MULTIBLOCK_GAUSSIAN.md and XREV-018 with exact star trace amplification and contact certificate, common selected-block addition and replacement energy forms, and symmetry completeness. Executed 160,000 sampled star changes, 300,000 sampled prior partition quartic checks and deterministic binary-corner diagnostics (details in note). No native tests, model benchmarks, production code, or sibling branch changes. Completed research checkpoint; no intermediate API decisions committed.
+
+## Tenth pass — 2026-11-29
+
+Reopened opendp-models main 2fe0f8c45a2c2874e0394205a8d99e77aa7a4aaa _moments/_grouped.py and panel/__init__.py, mixed-effects replacement, row replacement, user addition, unequal/unbounded notes at f8f11a21cf879499f1197b40c73f939349f72bdb. Added WITHIN_BETWEEN_GAUSSIAN.md and XREV-019 with exact two-mode unnormalized scatter covariance family, copy-isotropic optimum, product-ball selected extension and scope constraints. Executed 120,000 sampled common-ball/rectangular diagnostic checks, all passed, plus direct covariance evaluation. No native tests, model utility benchmarks, production changes or sibling modifications. Research checkpoint only.

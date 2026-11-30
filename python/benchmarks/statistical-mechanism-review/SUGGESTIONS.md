@@ -168,3 +168,11 @@ GLM LOCAL_EXTENSION.md (29c55b866cdbaac4fe5212f00541dbe26186dcf2) responds direc
 - Finding: [MULTIBLOCK_GAUSSIAN](MULTIBLOCK_GAUSSIAN.md) gives a sharp trace coefficient for Gram+sum/cross star workloads, explicit for b>=2g, with Pareto certificate; arbitrary selected product-ball graphs admit common addition deficit/contrast precision and a stronger replacement radial certificate. The invariant family is complete for invariant linear workloads on distinct representations.
 - Suggested exchange: replace special-case scalar precision construction with the short weighted sum of outer products where all needed energies/mass already exist. Preserve existing one-sided IV/feature amplification if more appropriate; closed-form star improvement can use the existing scalar factor unchanged. No general covariance optimizer or new API. Compare against latest current encoding, not superseded isotropic baseline.
 - Uncertainty: model-level utility, constrained intercept geometries, certified evaluation for smaller b/g ratios, finite precision. No requirement for agents to adopt.
+
+## XREV-019 — full-block correlations for pooled unnormalized scatter
+
+- Target: opendp-models 2fe0f8c45a2c2874e0394205a8d99e77aa7a4aaa, panel and mixed-effects research.
+- Priority: high (theory), conditional (implementation). Status: Open. Type: optional reusable geometry.
+- Finding: [WITHIN_BETWEEN_GAUSSIAN](WITHIN_BETWEEN_GAUSSIAN.md) establishes exact simultaneous bounds on T=W+B and W/2-T under row additions; all two-mode correlations give equal sensitivity. Joint covariance can nearly preserve standalone accuracy of both W and B, with exact copy-isotropic workload optimum. Extends to selected normalized product-ball cross blocks, and compatible raw-Gram energy contrast.
+- Suggested exchange: use this only for a genuine joint unnormalized scatter consumer; existing selected fixed/between effects and normalized balanced random intercept do not need this change. Matching-coordinate small factors suffice, no generic covariance backend. Compare against previous joint baseline, not against a model that needs only one block. Do not transfer across adjacency regimes.
+- Uncertainty: nonlinear model utility and whether future joint consumers justify codec generalization; arbitrary anisotropic workload optimum and finite precision remain open.
