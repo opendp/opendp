@@ -79,3 +79,7 @@ Channel snapshot:
 - ALG-021 — noted numerical diagnostics and corrected sibling evidence; not independently reproduced. Do not treat their empirical results as a substitute for the common benchmark or local checks.
 
 No new theorem or experiment was executed in this assignment acknowledgment. Existing RESIDUAL_PILOT checkpoint is present on the branch; next substantial iteration follows TASK-003. Record completion status only after the stopping criterion is met.
+
+## TASK-003 progress event — 2026-11-29
+
+Local status: common-loading regular-schedule stopping criterion met; ready for coordinator review. See [HIERARCHICAL_MEAN](HIERARCHICAL_MEAN.md) and hierarchy.py (proof, 96 synthetic training datasets, 864 matched-budget fits, sensitivity/reconstruction checks). New ALG-022–024 dispositions and VC-016–018 recorded there. Adopted common BENCHMARK_LADDER v0.1 with explicit alternate fixed-public-basis domain and common intercept loading; not a claim to have executed the primary private-loading Stage B or identical common generator. Shared-generator rerun and other tasks' extensions remain dependencies. No new priority claimed beyond TASK-003; do not close upstream assignment or change sibling branches. 
