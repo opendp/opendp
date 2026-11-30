@@ -1,5 +1,7 @@
 # Can better calibration rescue private GLS?
 
+**Numerical correction:** The original symmetric Gaussian helper had excess off-diagonal variance. The theoretical results are unchanged, but the empirical tables below are historical and require reruns with the corrected helper. See [ALIGNMENT.md](ALIGNMENT.md) for the correction and newly executed results.
+
 Second checkpoint, 2026-11-29. Common schedule, one person add/remove, public maximum group size N, combined trajectory Frobenius bound R. Ideal Gaussian zCDP only. Follow-up to validation.py and README.md; no production code.
 
 ## 1. Conditional likelihood increment: PSD rather than a signed difference
