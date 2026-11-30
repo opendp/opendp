@@ -82,3 +82,7 @@ No empirical claim is made. The threshold is already implicit in the compact-sco
 ## 7. Correlated pooled within/between scatter
 
 [WITHIN_BETWEEN_GAUSSIAN.md](WITHIN_BETWEEN_GAUSSIAN.md) gives two simultaneously bounded matrix modes, exact copy-isotropic covariance frontier and closed-form public loss optimization for unnormalized row-add/remove scatter, including selected product-ball Gram blocks. Distinct from balanced group and fixed-membership replacement results.
+
+## 8. Common-rotation partition covariance
+
+[COMMON_ROTATION_GAUSSIAN.md](COMMON_ROTATION_GAUSSIAN.md) gives the ten-parameter invariant family, exact quadratic/quartic sensitivity oracle for class-preserving and class-moving replacements, and a closed-form pooled/contrast allocation for vector sums. Includes pooled-only quotients and limits of the unequal-size hard-envelope argument.

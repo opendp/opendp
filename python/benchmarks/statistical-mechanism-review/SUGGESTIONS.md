@@ -176,3 +176,11 @@ GLM LOCAL_EXTENSION.md (29c55b866cdbaac4fe5212f00541dbe26186dcf2) responds direc
 - Finding: [WITHIN_BETWEEN_GAUSSIAN](WITHIN_BETWEEN_GAUSSIAN.md) establishes exact simultaneous bounds on T=W+B and W/2-T under row additions; all two-mode correlations give equal sensitivity. Joint covariance can nearly preserve standalone accuracy of both W and B, with exact copy-isotropic workload optimum. Extends to selected normalized product-ball cross blocks, and compatible raw-Gram energy contrast.
 - Suggested exchange: use this only for a genuine joint unnormalized scatter consumer; existing selected fixed/between effects and normalized balanced random intercept do not need this change. Matching-coordinate small factors suffice, no generic covariance backend. Compare against previous joint baseline, not against a model that needs only one block. Do not transfer across adjacency regimes.
 - Uncertainty: nonlinear model utility and whether future joint consumers justify codec generalization; arbitrary anisotropic workload optimum and finite precision remain open.
+
+## XREV-020 — common-rotation partition covariance and pooled directional loss
+
+- Target: opendp-models 2fe0f8c45a2c2874e0394205a8d99e77aa7a4aaa, partition and mixed-effects research.
+- Priority: medium (theory), conditional (implementation). Status: Open. Type: optional reusable sensitivity oracle.
+- Finding: [COMMON_ROTATION_GAUSSIAN](COMMON_ROTATION_GAUSSIAN.md) gives a complete ten-parameter precision family and exact one-dimensional polynomial reduction for same/different-class replacement. Pooled-only Gram is a quotient of the same geometry. Exact closed-form pooled/contrast vector allocation for invariant quadratic loss; soft size hats preserve any hard-envelope linear encoding, but unequal knots lack exchangeability.
+- Suggested exchange: only add full-block class-mode weights for justified pooled-direction workloads. Separable per-knot addition losses need no cross-knot correlation within the hard envelope. Keep existing codec and avoid runtime optimization; use exact oracle in research and certified special cases in production.
+- Uncertainty: downstream utility, nonexchangeable knot covariance design, constrained assignment geometry and finite precision. Optional, not an assignment.
