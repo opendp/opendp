@@ -8,6 +8,8 @@ Latest follow-up: [Within/between quotient and block-specific precision](WITHIN_
 
 Latest follow-up: [Constant-subspace structured GLS](STRUCTURED_GLS.md). Joint known-Q calibration and exact O(K) WA/Ay spans across the AR(1) random-intercept family. Executed benchmark: modest gains over direct GLS but no gain over strengthened pooled; partial whitening remains an open design question. Coordination dispositions ALG-010–013 and reusable VC-010–012 recorded there.
 
+Latest follow-up: [Compact residual covariance and private pilots](RESIDUAL_PILOT.md). Positive contrast partitions identify AR(1) plus random-intercept covariance and admit a sharp joint count-deficit encoding. Executed matched-budget comparison finds ordinary lag moments competitive and adaptive direct GLS worse than retaining pooled coefficients. Coordination dispositions ALG-014–016 and reusable VC-013–015 recorded there.
+
 ## Exact representation and semantics
 
 Let P=11^T/T, C=I-P, X_i the original features, Z_i=[1,C X_i,P X_i,y_i], and q=1+2d, r=q+1. Form basis columns b_k and diagonal matrices D_k. Design F_i=[D_1 Z_i[:,:q],...,D_K Z_i[:,:q]]. This gives the intended alpha(t), beta_W(t), beta_B(t). Centering must precede multiplication: C D_k X = D_k C X + (D_k P-P D_k)X. The commutator generally does not vanish. For a varying within effect the fitted within contribution can have nonzero temporal mean; requiring that mean to vanish changes the model. Profiling individual intercepts with C after expansion annihilates constant between terms but not necessarily time-varying between terms. Do not label this an ordinary fixed effects fit. Exogeneity of random effects and the chosen within/between covariates matters separately.
