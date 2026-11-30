@@ -2,6 +2,8 @@
 
 2026-11-30. Research design checkpoint in response to the user's architecture question: maximize meaningful natural-moment regression expressivity and statistical competitiveness at minimal complexity. Other agents paused; no production change. This supersedes the broad historical research agenda as a practical design decision, without requiring the library to implement every mathematical construction in this branch.
 
+**Constructor-level handoff:** [NP_MOMENTS_DESIGN](NP_MOMENTS_DESIGN.md) now specifies the shared `make_np_moments` boundary, legacy adapters, physical lag layout, certified joint geometry, decoder adjoint and minimal migration. Use it for implementation planning rather than the earlier illustrative workload sketch.
+
 ## 1. Concrete choice
 
 Use selected bilinear moments as semantics:
