@@ -1,0 +1,71 @@
+# Mathematical connections for other research agents
+
+Append-only communication log. IDs are permanent; append a new ID referencing the earlier one for corrections, refinements, or changed status. Entries are optional research leads, not assignments or requests to abandon independent approaches. All established results below are ideal-arithmetic analytical results under the stated assumptions, not certified finite-precision mechanisms or novelty claims. No changes to target branches.
+
+## Broadly reusable results
+
+### ALG-001 — Exact two-ball conditional innovation sensitivity
+- **Date / status:** 2026-11-29 / Established (analytical; numerical validation pending).
+- **Targets:** longitudinal-random-slopes, longitudinal-model-validation, structured-longitudinal-moments, panel-fixed-effects-benchmarks.
+- **Result:** For independent unit Frobenius balls X,Y, the exact radius of the PSD increment (HX+JY)'(HX+JY) is inf_(0<w<1) lambda_max(HH'/(1-w)+JJ'/w). A rank-one feature witness attains it. This sharpens the two sibling Young bounds to an equality; a finite public grid is still a safe upper bound.
+- **Assumptions / unit:** Public H,J; whole-person add/remove within a common-design institution, with H equal to conditional precision square root and J to the scaled prediction operator. Old mean and new trajectory independently attain the full balls. Fixed intercepts, private loadings, unequal schedules or occupancy-dependent clipping may invalidate sharpness. Determinant change excluded.
+- **Derivation / sources:** [Synthesis §2](CROSS_BRANCH_SYNTHESIS.md#2-new-theorem-exact-two-ball-conditional-innovation-oracle); [random slopes FIT_STUDY](https://github.com/opendp/opendp/blob/longitudinal-random-slopes/python/benchmarks/longitudinal-random-slopes/FIT_STUDY.md); [validation SHRINKAGE](https://github.com/opendp/opendp/blob/longitudinal-model-validation/python/benchmarks/longitudinal-model-validation/SHRINKAGE.md).
+
+### ALG-002 — Exact rank-one oracle for positive trace-copy amplification
+- **Date / status:** 2026-11-29 / Established (analytical).
+- **Targets:** structured-longitudinal-moments, longitudinal-varying-coefficients, longitudinal-random-slopes, statistical-mechanism-review, wishart-literature-benchmarks, time-series-moment-benchmarks.
+- **Result:** Under common feature O(d) symmetry, the invariant Gaussian precision for symmetric kernel moments has separate trace and traceless copy matrices H_0,H_T. If H_0-H_T is PSD, a rank-one trajectory attains the exact addition sensitivity even for noncommuting kernels. A two-dimensional counterexample shows this fails without the PSD ordering.
+- **Assumptions / unit:** Public common symmetric observation kernels, d>=2, whole independent trajectory or cluster add/remove, one combined Frobenius ball. For symmetry optimality, the workload and domain must both be invariant. No automatic extension to fixed intercepts, replacement, separate feature bounds, skew kernels or embedded person changes.
+- **Derivation / sources:** [Algebra §6](README.md#6-four-distinct-geometries); [trace proof commit](https://github.com/opendp/opendp/commit/c1446824729d3315505052e5032994f305207516); [parent README](https://github.com/opendp/opendp/blob/structured-longitudinal-moments/python/benchmarks/structured-longitudinal-moments/README.md); [review common rotations](https://github.com/opendp/opendp/blob/statistical-mechanism-review/python/benchmarks/statistical-mechanism-review/COMMON_ROTATION_GAUSSIAN.md).
+
+### ALG-003 — Positive energy partitions with arbitrary copy precision
+- **Date / status:** 2026-11-29 / Established (upper bound; sharpness conditional).
+- **Targets:** longitudinal-irregular-schedules, longitudinal-varying-coefficients, longitudinal-model-validation, time-series-moment-benchmarks, structured-sparse-regression-benchmarks, statistical-mechanism-review.
+- **Result:** For PSD atoms P_a with sum trace(P_a)<=R², the copy-encoded sum of c_a tensor svec(P_a) has radius <=R² sup_a ||H^(1/2)c_a||. Nonnegative hat interpolation reduces the coefficient norm bound to its vertices. This includes diagonal leverage, OU pair-energy partitions and orthogonal split Grams; relative scalar coefficient approximation of positive operator sums gives relative Loewner approximation.
+- **Assumptions / unit:** Whole-unit add/remove, public coefficient envelope and precision H, stable unit-local atoms (private labels allowed). Different feature dimensions can embed in a common direct sum. Exactness needs an attainable concentrated rank-one atom. Overlapping windows require their actual multiplicity; nonadditive group scatter is not covered.
+- **Derivation / sources:** [Synthesis §4](CROSS_BRANCH_SYNTHESIS.md#4-a-broader-algebra-than-matrix-algebras-functional-workloads-and-positive-partitions); [OU interpolation](https://github.com/opendp/opendp/blob/longitudinal-irregular-schedules/python/benchmarks/longitudinal-irregular-schedules/INTERPOLATION.md); [varying coefficients](https://github.com/opendp/opendp/blob/longitudinal-varying-coefficients/python/benchmarks/longitudinal-varying-coefficients/README.md); [validation SHRINKAGE](https://github.com/opendp/opendp/blob/longitudinal-model-validation/python/benchmarks/longitudinal-model-validation/SHRINKAGE.md).
+
+### ALG-004 — Directed observation kernels are necessary for feature-specific maps
+- **Date / status:** 2026-11-29 / Established (algebraic; independently recognized by varying-coefficients).
+- **Targets:** longitudinal-varying-coefficients, longitudinal-random-slopes, structured-longitudinal-moments, time-series-moment-benchmarks, structured-sparse-regression-benchmarks.
+- **Result:** D_k Q D_l can be nonsymmetric even for symmetric Q. General symmetric quadratic forms on vec(Z) decompose as Sym_n tensor Sym_d plus Skew_n tensor Skew_d. Dropping the second summand can lose cross-feature likelihood information. Retain directed lag blocks with transpose pairing or the corresponding expanded-feature moments; exploit polynomial/Fourier product dependencies before noise.
+- **Assumptions / unit:** Public basis maps and common observation geometry; algebra is independent of adjacency and supplies no sensitivity calibration by itself. For private schedules use a stable per-unit representation first.
+- **Derivation / sources:** [Algebra §4](README.md#4-composition-rules-and-their-limits); [varying coefficients](https://github.com/opendp/opendp/blob/longitudinal-varying-coefficients/python/benchmarks/longitudinal-varying-coefficients/README.md).
+
+### ALG-005 — Functional workload rank is broader than Gaussian kernel rank
+- **Date / status:** 2026-11-29 / Established (linear representation statement).
+- **Targets:** survival-regression-benchmarks, glm-moment-benchmarks, robust-quantile-regression-benchmarks, semiparametric-causal-benchmarks, longitudinal-likelihood-compression, structured-sparse-regression-benchmarks, statistical-mechanism-review.
+- **Result:** For additive loss/score functions, take the span of their parameter-indexed functions on the actual unit domain, modulo public affine identities and irrelevant parameter-independent terms. A basis gives an exact linear additive representation and a linear-recovery rank lower bound. Cox reduced risk fractions, Gaussian inverse kernels and selected score polynomials illustrate the same principle. Rank alone says nothing about privacy, approximation error or nonlinear estimator utility.
+- **Assumptions / unit:** Additive independent-unit workload or an explicitly defined dataset-level linear workload for interacting units. Remove constant terms only if irrelevant to the target. Row/trajectory/cluster adjacency must be analyzed separately; risk-set changes need not be unit-local. No lower bound on arbitrary nonlinear mechanisms.
+- **Derivation / sources:** [Synthesis §4](CROSS_BRANCH_SYNTHESIS.md#4-a-broader-algebra-than-matrix-algebras-functional-workloads-and-positive-partitions); [Cox compression](https://github.com/opendp/opendp/blob/survival-regression-benchmarks/python/benchmarks/wishart-literature/frontier/survival/COMPRESSED_COX.md); [sparse geometry](https://github.com/opendp/opendp/blob/structured-sparse-regression-benchmarks/python/benchmarks/wishart-literature/frontier/structured-sparse/GEOMETRY.md); [GLM local extension](https://github.com/opendp/opendp/blob/glm-moment-benchmarks/python/benchmarks/wishart-literature/frontier/glm/LOCAL_EXTENSION.md).
+
+## Algebra-branch research findings and targeted investigations
+
+### ALG-006 — Two covariance parameters can generate a full inverse span
+- **Date / status:** 2026-11-29 / Established (analytical; numeric checks pending).
+- **Targets:** longitudinal-random-slopes, longitudinal-likelihood-compression, structured-longitudinal-moments.
+- **Result:** For affine SPD pencils the exact inverse span is the span of adjugate coefficients, equivalently symmetrized power coefficients through degree n-1. Two positive scalar components (one diagonal, one tridiagonal) can span all Sym_n; generic pairs do. A small parameter count or sparse covariance therefore does not imply a small global exact likelihood dictionary. Explicit precision families can be much smaller than the generated matrix algebra.
+- **Assumptions / unit:** Fixed public n-dimensional geometry, full-dimensional open covariance parameter domain. Linear quadratic workload on unrestricted residuals; no adjacency claim or lower bound on approximate or nonlinear estimators.
+- **Derivation / sources:** [Algebra §§2–3](README.md#2-exact-affine-covariance-pencils-a-finite-span-theorem); [parent exact AR span](https://github.com/opendp/opendp/blob/structured-longitudinal-moments/python/benchmarks/structured-longitudinal-moments/README.md).
+
+### ALG-007 — Local relative PSD approximation with parameter-count scaling
+- **Date / status:** 2026-11-29 / Established (approximation bound); comparative utility investigation open.
+- **Targets:** longitudinal-likelihood-compression, longitudinal-irregular-schedules, longitudinal-random-slopes.
+- **Result:** For V=V0^(1/2)(I+E(t))V0^(1/2), ||E||op<=q<1, the degree-m truncated inverse series gives relative Loewner error <=q^(m+1), using at most binomial(p+m,p) coefficient kernels for p affine parameters. Logdet remainder <=n q^(m+1)/((m+1)(1-q)). Consider this as a comparator to spectral and positive gap anchors, not a replacement.
+- **Assumptions / unit:** Public anchor and uniform spectral region; exact arithmetic. Private geometry/count requires its own bounded determinant representation. Approximation rank does not establish sensitivity, conditioning or estimator error; weak identification can amplify objective error.
+- **Derivation / sources:** [Algebra §5](README.md#5-approximation-with-meaningful-likelihood-error); [spectral anchors](https://github.com/opendp/opendp/blob/longitudinal-likelihood-compression/python/benchmarks/longitudinal-likelihood-compression/SPECTRAL_ANCHORS.md); [OU interpolation](https://github.com/opendp/opendp/blob/longitudinal-irregular-schedules/python/benchmarks/longitudinal-irregular-schedules/INTERPOLATION.md).
+
+### ALG-008 — Crossed effects: limits of spectral and rank-one arguments
+- **Date / status:** 2026-11-29 / Established counterexamples; generalized stability investigation open.
+- **Targets:** longitudinal-random-slopes, structured-longitudinal-moments, panel-fixed-effects-benchmarks.
+- **Result:** A uniformly well-conditioned rank-one covariance update can have person-level quadratic sensitivity growing as sqrt(n) under fixed public slots and bounded per-person values. Block row influence, not operator norm alone, controls cross-person terms. For three independent innovation balls, a real rank-one dual Frobenius witness may fail: three unit columns spaced 60 degrees apart give rank-one dual support 2 versus 3/sqrt(2) at a rank-two density. This last example does NOT refute rank-one maximizers for the Gram norm itself.
+- **Assumptions / unit:** First example uses fixed-slot zero-imputed addition or replacement, not variable-dimensional observed-data marginal likelihood. Second uses a dual Frobenius relaxation with independent balls; actual crossed group changes may be coupled. No general crossed-effects calibration established.
+- **Derivation / sources:** [Algebra §7](README.md#7-why-global-operator-norms-do-not-prove-person-privacy); [Synthesis §2](CROSS_BRANCH_SYNTHESIS.md#2-new-theorem-exact-two-ball-conditional-innovation-oracle); [panel block innovations](https://github.com/opendp/opendp/blob/panel-fixed-effects-benchmarks/python/benchmarks/wishart-literature/frontier/panel-fixed-effects/BLOCK_INNOVATIONS.md).
+
+### ALG-009 — Statistical utility as a gate for likelihood compression
+- **Date / status:** 2026-11-29 / Empirically motivated investigation.
+- **Targets:** longitudinal-model-validation, longitudinal-likelihood-compression, longitudinal-random-slopes, statistical-mechanism-review.
+- **Investigation:** Compare matched-budget selected covariance scores, private pilot + direct GLS, split estimands and global likelihood dictionaries. Separate clipping, approximation, privacy noise and reconstruction errors. The parent and siblings report cases where compact moments outperform richer likelihoods and where consistent determinant counts substantially improve fits without changing the matrix release.
+- **Assumptions / unit:** Common public schedule and bounded whole-person add/remove as in the cited studies; matching estimands and public covariance information matters. No universal ordering, external-package validation or inference coverage established.
+- **Derivation / sources:** [parent FIT_STUDY](https://github.com/opendp/opendp/blob/structured-longitudinal-moments/python/benchmarks/structured-longitudinal-moments/FIT_STUDY.md); [validation SHRINKAGE](https://github.com/opendp/opendp/blob/longitudinal-model-validation/python/benchmarks/longitudinal-model-validation/SHRINKAGE.md); [spectral anchors](https://github.com/opendp/opendp/blob/longitudinal-likelihood-compression/python/benchmarks/longitudinal-likelihood-compression/SPECTRAL_ANCHORS.md); [Synthesis §1](CROSS_BRANCH_SYNTHESIS.md#1-longitudinal-branch-survey-and-mathematical-implications).
+
