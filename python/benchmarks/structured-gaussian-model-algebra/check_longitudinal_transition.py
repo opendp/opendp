@@ -163,7 +163,6 @@ def occupancy_test():
         if any(m>max(2,math.ceil(F)) for m in cand): interior+=1
     print('occupancy checks',count,'max deficit vs integer scan',worst,'max candidates',max_candidates,'interior cases',interior)
 
-
 def reference_witness():
     # Current source modal precision; all fixed literal aliases respected.
     T=8; F=16.; K=lag_kernels(T,2)
