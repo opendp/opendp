@@ -2,37 +2,253 @@
   {
     "G": 32,
     "rho": 0.1,
-    "maxRot": 2.8421709430404007e-13,
-    "methods": {}
+    "maxRot": 1.7053025658242404e-13,
+    "methods": {
+      "projected": {
+        "cover0": 1,
+        "coverAlt": 1,
+        "power": 0,
+        "width": 0.7884619051629178,
+        "empty": 0
+      },
+      "oracle_intercept": {
+        "cover0": 0.9995,
+        "coverAlt": 0.9995,
+        "power": 0.0325,
+        "width": 0.4816834101631218,
+        "empty": 0
+      },
+      "ignore_intercept": {
+        "cover0": 1,
+        "coverAlt": 1,
+        "power": 0.001,
+        "width": 0.6342589140828286,
+        "empty": 0
+      },
+      "raw_oracle": {
+        "cover0": 0.9575,
+        "coverAlt": 0.9575,
+        "power": 0.4685,
+        "width": 0.25268316464445195,
+        "empty": 0
+      },
+      "wrong_person": {
+        "cover0": 0.595,
+        "coverAlt": 0.595,
+        "power": 0.8555,
+        "width": 0.10851601702553622,
+        "empty": 0
+      }
+    }
   },
   {
     "G": 32,
     "rho": 1,
-    "maxRot": 2.8421709430404007e-13,
-    "methods": {}
+    "maxRot": 1.7053025658242404e-13,
+    "methods": {
+      "projected": {
+        "cover0": 1,
+        "coverAlt": 1,
+        "power": 0,
+        "width": 0.7273330243459408,
+        "empty": 0
+      },
+      "oracle_intercept": {
+        "cover0": 0.997,
+        "coverAlt": 0.9975,
+        "power": 0.085,
+        "width": 0.42777730731606783,
+        "empty": 0
+      },
+      "ignore_intercept": {
+        "cover0": 1,
+        "coverAlt": 1,
+        "power": 0.004,
+        "width": 0.5819406249118256,
+        "empty": 0
+      },
+      "raw_oracle": {
+        "cover0": 0.9575,
+        "coverAlt": 0.9575,
+        "power": 0.4685,
+        "width": 0.25268316464445195,
+        "empty": 0
+      },
+      "wrong_person": {
+        "cover0": 0.595,
+        "coverAlt": 0.595,
+        "power": 0.8555,
+        "width": 0.10851601702553622,
+        "empty": 0
+      }
+    }
   },
   {
     "G": 32,
     "rho": 10,
-    "maxRot": 2.8421709430404007e-13,
-    "methods": {}
+    "maxRot": 1.7053025658242404e-13,
+    "methods": {
+      "projected": {
+        "cover0": 1,
+        "coverAlt": 1,
+        "power": 0.0005,
+        "width": 0.6840453239516384,
+        "empty": 0
+      },
+      "oracle_intercept": {
+        "cover0": 0.996,
+        "coverAlt": 0.9965,
+        "power": 0.1085,
+        "width": 0.4093149661551892,
+        "empty": 0
+      },
+      "ignore_intercept": {
+        "cover0": 1,
+        "coverAlt": 1,
+        "power": 0.0065,
+        "width": 0.5639536801685091,
+        "empty": 0
+      },
+      "raw_oracle": {
+        "cover0": 0.9575,
+        "coverAlt": 0.9575,
+        "power": 0.4685,
+        "width": 0.25268316464445195,
+        "empty": 0
+      },
+      "wrong_person": {
+        "cover0": 0.595,
+        "coverAlt": 0.595,
+        "power": 0.8555,
+        "width": 0.10851601702553622,
+        "empty": 0
+      }
+    }
   },
   {
     "G": 256,
     "rho": 0.1,
-    "maxRot": 2.2737367544323206e-12,
-    "methods": {}
+    "maxRot": 2.7284841053187847e-12,
+    "methods": {
+      "projected": {
+        "cover0": 1,
+        "coverAlt": 1,
+        "power": 0.694,
+        "width": 0.21604865598497677,
+        "empty": 0
+      },
+      "oracle_intercept": {
+        "cover0": 0.9965,
+        "coverAlt": 0.9945,
+        "power": 0.988,
+        "width": 0.13384143987944827,
+        "empty": 0
+      },
+      "ignore_intercept": {
+        "cover0": 1,
+        "coverAlt": 1,
+        "power": 0.807,
+        "width": 0.1985399235738161,
+        "empty": 0
+      },
+      "raw_oracle": {
+        "cover0": 0.9535,
+        "coverAlt": 0.9535,
+        "power": 1,
+        "width": 0.0894944372423304,
+        "empty": 0
+      },
+      "wrong_person": {
+        "cover0": 0.5855,
+        "coverAlt": 0.5855,
+        "power": 1,
+        "width": 0.03837017412171376,
+        "empty": 0
+      }
+    }
   },
   {
     "G": 256,
     "rho": 1,
-    "maxRot": 2.2737367544323206e-12,
-    "methods": {}
+    "maxRot": 2.7284841053187847e-12,
+    "methods": {
+      "projected": {
+        "cover0": 1,
+        "coverAlt": 1,
+        "power": 0.759,
+        "width": 0.20684654523871282,
+        "empty": 0
+      },
+      "oracle_intercept": {
+        "cover0": 0.9935,
+        "coverAlt": 0.9935,
+        "power": 0.9905,
+        "width": 0.13110282621923294,
+        "empty": 0
+      },
+      "ignore_intercept": {
+        "cover0": 1,
+        "coverAlt": 1,
+        "power": 0.8305,
+        "width": 0.19489928198008372,
+        "empty": 0
+      },
+      "raw_oracle": {
+        "cover0": 0.9535,
+        "coverAlt": 0.9535,
+        "power": 1,
+        "width": 0.0894944372423304,
+        "empty": 0
+      },
+      "wrong_person": {
+        "cover0": 0.5855,
+        "coverAlt": 0.5855,
+        "power": 1,
+        "width": 0.03837017412171376,
+        "empty": 0
+      }
+    }
   },
   {
     "G": 256,
     "rho": 10,
-    "maxRot": 2.2737367544323206e-12,
-    "methods": {}
+    "maxRot": 2.7284841053187847e-12,
+    "methods": {
+      "projected": {
+        "cover0": 1,
+        "coverAlt": 1,
+        "power": 0.78,
+        "width": 0.20404559169738604,
+        "empty": 0
+      },
+      "oracle_intercept": {
+        "cover0": 0.9935,
+        "coverAlt": 0.9935,
+        "power": 0.9905,
+        "width": 0.13028684377217403,
+        "empty": 0
+      },
+      "ignore_intercept": {
+        "cover0": 1,
+        "coverAlt": 1,
+        "power": 0.8355,
+        "width": 0.19384733897012882,
+        "empty": 0
+      },
+      "raw_oracle": {
+        "cover0": 0.9535,
+        "coverAlt": 0.9535,
+        "power": 1,
+        "width": 0.0894944372423304,
+        "empty": 0
+      },
+      "wrong_person": {
+        "cover0": 0.5855,
+        "coverAlt": 0.5855,
+        "power": 1,
+        "width": 0.03837017412171376,
+        "empty": 0
+      }
+    }
   }
 ]
