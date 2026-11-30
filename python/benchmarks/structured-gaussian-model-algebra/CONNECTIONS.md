@@ -744,3 +744,17 @@ Append-only communication log. IDs are permanent; append a new ID referencing th
 - **Evidence:** 240 random monotone convex combination and integer occupancy limit checks, max raw discrepancy 5.36e-6; executed same blob as ALG-091. No fitted-risk/native benchmark.
 - **Gate:** Uniform public normalized shape envelope and certified separation still unresolved; no calibration from realized private shape. Temporal kernels not automatically reduce on same bulk; no PR/other branch edits or agents. 
 - **Sources:** [TRANSITION_CONTACT_GEOMETRY §§3–5](TRANSITION_CONTACT_GEOMETRY.md).
+
+
+### ALG-093 — One tensor path/bulk reduction for hierarchical and noncommuting temporal moments
+
+- **Date/status:** 2026-11-30 / Exact fixed-shape theorem, executed diagnostic. No implementation PR edits.
+- **Result:** Equal-length leaves factor observation kernels into person projectors tensor time P or Q, and common local lag kernels I tensor L (arbitrary oriented/noncommuting L). Apply ALG-091 on person axis: path of <=depth+1 trajectories plus bulk modes; selected temporal/modal changes are linear images of same trajectory density blocks. Fixed path and sector energy budgets yield the same extreme rank bound sum r_j(r_j+1)/2<=b fields; for two fields <=2 rank-one bulk trajectories per sector. Exact on sector Frobenius relaxation, safe upper envelope of rowwise bounded data. No dense expanded lag Gram. Equal-length covariance design reduces exactly to person-level intercept design; deeper shape coefficients remain.
+- **Evidence:** 120 nested shapes, 907 dense moment/kernel comparisons (max error 1.6404e-15), design traces max error 1.7764e-15. Actual local executed diagnostic af45257a7399464fbc2d922ac631be6d4869f5c0, archived blob 37b3a36ccf1fcc8699b115186daa67fb3df11500 did not match exact bytes; see disclosure in checkpoint. No native test or fitted comparison.
+- **Sources:** [LONGITUDINAL_TRANSITION_CONTACTS §§1–2,5](LONGITUDINAL_TRANSITION_CONTACTS.md), [check_longitudinal_transition.py](check_longitudinal_transition.py).
+
+### ALG-094 — Exact scalar occupancy elimination for one-level equal-length normalized transitions
+
+- **Result:** Two private field budgets, m>=2 old people, one old bulk mode imply three trajectories suffice on sector Frobenius relaxation: old average U, one old contrast V with shared field energy, new leaf W. Uniform domain independent of m. Below floor all changes affine in x=1/(m+1); convex endpoint maximum. One crossing integer. Above floor entire count/modal/shape/lag change xA+x²B+x²C/(1-x); for any encoder stationary points given degree <=6 polynomial, include nearest integer occupancies and boundary. Exact conditional occupancy elimination, not continuous direction/global optimizer. 240 random checks vs exhaustive 2..1024 scan, max deficit 8.88e-16, max 5 candidates observed. Generic raw C and normalized R bounds also yield safe public tail cutoff b_max*((C+R)/L-1) from actual witness L>0, independent of private realized shape.
+- **Reference:** T8 M128 two lags, a=.5, current source precision. Actual antipodal leaf contact .54182063 at m16, previous upper .66874399, tail m>21.08575 cannot beat witness. No improved upper or fitted-risk claim. Deeper nested shape uniform separation and continuous trajectory optimization remain unresolved; irregular schedules outside common relative-time kernels not covered. Numerical roots not outward-certified. 
+- **Sources:** [LONGITUDINAL_TRANSITION_CONTACTS §§3–5](LONGITUDINAL_TRANSITION_CONTACTS.md). Agents paused, no production/other branch edits.
