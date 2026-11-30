@@ -6,16 +6,21 @@ p, m, q, T = 4, 6, 3, 6
 
 def svec(A):
     i,j=np.triu_indices(len(A)); return A[i,j]*np.where(i==j,1.,np.sqrt(2.))
+
 def unsvec(v,d):
     i,j=np.triu_indices(d); A=np.zeros((d,d)); A[i,j]=v/np.where(i==j,1.,np.sqrt(2.)); A[j,i]=A[i,j]; return A
+
 def spectral(d,sd):
     return sd*min(np.sqrt(2*d)+np.sqrt(-2*np.log(.05)),np.sqrt((d+1)*np.log(d/.05)))
+
 def truncate(B,rank):
     if rank is None: return B
     u,s,v=np.linalg.svd(B,full_matrices=False); return (u[:,:rank]*s[:rank])@v[:rank]
+
 def quadratic(G,C,fl,rank=None,alpha=0.):
     e,V=np.linalg.eigh(G); e=np.maximum(e,fl)+alpha
     return V@(truncate((V.T@C)/np.sqrt(e)[:,None],rank)/np.sqrt(e)[:,None])
+
 def iv(G,A,C,sd,rank=None,alpha=0.):
     f=max(np.finfo(float).eps,spectral(len(G),sd)); e,V=np.linalg.eigh(G)
     W=V.T/np.sqrt(np.maximum(e,f))[:,None]
@@ -24,6 +29,7 @@ def iv(G,A,C,sd,rank=None,alpha=0.):
     # Stabilize the quadratic rather than the original cross-product alone.
     H=(v.T*h**2)@v; J=(v.T*h)@(u.T@W@C)
     return quadratic(H,J,np.finfo(float).tiny,rank,alpha)
+
 def iv_source(G,A,C,sd):
     f=max(np.finfo(float).eps,spectral(len(G),sd)); e,V=np.linalg.eigh(G)
     W=V.T/np.sqrt(np.maximum(e,f))[:,None]; u,s,v=np.linalg.svd(W@A,full_matrices=False)
@@ -51,12 +57,15 @@ U=np.linalg.qr(rng.normal(size=(p,p)))[0]; V=np.linalg.qr(rng.normal(size=(q,q))
 B1=(U[:,:1]*.65)@V[:,:1].T; B3=(U[:,:3]*np.array([.65,.50,.35]))@V.T
 
 def signs(shape): return rng.choice([-1.,1.],size=shape)/np.sqrt(shape[-1])
+
 def gen(n,strength,B):
     Z=signs((n,T,m)); e=signs((n,T,p)); X=strength*Z[:,:,:p]+.35*e; Y=X@B+.25*e[:,:,:q]+.1*signs((n,1,q))
     assert max(np.linalg.norm(X,axis=-1).max(),np.linalg.norm(Y,axis=-1).max(),np.linalg.norm(Z,axis=-1).max())<=1+1e-12
     return Z,X,Y
 
+
 def gram(A,B): return np.einsum('gti,gtj->gij',A,B)/T
+
 def moments(Z,X,Y):
     Z,X,Y=(a-a.mean(axis=1,keepdims=True) for a in [Z,X,Y]); G=gram(Z,Z); A=gram(Z,X); C=gram(Z,Y); H=gram(X,X); J=gram(X,Y)
     assert np.max(np.sum(G*G,axis=(1,2))+np.sum(A*A,axis=(1,2))+np.sum(C*C,axis=(1,2)))<=3+1e-12
