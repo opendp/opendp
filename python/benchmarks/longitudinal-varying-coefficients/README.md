@@ -18,6 +18,8 @@ Latest follow-up: [Private pilot curvature for targeted mean corrections](PRIVAT
 
 Latest follow-up: [Primary Stage B clipped-basis contract](PRIMARY_BASIS.md). Addresses XREV-028 with exact 20-coordinate mean/count codec on the actual one-fixed-intercept domain, directed lag fixture and explicit skew witness, and conditional accumulation error accounting. VC-025–027; no new fit benchmark.
 
+Latest follow-up: [TASK-008 non-Gaussian conditional score and curvature](TASK_008.md). Reassigned task accepted; person-local marginal logistic varying mean with institution dependence, exact weighted product quotient, conditional joint sensitivity and Taylor remainder, matched score-versus-curvature comparison and latent likelihood/Huber limitations. Local scoped stopping criterion met, ready for coordinator review. VC-028–030.
+
 ## Exact representation and semantics
 
 Let P=11^T/T, C=I-P, X_i the original features, Z_i=[1,C X_i,P X_i,y_i], and q=1+2d, r=q+1. Form basis columns b_k and diagonal matrices D_k. Design F_i=[D_1 Z_i[:,:q],...,D_K Z_i[:,:q]]. This gives the intended alpha(t), beta_W(t), beta_B(t). Centering must precede multiplication: C D_k X = D_k C X + (D_k P-P D_k)X. The commutator generally does not vanish. For a varying within effect the fitted within contribution can have nonzero temporal mean; requiring that mean to vanish changes the model. Profiling individual intercepts with C after expansion annihilates constant between terms but not necessarily time-varying between terms. Do not label this an ordinary fixed effects fit. Exogeneity of random effects and the chosen within/between covariates matters separately.
