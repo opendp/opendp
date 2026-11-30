@@ -14,6 +14,8 @@ Latest follow-up: [TASK-003 hierarchical mean and covariance nuisance](HIERARCHI
 
 Latest follow-up: [Targeted conditional mean updates](TARGETED_MEAN.md). Directly calibrated six-coordinate residual-score correction with public reference curvature; matched comparison against reusable moments and public-reference postprocessing. Strong within-function gains but intercept tradeoffs and reference-curvature sensitivity. See VC-019–021.
 
+Latest follow-up: [Private pilot curvature for targeted mean corrections](PRIVATE_CURVATURE.md). TASK-003 formally completed by coordinator; independent reference-robustness study provides conditional score bounds and quadratic contraction certificate, but private curvature does not consistently beat reusable moments on prediction. VC-022–024.
+
 ## Exact representation and semantics
 
 Let P=11^T/T, C=I-P, X_i the original features, Z_i=[1,C X_i,P X_i,y_i], and q=1+2d, r=q+1. Form basis columns b_k and diagonal matrices D_k. Design F_i=[D_1 Z_i[:,:q],...,D_K Z_i[:,:q]]. This gives the intended alpha(t), beta_W(t), beta_B(t). Centering must precede multiplication: C D_k X = D_k C X + (D_k P-P D_k)X. The commutator generally does not vanish. For a varying within effect the fitted within contribution can have nonzero temporal mean; requiring that mean to vanish changes the model. Profiling individual intercepts with C after expansion annihilates constant between terms but not necessarily time-varying between terms. Do not label this an ordinary fixed effects fit. Exogeneity of random effects and the chosen within/between covariates matters separately.
