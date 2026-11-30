@@ -59,3 +59,8 @@ TASK-001 stopping criterion: tested Stage A generator and independently checked 
 - Stage A common generator/reference test and common benchmark execution outstanding.
 - Stage B/C specification only; candidate-dependent implementation outstanding.
 - No new experiment or external cross-check performed in this checkpoint.
+
+### Stage A execution milestone
+
+- [STAGE_A.md](STAGE_A.md): common generator and independent reference, reduced continuous-reference experiment, four private alternatives.
+- [STAGE_A_LIKELIHOOD.md](STAGE_A_LIKELIHOOD.md): all 48 Stage A configuration rows, 24 replicates, seven estimators, scalar residual likelihood, external statsmodels ML/REML check at phi=0. Stage A minimum stopping criterion met; TASK-001 active pending algebra review and candidate-dependent B/C extensions. Full 64 replicates, continuous reference for all rows, external AR(1) validation, coverage and real data remain outstanding. See checkpoint for scope and boundary failures.
