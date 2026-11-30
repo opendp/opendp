@@ -1,6 +1,6 @@
 // Research only. Ideal Gaussian arithmetic; simulation RNG not suitable for DP deployment.
 function study(){
- const M=8,B=.4,w=2,alpha=.35,z=2.5758293035489004, k=2*Math.log(100),kOracle=2*Math.log(50),zOracle=2.3263478740408408;
+ const M=8,B=.4,w=1.5,alpha=.35,z=2.5758293035489004, k=2*Math.log(100),kOracle=2*Math.log(50),zOracle=2.3263478740408408;
  function rng(seed){let a=seed|0;function u(){a=(a+0x6D2B79F5)|0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}return{u,n:()=>Math.sqrt(-2*Math.log(1-u()))*Math.cos(2*Math.PI*u())}}
  function acc(groups,mu){let a=[0,0,0,0,0];for(let g of groups){let s=0,c=0;for(let e of g){s+=Math.sin(w*(e+mu));c+=Math.cos(w*(e+mu))}a[0]+=s;a[1]+=c;a[2]+=s*s;a[3]+=Math.SQRT2*s*c;a[4]+=c*c}return a}
  function release(a,rho,r){let sd=1/Math.sqrt(rho);return a.map((x,i)=>x+sd*(i<2?1:2*M-1)*r.n())}
@@ -29,7 +29,7 @@ function study(){
     let m={projected:joint,oracle_intercept:oracle,ignore_intercept:naive,raw_oracle:mk(se),wrong_person:mk(wrong)};
     // exact score and meat rotational identities, separate from privacy noise
     if(rep<10){let rotated=rotate(acc(groups[0],0),mu[0]);maxRot=Math.max(maxRot,...a[0].map((x,i)=>Math.abs(x-rotated[i])))}
-    for(let [name,h] of Object.entries(m)){let v=sums[name]??{cover0:0,coverAlt:0,power:0,width:0,empty:0};let valid=h&&h[0]<=h[1],cover=valid&&h[0]<=beta&&beta<=h[1];if(beta===0)v.cover0+=+cover;else{v.coverAlt+=+cover;v.power+=+( !valid||h[0]>0||h[1]<0);v.width+=valid?h[1]-h[0]:0;v.empty+=+!valid}}
+    for(let [name,h] of Object.entries(m)){let v=sums[name]??(sums[name]={cover0:0,coverAlt:0,power:0,width:0,empty:0});let valid=h&&h[0]<=h[1],cover=valid&&h[0]<=beta&&beta<=h[1];if(beta===0)v.cover0+=+cover;else{v.coverAlt+=+cover;v.power+=+( !valid||h[0]>0||h[1]<0);v.width+=valid?h[1]-h[0]:0;v.empty+=+!valid}}
    }
   }rows.push({G,rho,maxRot,methods:Object.fromEntries(Object.entries(sums).map(([k,v])=>[k,Object.fromEntries(Object.entries(v).map(([a,b])=>[a,b/2000]))]))})
  }return rows
