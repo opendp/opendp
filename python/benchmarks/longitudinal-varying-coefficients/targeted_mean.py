@@ -67,6 +67,12 @@ def reference(Q):
     H=np.zeros((6,6));H[:2,:2]=B.T@Q@B;H[2:4,2:4]=B.T@(Q*C)@B;H[4:,4:]=(1+1/T)*H[:2,:2]
     return H+.005*T*P
 
+def reference_fit(m,noise,rho,nref,weight):
+    sd=1/np.sqrt(rho);g,c=decode(m+sd*noise)
+    h=(1-weight)*(g+.005*nref*T*P)+weight*nref*reference(np.eye(T))
+    e,u=np.linalg.eigh(h)
+    return u@((u.T@c)/np.maximum(e,max(1e-8,(1-weight)*sd*floor)))
+
 def marginal(theta,blend):
     phi,sig,vi,vg=theta
     Q=np.linalg.inv(phi**np.abs(np.arange(T)[:,None]-np.arange(T)[None,:])+np.clip((vi+vg)/max(sig,.05),0,20))
@@ -125,14 +131,16 @@ def run(reps=16):
                     cvols=covprivate(y-f@b0,ns,.25*rho,cvnoise)
                     bunder,_,_=update(f,y,pilot,np.eye(T),nref,.5*rho,scnoise,(.5,.5))
                     bover,_,_=update(f,y,pilot,np.eye(T),nref,.5*rho,scnoise,(2.,2.))
+                    bref=reference_fit(m,noise,.75*rho,nref,1.)
+                    bhalf=reference_fit(m,noise,.75*rho,nref,.5)
                     def loss(b):return [np.sum((b-truth)**2),np.mean((ft@b-mt)**2),*[np.sum((b[k:k+2]-truth[k:k+2])**2) for k in (0,2,4)]]
-                    acc[rho].append((np.array([loss(b) for b in (allb,split,pilot,b0,b1,b2,bz,bunder,bover)]),np.array([(cv-ref)**2 for cv in (cvsplit,cvpilot,cvz,cvols)]),np.array([cl0,cl1,cl2,clz]),np.array([d0,d1,d2,dz])))
+                    acc[rho].append((np.array([loss(b) for b in (allb,split,pilot,b0,b1,b2,bz,bunder,bover,bref,bhalf)]),np.array([(cv-ref)**2 for cv in (cvsplit,cvpilot,cvz,cvols)]),np.array([cl0,cl1,cl2,clz]),np.array([d0,d1,d2,dz])))
             for rho,a in acc.items():
                 vals,covs,clips,ds=map(np.array,zip(*a));means=vals.mean(0);rows.append((means,covs.mean(0),clips.mean(0),ds.mean(0)))
                 diff=vals[:,3,0]-vals[:,1,0];print(G,ri,rho,'integrated',means[:,0].round(5),'paired diff SE',round(diff.std(ddof=1)/np.sqrt(reps),5),flush=True)
     vals,covs,clips,ds=map(np.array,zip(*rows));
-    for j,label in enumerate(('all','split','pilot','targeted OLS','targeted blend','targeted marginal GLS','direct zero pilot','under curvature','over curvature')):
+    for j,label in enumerate(('all','split','pilot','targeted OLS','targeted blend','targeted marginal GLS','direct zero pilot','under curvature','over curvature','reference moments','half-reference moments')):
         print(label,'ratios vs split',np.median(vals[:,j]/vals[:,1],axis=0),'wins',(vals[:,j]<vals[:,1]).sum(0))
-    print('cov rmse',np.median(np.sqrt(covs),axis=0));print('late covariance vs split',np.median(covs[:,3]/np.maximum(covs[:,0],1e-30),axis=0),(covs[:,3]<covs[:,0]).sum(0));print('late covariance vs early',np.median(covs[:,3]/np.maximum(covs[:,1],1e-30),axis=0),(covs[:,3]<covs[:,1]).sum(0));print('resclip',clips.mean(0),'radius',np.median(ds,axis=0));print('targeted OLS vs all',np.median(vals[:,3]/vals[:,0],axis=0),(vals[:,3]<vals[:,0]).sum(0));print('targeted blend vs OLS',np.median(vals[:,4]/vals[:,3],axis=0),(vals[:,4]<vals[:,3]).sum(0));print('direct vs all',np.median(vals[:,6]/vals[:,0],axis=0),(vals[:,6]<vals[:,0]).sum(0));return rows
+    print('cov rmse',np.median(np.sqrt(covs),axis=0));print('late covariance vs split',np.median(covs[:,3]/np.maximum(covs[:,0],1e-30),axis=0),(covs[:,3]<covs[:,0]).sum(0));print('late covariance vs early',np.median(covs[:,3]/np.maximum(covs[:,1],1e-30),axis=0),(covs[:,3]<covs[:,1]).sum(0));print('resclip',clips.mean(0),'radius',np.median(ds,axis=0));print('targeted OLS vs all',np.median(vals[:,3]/vals[:,0],axis=0),(vals[:,3]<vals[:,0]).sum(0));print('targeted blend vs OLS',np.median(vals[:,4]/vals[:,3],axis=0),(vals[:,4]<vals[:,3]).sum(0));print('targeted OLS vs half-reference',np.median(vals[:,3]/vals[:,10],axis=0),(vals[:,3]<vals[:,10]).sum(0));print('targeted OLS vs reference',np.median(vals[:,3]/vals[:,9],axis=0),(vals[:,3]<vals[:,9]).sum(0));print('direct vs all',np.median(vals[:,6]/vals[:,0],axis=0),(vals[:,6]<vals[:,0]).sum(0));return rows
 
 if __name__=='__main__':run()
