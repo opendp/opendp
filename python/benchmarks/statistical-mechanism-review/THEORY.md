@@ -106,3 +106,7 @@ No empirical claim is made. The threshold is already implicit in the compact-sco
 ## 13. Robust addition and nonlinear regression validation
 
 [ROBUST_REGRESSION_VALIDATION.md](ROBUST_REGRESSION_VALIDATION.md) gives a simple coefficient-free private-mass addition design with uniform score regret <=2.5 and a paired nonlinear regression study against the current trace-aware staging encoding. Prediction/slopes generally improve, intercepts generally worsen. See the reproducible benchmark; no unconditional default change.
+
+## 14. Public-mass centered regression and physical-radius validation
+
+[PUBLIC_REGRESSION_VALIDATION.md](PUBLIC_REGRESSION_VALIDATION.md) derives an unbiased centered normal-equation reconstruction and covariance-aware floor. The public dataset experiment finds no consistent centered-solver gain, and a strong physical-radius dependence of robust normalized weights. Retain the current default absent further evidence.

@@ -143,3 +143,7 @@ Reopened STAR_WORKLOAD_GAUSSIAN.md and INTERCEPT_REPLACEMENT_GAUSSIAN.md; confir
 ## Sixteenth pass — 2026-11-29
 
 Refetched opendp-models 66510c8aeee63ab087da68ca7797ffa3ecacba3a gaussian.py, linear regression and quadratic solver; pooled mass and one-sided general energy support now present. Reopened ROBUST_WORKLOAD_GAUSSIAN. Added ROBUST_REGRESSION_VALIDATION.md, reproducible benchmark and XREV-025: coefficient-free addition score bound and paired nonlinear fit comparisons. Executed 10,000 dimension checks and 384 configurations with 24 paired trials (18,432 simulated private fits). Prediction/slopes typically improve, intercepts typically worsen; no default-change recommendation. No native tests, real data, production edits or sibling changes. Completed research checkpoint.
+
+## Seventeenth pass — 2026-11-29
+
+Confirmed opendp-models head 66510c8aeee63ab087da68ca7797ffa3ecacba3a unchanged; reopened prior robust benchmark. Added PUBLIC_REGRESSION_VALIDATION.md, reproducible public-data benchmark and XREV-026. Executed locally on diabetes/fair/statecrime, 108 configurations and 100 paired draws, 21,600 simulated releases and 43,200 fits. Radius stratification reverses normalized robust advantage; centered reconstruction does not consistently improve utility. No production changes, native tests, sibling modifications or finite-precision claims. Completed research checkpoint.

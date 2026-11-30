@@ -224,3 +224,11 @@ GLM LOCAL_EXTENSION.md (29c55b866cdbaac4fe5212f00541dbe26186dcf2) responds direc
 - Finding: [ROBUST_REGRESSION_VALIDATION](ROBUST_REGRESSION_VALIDATION.md) gives a coefficient-free private-mass addition design (score regret <=2.5), and evaluates addition/replacement robust weights against the latest trace-aware default. Across 384 configurations/24 paired trials, prediction and slope losses generally improve, intercept loss generally worsens. Replacement especially promising. No unconditional dominance.
 - Suggested exchange: validate on public data and physical radii, decide intended utility before changing defaults, keep source spectral floor consistent with actual covariance. Existing codec suffices; do not add a public tuning parameter or runtime optimizer.
 - Uncertainty: real data, held-out prediction, population risk, non-unit physical radii, finite precision. Optional, not an assignment.
+
+## XREV-026 — preserve physical-radius semantics in regression allocation
+
+- Target: opendp-models 66510c8aeee63ab087da68ca7797ffa3ecacba3a, regression research.
+- Priority: high (utility and simplicity). Status: Open. Type: negative/conditional result.
+- Finding: [PUBLIC_REGRESSION_VALIDATION](PUBLIC_REGRESSION_VALIDATION.md) compares four encodings/reconstructions on three public datasets, 108 configurations and 100 paired draws. The normalized robust allocation wins all 36 prediction-perturbation configurations at feature radius .5, loses all 36 at radius 2. Centered, bias-corrected reconstruction has a valid covariance-aware floor but no consistent gain. Do not replace existing defaults or add centered-solver machinery on this evidence.
+- Suggested exchange: compare radius-aware public allocations only when their physical loss matches estimator utility. Reuse current codec and spectral reconstruction unless a substantive improvement is established. No new public knob or runtime solver.
+- Uncertainty: limited datasets, one split each, no private weight mass, ideal Gaussian arithmetic. Optional, not an assignment.
