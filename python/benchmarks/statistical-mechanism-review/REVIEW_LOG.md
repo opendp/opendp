@@ -123,3 +123,7 @@ Reopened opendp-models main 2fe0f8c45a2c2874e0394205a8d99e77aa7a4aaa _moments/_g
 ## Eleventh pass — 2026-11-29
 
 Reopened opendp-models main 2fe0f8c45a2c2874e0394205a8d99e77aa7a4aaa gaussian.py; reused previously inspected unequal-group and partition notes. Added COMMON_ROTATION_GAUSSIAN.md and XREV-020: complete common-rotation family, exact polynomial oracle, closed-form pooled/contrast vector loss allocation and unequal-knot scope. Executed one million sampled changes across 500 randomized configurations and direct reconstruction checks (seed 1729; details in note). No native tests, model benchmarks, production edits, or other branch changes. Completed research checkpoint.
+
+## Twelfth pass — 2026-11-29
+
+Reopened THEORY.md, PSD_RECONSTRUCTION.md, MULTIBLOCK_GAUSSIAN.md and opendp-models 2fe0f8c45a2c2874e0394205a8d99e77aa7a4aaa gaussian.py, linear regression constructor and IV constructor. Added STAR_WORKLOAD_GAUSSIAN.md and XREV-021: closed-form exact addition allocation, angular lower bound and near-optimal replacement allocation, public ridge score objective and comparison to current trace-aware no-intercept default. Executed local NumPy/SciPy diagnostics of 500 configurations and 500,000 sampled feasible changes; reproducible code and results in note. No native tests, estimator benchmarks, production edits or sibling branch changes. Completed research checkpoint.

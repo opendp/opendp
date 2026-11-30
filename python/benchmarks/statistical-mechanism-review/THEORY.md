@@ -86,3 +86,7 @@ No empirical claim is made. The threshold is already implicit in the compact-sco
 ## 8. Common-rotation partition covariance
 
 [COMMON_ROTATION_GAUSSIAN.md](COMMON_ROTATION_GAUSSIAN.md) gives the ten-parameter invariant family, exact quadratic/quartic sensitivity oracle for class-preserving and class-moving replacements, and a closed-form pooled/contrast allocation for vector sums. Includes pooled-only quotients and limits of the unequal-size hard-envelope argument.
+
+## 9. Public workload allocation for Gram-plus-cross stars
+
+[STAR_WORKLOAD_GAUSSIAN.md](STAR_WORKLOAD_GAUSSIAN.md) derives exact invariant addition allocation and a closed-form replacement precision ratio using a global Gaussian lower bound. Ordinary radial trace amplification then has a dimension-cubic optimality gap for Gram Frobenius or bounded-coefficient ridge score risk; no private Jacobian or numerical optimizer needed. This certificate is specific to these objectives, not a stopping rule for other designs.
