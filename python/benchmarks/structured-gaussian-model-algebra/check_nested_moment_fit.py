@@ -11,16 +11,23 @@ rat = np.array([(a,b) for a in axis for b in axis]); a,b = rat.T
 
 def svec(A):
     i,j=np.triu_indices(A.shape[-1]); return A[...,i,j]*np.where(i==j,1.,np.sqrt(2.))
+
 def unsvec(x,d):
     i,j=np.triu_indices(d); A=np.zeros(x.shape[:-1]+(d,d)); A[...,i,j]=x/np.where(i==j,1.,np.sqrt(2.)); A[...,j,i]=A[...,i,j]; return A
+
 def symbasis(d): return unsvec(np.eye(d*(d+1)//2),d)
+
 def psd(A):
     e,U=np.linalg.eigh(A); return (U*np.maximum(e,0.)[...,None,:])@np.swapaxes(U,-1,-2)
+
 def ball(shape):
     x=rng.normal(size=shape); return x/np.maximum(1.,np.linalg.norm(x,axis=-1,keepdims=True))
+
 def floor(sd): return sd*2*min(np.sqrt(2*p)+np.sqrt(-2*np.log(.05)),np.sqrt((p+1)*np.log(p/.05)))
+
 def solve(G,fl):
     e,U=np.linalg.eigh(G[...,:p,:p]); return np.einsum('...ij,...j->...i',U,np.einsum('...ji,...j->...i',U,G[...,:p,p])/np.maximum(e,fl))
+
 def root_basis(m,n):
     r=len(m); i,j=np.triu_indices(r,1); C=np.zeros((len(i),r)); z=np.sqrt(2*n[i]*n[j])/(m[i]-m[j]); C[np.arange(len(i)),i]=z; C[np.arange(len(i)),j]=-z
     U=np.linalg.qr(C[:,:-1],mode='reduced')[0] if r>1 else np.zeros((0,0)); H=np.zeros((2*r-1,r,r)); H[np.arange(r),np.arange(r),np.arange(r)]=1.;H[r:,i,j]=U.T/np.sqrt(2.);H[r:,j,i]=U.T/np.sqrt(2.);return H
@@ -44,7 +51,7 @@ class Shape:
     def __init__(self,sizes):
         self.sizes=np.asarray(sizes); self.n=sum(sizes); self.k=len(sizes);self.grp=np.repeat(np.arange(self.k),sizes); self.mem=np.eye(self.k)[self.grp]; self.DD=self.mem@self.mem.T
         P=(self.mem/self.sizes)@self.mem.T; H=np.ones((self.n,self.n))/self.n
-        self.P=np.array([np.eye(self.n)-P,P-H,H]); self.mult=np.array([self.n-self.k,self.k-1,1.])
+        self.P=np.array([np.eye(self.n)-P,P-H,H]); self.mult=np.array([self.n-self.k,self.k-1,1.]);
         self.L=np.array([[np.trace(Pj@K) for K in [np.eye(self.n),self.DD,np.ones((self.n,self.n))]] for Pj in self.P])/self.n
         self.M=Encoder([tr]*3)
         self.m,ki=np.unique(sizes,return_counts=True);self.r=len(self.m);self.ns=self.m*ki;self.ki=ki
