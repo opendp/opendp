@@ -73,6 +73,24 @@ def generate_c(seed, groups, regime='interior'):
     return Fixture(Z,times,L,sizes,BETA_A.copy(),'C',(decay,vi,np.array([[vg]])))
 
 
+def generate_bc(seed, groups, regime='interior', loading='tanh', all_visits=False):
+    rng=np.random.Generator(np.random.PCG64(seed));sizes=rng.integers(4,9,groups);m=sizes.sum();ids=np.repeat(np.arange(groups),sizes)
+    times=[]
+    for k in rng.integers(4,9,m):
+        if all_visits:k=T
+        times.append(np.sort(rng.choice(T,size=k,replace=False))+rng.uniform(-.2,.2,size=k))
+    u=rng.normal(size=m);G=np.array([[.5,.1],[.1,.25]]);vi=.5
+    decay=-np.log({'interior':.65,'slow':.85}[regime]);a=rng.normal(size=(groups,2))@root(G).T;individual=rng.normal(size=m)*np.sqrt(vi)
+    Z=[];L=[]
+    for i,t in enumerate(times):
+        x=u[i]+rng.normal(size=len(t));w=x-x.mean();b=(t-3.5)/np.sqrt(5.25);xb=np.full(len(t),x.mean());X=np.column_stack([np.ones(len(t)),b,w,b*w,xb,b*xb]);ell=np.tanh(x)
+        if loading=='zero':ell=np.zeros_like(x)
+        elif loading=='collinear':ell=.8+.01*ell
+        elif loading!='tanh':raise ValueError(loading)
+        D=np.column_stack([np.ones(len(t)),ell]);e=np.linalg.cholesky(np.exp(-decay*np.abs(t[:,None]-t)))@rng.normal(size=len(t));y=X@BETA_B+D@a[ids[i]]+individual[i]+e
+        Z.append(np.column_stack([X,y]));L.append(D)
+    return Fixture(Z,times,L,sizes,BETA_B.copy(),'BC',(decay,vi,G))
+
 def clip(data, radius):
     out=[]; frac=[]
     for z in data.Z:
@@ -84,7 +102,7 @@ def clip(data, radius):
 
 def person_shape(t, corr, vi, stage):
     dt=np.abs(t[:,None]-t)
-    R=np.exp(-corr*dt) if stage=='C' else corr**dt.astype(int)
+    R=np.exp(-corr*dt) if stage in ('C','BC') else corr**dt.astype(int)
     return R+vi
 
 
@@ -136,11 +154,12 @@ def reference(data,reml=False):
     B uses lower-triangular PSD factor, including zero diagonals; C uses raw
     nonnegative shared ratio. Factor-coordinate KKT is not raw PSD KKT.
     """
-    if data.stage=='B':
-        bounds=[(-.95,.95),(0,20),(0,np.sqrt(20)),(-np.sqrt(20),np.sqrt(20)),(0,np.sqrt(20))]
+    if data.stage in ('B','BC'):
+        bounds=[((.02,3) if data.stage=='BC' else (-.95,.95)),(0,20),(0,np.sqrt(20)),(-np.sqrt(20),np.sqrt(20)),(0,np.sqrt(20))]
         starts=[(.4,.2,.7,0,.5),(0,0,.1,0,.1),(.8,1,1,.3,1)]
     else:
         bounds=[(.02,3),(0,20),(0,20)];starts=[(.4,.2,.5),(.15,0,.1),(1,1,1)]
+    if data.stage=='BC': starts=[(.4,.2,.7,0,.5),(.15,0,.1,0,.1),(1,1,1,.3,1)]
     def fun(x):return profile(data,unpack(x,data.stage),reml)[0]
     fits=[minimize(fun,x,method='L-BFGS-B',bounds=bounds,options={'ftol':1e-10,'maxiter':200}) for x in starts]
     fit=min(fits,key=lambda f:f.fun);th=unpack(fit.x,data.stage);obj,b,s=profile(data,th,reml)
