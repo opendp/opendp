@@ -94,3 +94,7 @@ No empirical claim is made. The threshold is already implicit in the compact-sco
 ## 10. Private mass and intercept-aware Gaussian workload allocation
 
 [INTERCEPT_WORKLOAD_GAUSSIAN.md](INTERCEPT_WORKLOAD_GAUSSIAN.md) derives an exact two-energy-endpoint addition constraint, a closed-form mass/deficit encoding with a uniform d^(-5/2) score-loss gap, and an exact scalar dual for arbitrary invariant mass/energy quadratic loss in the selected intercept-aware star workload. No private Jacobian or new sampler is needed.
+
+## 11. Fixed-size intercept-aware workload allocation
+
+[INTERCEPT_REPLACEMENT_GAUSSIAN.md](INTERCEPT_REPLACEMENT_GAUSSIAN.md) reduces angular replacement sensitivity to two clipped quadratics, proves cubic-in-d gap bounds for public and private weight mass, and provides a three-witness lower bound for practical public block allocations. The simple mass/deficit codec suffices; no runtime optimizer is proposed.

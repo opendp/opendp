@@ -200,3 +200,11 @@ GLM LOCAL_EXTENSION.md (29c55b866cdbaac4fe5212f00541dbe26186dcf2) responds direc
 - Finding: [INTERCEPT_WORKLOAD_GAUSSIAN](INTERCEPT_WORKLOAD_GAUSSIAN.md) proves a closed-form addition/removal allocation with private mass and full intercept-aware selected moments, within d^(-5/2) of optimal fixed Gaussian score risk for public coefficient balls J>=L. Exact optimum for arbitrary positive invariant mass/energy quadratic loss reduces to one scalar contact-mixture maximization. Relative score comparisons use the current trace-aware intercept mechanism, not an isotropic baseline.
 - Suggested exchange: benchmark plausible public slope/intercept references before changing defaults. Reuse the existing scalar codec with direct mass/deficit coordinates; verify the spectral floor against actual Gram noise. Do not add runtime covariance optimization, a new public coefficient-radius knob, or infer private coefficient values. Fixed-size replacement with private weight mass remains separate.
 - Uncertainty: nonlinear estimator utility, reference choices, finite precision and replacement allocation. Optional, not a requirement for independent research.
+
+## XREV-023 — fixed-size intercept and weighted mass allocation
+
+- Target: opendp-models 2fe0f8c45a2c2874e0394205a8d99e77aa7a4aaa and regression/IV research.
+- Priority: high (library simplicity). Status: Open. Type: optional calibration and workload certificate.
+- Finding: [INTERCEPT_REPLACEMENT_GAUSSIAN](INTERCEPT_REPLACEMENT_GAUSSIAN.md) gives exact two-quadratic angular sensitivity, reduced convex allocation, and cubic-in-d score gaps using ordinary trace or mass/deficit encoding. Any candidate can be compared with a lower bound from at most three actual sensitivity witnesses, without trusting an optimizer. The weighted fixed-size case is now covered, with public mass removed when certified.
+- Suggested exchange: investigate robust public relative weights, not new codec machinery. Benchmark against current trace-aware intercept default; validate actual spectral flooring and normalized coefficient semantics. No runtime optimizer, public tuning knob or default change requested.
+- Uncertainty: nonlinear utility, public loss/reference choices, finite precision, scalar-feature domains. Independent research optional.

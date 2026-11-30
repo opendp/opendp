@@ -131,3 +131,7 @@ Reopened THEORY.md, PSD_RECONSTRUCTION.md, MULTIBLOCK_GAUSSIAN.md and opendp-mod
 ## Thirteenth pass — 2026-11-29
 
 Reopened STAR_WORKLOAD_GAUSSIAN.md and current opendp-models 2fe0f8c45a2c2874e0394205a8d99e77aa7a4aaa linear regression constructor; reused gaussian.py inspected at the same head. Added INTERCEPT_WORKLOAD_GAUSSIAN.md and XREV-022: private mass/deficit direct encoding, invariant intercept score proxy, global gap bound and exact scalar dual for addition/removal. Executed local NumPy/SciPy diagnostics on 500 configurations and 500,000 sampled contributions (seed 82915), all passed; reproducible code in note. No model benchmarks, native tests, production edits or sibling branch changes. Completed research checkpoint.
+
+## Fourteenth pass — 2026-11-29
+
+Reopened INTERCEPT_WORKLOAD_GAUSSIAN.md and opendp-models 2fe0f8c45a2c2874e0394205a8d99e77aa7a4aaa regression constructor. Added INTERCEPT_REPLACEMENT_GAUSSIAN.md and XREV-023: exact angular replacement reduction, public/private mass near-optimality, candidate-independent witness lower bounds and comparisons with current trace-aware default. Executed 100 randomized configurations and 100,000 sampled changes, all sensitivity checks passed; numerical optimizer status non-success in 12 configurations, but rescaling and witness lower bounds yielded tight diagnostic gaps. No native tests, estimator benchmarks, production changes or sibling branch modifications. Completed research checkpoint.
