@@ -7,7 +7,7 @@ function experiment(){
  for(let it=0;it<100*d*d;it++){let i=0,j=1;for(let a=0;a<d;a++)for(let b=a+1;b<d;b++)if(Math.abs(A[a][b])>Math.abs(A[i][j])){i=a;j=b}if(Math.abs(A[i][j])<1e-8)break;
  let t=.5*Math.atan2(2*A[i][j],A[j][j]-A[i][i]),c=Math.cos(t),s=Math.sin(t),aa=A[i][i],bb=A[j][j],ab=A[i][j];for(let k=0;k<d;k++)if(k!==i&&k!==j){let x=A[k][i],y=A[k][j];A[k][i]=A[i][k]=c*x-s*y;A[k][j]=A[j][k]=s*x+c*y}A[i][i]=c*c*aa-2*c*s*ab+s*s*bb;A[j][j]=s*s*aa+2*c*s*ab+c*c*bb;A[i][j]=A[j][i]=0;for(let k=0;k<d;k++){let x=V[k][i],y=V[k][j];V[k][i]=c*x-s*y;V[k][j]=s*x+c*y}}
  let b=Array(d).fill(0);for(let k=0;k<d;k++){let z=sum(V.map((r,i)=>r[k]*h[i]))/(Math.max(A[k][k],floor)+alpha);for(let i=0;i<d;i++)b[i]+=z*V[i][k]}return b}
- const d=2, failure=.05, b=.08, alpha=1, names=["clean","staging","fusion","balanced","local","known_design"], rows=[];
+ const d=2, failure=.05, b=.08, alpha=1, names=["clean","staging","fusion","balanced","local","known_design","null","fusion_common_floor","balanced_common_floor","local_common_floor"], rows=[];
  for(let F of [[0,1,2,3],[0,1,2,4]]){
  let k=F.length,D=d*k,S=[...new Set(F.flatMap(a=>F.map(c=>a^c)))].sort((a,b)=>a-b),m=S.map(s=>sum(F.flatMap(a=>F.map(c=>+((a^c)===s))))),ix=F.map(a=>F.map(c=>S.indexOf(a^c)));
  if(sum(m)!==k*k)throw Error("multiplicity");
@@ -27,6 +27,7 @@ function experiment(){
    let fits=[solve(G,h,1e-9,alpha),solve(G.map((row,i)=>row.map((v,j)=>v+raw[i][j])),h.map((v,i)=>v+Math.sqrt(k/rho)*hc[i]),sourceFloor,alpha)];
    for(let a of alloc){let q=Gs.map((M,i)=>M.map((row,j)=>row.map((v,l)=>v+blockNoise[i][j][l]/Math.sqrt(a.g[i]))));fits.push(solve(expand(q),h.map((v,i)=>v+hc[i]/Math.sqrt(a.h)),a.floor,alpha))}
    fits.push(solve(C.map(row=>row.map(x=>n*x)),h.map((v,i)=>v+Math.sqrt(k/(2*rho))*hc[i]),1e-9,alpha));
+   fits.push(Array(D).fill(0));for(let a of alloc){let q=Gs.map((M,i)=>M.map((row,j)=>row.map((v,l)=>v+blockNoise[i][j][l]/Math.sqrt(a.g[i]))));fits.push(solve(expand(q),h.map((v,i)=>v+hc[i]/Math.sqrt(a.h)),sourceFloor,alpha))}
    for(let i=0;i<fits.length;i++){let e=fits[i].map((v,j)=>v-beta[j]);out[i].push(sum(e.map((v,j)=>v*sum(C[j].map((x,l)=>x*e[l])))))}
   }
   let delta=out[3].map((v,i)=>v-out[1][i]),md=mean(delta);
