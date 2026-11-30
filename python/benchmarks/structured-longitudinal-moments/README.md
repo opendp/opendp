@@ -13,6 +13,8 @@ New follow-up: [Person-private hierarchical likelihoods](PERSON_HIERARCHY.md). S
 
 Latest: [Difference encoding for hierarchical likelihoods](ANCHOR_DIFFERENCES.md). Exact joint scalar-quadratic sensitivity for any public anchor copy factor; adjacent differences substantially reduce local-interpolation variance without a dense covariance optimizer. Estimator utility remains open.
 
+Latest estimator comparison: [Compact covariance moments versus anchored likelihood](FIT_STUDY.md). The executed simulation finds compact lag plus cross-person scatter more competitive for small-sample variance components, despite the strong anchor covariance improvements. Neither full unknown-covariance estimator uniformly improves slopes versus private OLS. Prioritize statistical utility and stable selected moments, not encoder generality alone.
+
 ## 1. Exact inverse covariance span for balanced nested random intercepts with AR(1)
 
 Let T>=4 be the common public time count, n the public number of trajectories in a protected top-level cluster. Assume strictly nested balanced partitions of the n trajectories, with group sizes 1=n_0<n_1<...<n_L=n, each dividing its successor. P_l is the orthogonal projection onto vectors constant within level-l groups; P_0=I. Define E_l=P_l-P_{l+1} for l<L and E_L=P_L. These are orthogonal projectors summing to I. All are public and nonzero.
