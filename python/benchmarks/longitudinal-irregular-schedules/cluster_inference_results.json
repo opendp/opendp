@@ -1,0 +1,674 @@
+[
+  {
+    "kind": "between",
+    "G": 32,
+    "rho": 0.1,
+    "design_effect": 5.415791223493322,
+    "methods": {
+      "honest": {
+        "nullCoverage": 1,
+        "altCoverage": 1,
+        "power": 0.0075,
+        "width": 0.5493780721936401,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "private_wald": {
+        "nullCoverage": 0.8905,
+        "altCoverage": 0.891,
+        "power": 0.694,
+        "width": 0.17953348819070059,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "oracle_wald": {
+        "nullCoverage": 0.954,
+        "altCoverage": 0.9515,
+        "power": 0.7345,
+        "width": 0.17897154261551468,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_wald": {
+        "nullCoverage": 0.8,
+        "altCoverage": 0.8065,
+        "power": 0.898,
+        "width": 0.12055807798498887,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "nonprivate_cluster": {
+        "nullCoverage": 0.9365,
+        "altCoverage": 0.9365,
+        "power": 0.8955,
+        "width": 0.14241150110642833,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_fixed_test": {
+        "nullCoverage": 0.9415,
+        "altCoverage": 0.9425,
+        "power": 0,
+        "width": 0,
+        "empty": 0,
+        "disconnected": 0
+      }
+    }
+  },
+  {
+    "kind": "between",
+    "G": 32,
+    "rho": 1,
+    "design_effect": 5.415791223493322,
+    "methods": {
+      "honest": {
+        "nullCoverage": 1,
+        "altCoverage": 1,
+        "power": 0.0605,
+        "width": 0.37334030343632013,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "private_wald": {
+        "nullCoverage": 0.894,
+        "altCoverage": 0.8915,
+        "power": 0.861,
+        "width": 0.1412197557920923,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "oracle_wald": {
+        "nullCoverage": 0.953,
+        "altCoverage": 0.9535,
+        "power": 0.872,
+        "width": 0.14968692241047854,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_wald": {
+        "nullCoverage": 0.6155,
+        "altCoverage": 0.618,
+        "power": 0.9865,
+        "width": 0.06979851002512397,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "nonprivate_cluster": {
+        "nullCoverage": 0.9365,
+        "altCoverage": 0.9365,
+        "power": 0.8955,
+        "width": 0.14241150110642833,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_fixed_test": {
+        "nullCoverage": 0.8045,
+        "altCoverage": 0.805,
+        "power": 0,
+        "width": 0,
+        "empty": 0,
+        "disconnected": 0
+      }
+    }
+  },
+  {
+    "kind": "between",
+    "G": 32,
+    "rho": 10,
+    "design_effect": 5.415791223493322,
+    "methods": {
+      "honest": {
+        "nullCoverage": 0.9995,
+        "altCoverage": 0.9995,
+        "power": 0.277,
+        "width": 0.28597630195977636,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "private_wald": {
+        "nullCoverage": 0.9315,
+        "altCoverage": 0.931,
+        "power": 0.892,
+        "width": 0.1422154370237763,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "oracle_wald": {
+        "nullCoverage": 0.9515,
+        "altCoverage": 0.95,
+        "power": 0.886,
+        "width": 0.14644550368588494,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_wald": {
+        "nullCoverage": 0.577,
+        "altCoverage": 0.5755,
+        "power": 0.994,
+        "width": 0.062482488930322884,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "nonprivate_cluster": {
+        "nullCoverage": 0.9365,
+        "altCoverage": 0.9365,
+        "power": 0.8955,
+        "width": 0.14241150110642833,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_fixed_test": {
+        "nullCoverage": 0.766,
+        "altCoverage": 0.767,
+        "power": 0,
+        "width": 0,
+        "empty": 0,
+        "disconnected": 0
+      }
+    }
+  },
+  {
+    "kind": "between",
+    "G": 256,
+    "rho": 0.1,
+    "design_effect": 5.427987191073165,
+    "methods": {
+      "honest": {
+        "nullCoverage": 0.9995,
+        "altCoverage": 0.9995,
+        "power": 1,
+        "width": 0.09480868490342059,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "private_wald": {
+        "nullCoverage": 0.94,
+        "altCoverage": 0.9405,
+        "power": 1,
+        "width": 0.05285908065886209,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "oracle_wald": {
+        "nullCoverage": 0.944,
+        "altCoverage": 0.944,
+        "power": 1,
+        "width": 0.05324446063190619,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_wald": {
+        "nullCoverage": 0.6585,
+        "altCoverage": 0.6575,
+        "power": 1,
+        "width": 0.02559168487351404,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "nonprivate_cluster": {
+        "nullCoverage": 0.945,
+        "altCoverage": 0.945,
+        "power": 1,
+        "width": 0.051502430099989976,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_fixed_test": {
+        "nullCoverage": 0.824,
+        "altCoverage": 0.8245,
+        "power": 0,
+        "width": 0,
+        "empty": 0,
+        "disconnected": 0
+      }
+    }
+  },
+  {
+    "kind": "between",
+    "G": 256,
+    "rho": 1,
+    "design_effect": 5.427987191073165,
+    "methods": {
+      "honest": {
+        "nullCoverage": 0.9965,
+        "altCoverage": 0.9965,
+        "power": 1,
+        "width": 0.08117633381696644,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "private_wald": {
+        "nullCoverage": 0.943,
+        "altCoverage": 0.944,
+        "power": 1,
+        "width": 0.05163470204562127,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "oracle_wald": {
+        "nullCoverage": 0.946,
+        "altCoverage": 0.946,
+        "power": 1,
+        "width": 0.05183084146676477,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_wald": {
+        "nullCoverage": 0.612,
+        "altCoverage": 0.611,
+        "power": 1,
+        "width": 0.022495985906509794,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "nonprivate_cluster": {
+        "nullCoverage": 0.945,
+        "altCoverage": 0.945,
+        "power": 1,
+        "width": 0.051502430099989976,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_fixed_test": {
+        "nullCoverage": 0.779,
+        "altCoverage": 0.778,
+        "power": 0,
+        "width": 0,
+        "empty": 0,
+        "disconnected": 0
+      }
+    }
+  },
+  {
+    "kind": "between",
+    "G": 256,
+    "rho": 10,
+    "design_effect": 5.427987191073165,
+    "methods": {
+      "honest": {
+        "nullCoverage": 0.996,
+        "altCoverage": 0.996,
+        "power": 1,
+        "width": 0.07677436380455804,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "private_wald": {
+        "nullCoverage": 0.9425,
+        "altCoverage": 0.9415,
+        "power": 1,
+        "width": 0.05151425232697631,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "oracle_wald": {
+        "nullCoverage": 0.946,
+        "altCoverage": 0.946,
+        "power": 1,
+        "width": 0.05168791197330643,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_wald": {
+        "nullCoverage": 0.6085,
+        "altCoverage": 0.607,
+        "power": 1,
+        "width": 0.02216280891487103,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "nonprivate_cluster": {
+        "nullCoverage": 0.945,
+        "altCoverage": 0.945,
+        "power": 1,
+        "width": 0.051502430099989976,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_fixed_test": {
+        "nullCoverage": 0.775,
+        "altCoverage": 0.7755,
+        "power": 0,
+        "width": 0,
+        "empty": 0,
+        "disconnected": 0
+      }
+    }
+  },
+  {
+    "kind": "within",
+    "G": 32,
+    "rho": 0.1,
+    "design_effect": 1,
+    "methods": {
+      "honest": {
+        "nullCoverage": 0.999,
+        "altCoverage": 0.9995,
+        "power": 0.007,
+        "width": 0.5144220155283666,
+        "empty": 0.0005,
+        "disconnected": 0
+      },
+      "private_wald": {
+        "nullCoverage": 0.969,
+        "altCoverage": 0.9685,
+        "power": 0.88,
+        "width": 0.1442539631980939,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "oracle_wald": {
+        "nullCoverage": 0.9485,
+        "altCoverage": 0.9485,
+        "power": 0.9945,
+        "width": 0.10342111558184404,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_wald": {
+        "nullCoverage": 0.95,
+        "altCoverage": 0.9495,
+        "power": 0.9935,
+        "width": 0.10369085880911813,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "nonprivate_cluster": {
+        "nullCoverage": 0.945,
+        "altCoverage": 0.945,
+        "power": 1,
+        "width": 0.007977647984127773,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_fixed_test": {
+        "nullCoverage": 0.993,
+        "altCoverage": 0.9935,
+        "power": 0,
+        "width": 0,
+        "empty": 0,
+        "disconnected": 0
+      }
+    }
+  },
+  {
+    "kind": "within",
+    "G": 32,
+    "rho": 1,
+    "design_effect": 1,
+    "methods": {
+      "honest": {
+        "nullCoverage": 0.999,
+        "altCoverage": 0.999,
+        "power": 0.1855,
+        "width": 0.2872206248084027,
+        "empty": 0.001,
+        "disconnected": 0
+      },
+      "private_wald": {
+        "nullCoverage": 0.967,
+        "altCoverage": 0.9645,
+        "power": 1,
+        "width": 0.06176318201055308,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "oracle_wald": {
+        "nullCoverage": 0.95,
+        "altCoverage": 0.948,
+        "power": 1,
+        "width": 0.03358864669130578,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_wald": {
+        "nullCoverage": 0.953,
+        "altCoverage": 0.95,
+        "power": 1,
+        "width": 0.03366616989799488,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "nonprivate_cluster": {
+        "nullCoverage": 0.945,
+        "altCoverage": 0.945,
+        "power": 1,
+        "width": 0.007977647984127773,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_fixed_test": {
+        "nullCoverage": 0.993,
+        "altCoverage": 0.9935,
+        "power": 0,
+        "width": 0,
+        "empty": 0,
+        "disconnected": 0
+      }
+    }
+  },
+  {
+    "kind": "within",
+    "G": 32,
+    "rho": 10,
+    "design_effect": 1,
+    "methods": {
+      "honest": {
+        "nullCoverage": 0.999,
+        "altCoverage": 0.9985,
+        "power": 1,
+        "width": 0.159553889971226,
+        "empty": 0.0015,
+        "disconnected": 0
+      },
+      "private_wald": {
+        "nullCoverage": 0.9345,
+        "altCoverage": 0.934,
+        "power": 1,
+        "width": 0.029581665714744968,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "oracle_wald": {
+        "nullCoverage": 0.9555,
+        "altCoverage": 0.955,
+        "power": 1,
+        "width": 0.0131509078828252,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_wald": {
+        "nullCoverage": 0.9555,
+        "altCoverage": 0.9575,
+        "power": 1,
+        "width": 0.013155010235045991,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "nonprivate_cluster": {
+        "nullCoverage": 0.945,
+        "altCoverage": 0.945,
+        "power": 1,
+        "width": 0.007977647984127773,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_fixed_test": {
+        "nullCoverage": 0.996,
+        "altCoverage": 0.9955,
+        "power": 0,
+        "width": 0,
+        "empty": 0,
+        "disconnected": 0
+      }
+    }
+  },
+  {
+    "kind": "within",
+    "G": 256,
+    "rho": 0.1,
+    "design_effect": 1,
+    "methods": {
+      "honest": {
+        "nullCoverage": 0.9995,
+        "altCoverage": 0.9995,
+        "power": 1,
+        "width": 0.058178427378254426,
+        "empty": 0.0005,
+        "disconnected": 0
+      },
+      "private_wald": {
+        "nullCoverage": 0.9725,
+        "altCoverage": 0.976,
+        "power": 1,
+        "width": 0.01801369753748127,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "oracle_wald": {
+        "nullCoverage": 0.9575,
+        "altCoverage": 0.9585,
+        "power": 1,
+        "width": 0.013173988012047118,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_wald": {
+        "nullCoverage": 0.9575,
+        "altCoverage": 0.959,
+        "power": 1,
+        "width": 0.01317780950046024,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "nonprivate_cluster": {
+        "nullCoverage": 0.938,
+        "altCoverage": 0.938,
+        "power": 1,
+        "width": 0.0028771505654388418,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_fixed_test": {
+        "nullCoverage": 0.996,
+        "altCoverage": 0.9965,
+        "power": 0,
+        "width": 0,
+        "empty": 0,
+        "disconnected": 0
+      }
+    }
+  },
+  {
+    "kind": "within",
+    "G": 256,
+    "rho": 1,
+    "design_effect": 1,
+    "methods": {
+      "honest": {
+        "nullCoverage": 0.999,
+        "altCoverage": 0.999,
+        "power": 1,
+        "width": 0.03169390326685021,
+        "empty": 0.001,
+        "disconnected": 0
+      },
+      "private_wald": {
+        "nullCoverage": 0.9435,
+        "altCoverage": 0.942,
+        "power": 1,
+        "width": 0.007892200418174684,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "oracle_wald": {
+        "nullCoverage": 0.9495,
+        "altCoverage": 0.952,
+        "power": 1,
+        "width": 0.004985996762019791,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_wald": {
+        "nullCoverage": 0.949,
+        "altCoverage": 0.9515,
+        "power": 1,
+        "width": 0.0049867773033059285,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "nonprivate_cluster": {
+        "nullCoverage": 0.938,
+        "altCoverage": 0.938,
+        "power": 1,
+        "width": 0.0028771505654388418,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_fixed_test": {
+        "nullCoverage": 0.9965,
+        "altCoverage": 0.997,
+        "power": 0,
+        "width": 0,
+        "empty": 0,
+        "disconnected": 0
+      }
+    }
+  },
+  {
+    "kind": "within",
+    "G": 256,
+    "rho": 10,
+    "design_effect": 1,
+    "methods": {
+      "honest": {
+        "nullCoverage": 0.999,
+        "altCoverage": 0.999,
+        "power": 1,
+        "width": 0.017949969391303902,
+        "empty": 0.0005,
+        "disconnected": 0
+      },
+      "private_wald": {
+        "nullCoverage": 0.7785,
+        "altCoverage": 0.7815,
+        "power": 1,
+        "width": 0.0040928465910094235,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "oracle_wald": {
+        "nullCoverage": 0.947,
+        "altCoverage": 0.9475,
+        "power": 1,
+        "width": 0.003160681858707573,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_wald": {
+        "nullCoverage": 0.949,
+        "altCoverage": 0.948,
+        "power": 1,
+        "width": 0.0031602667348270817,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "nonprivate_cluster": {
+        "nullCoverage": 0.938,
+        "altCoverage": 0.938,
+        "power": 1,
+        "width": 0.0028771505654388418,
+        "empty": 0,
+        "disconnected": 0
+      },
+      "wrong_person_fixed_test": {
+        "nullCoverage": 0.996,
+        "altCoverage": 0.9955,
+        "power": 0,
+        "width": 0,
+        "empty": 0,
+        "disconnected": 0
+      }
+    }
+  }
+]
