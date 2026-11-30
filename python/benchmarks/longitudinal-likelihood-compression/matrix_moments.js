@@ -36,7 +36,7 @@ function run(reps=40){
  for(let [design,dist] of Object.entries(designs))for(let G of [32,256]){
    let {J,C,F}=ref(dist,G),Q=orth(mm(Li,F)),W=mm(tr(Q),Li),decoder=inv(mm(W,F));
    let Wm=W.map(r=>r.slice(0,4)),Wc=W.map(r=>r.slice(4));
-   let direct=Math.min(2,normBound(Wm)*rt*Math.max(1-theta0[0],theta0[0]+lambdaOp)+normBound(Wc)*aN*(1+lambdaOp));
+   let direct=Math.min(2,Math.hypot(Math.max(1-theta0[0],theta0[0]+lambdaOp),1+lambdaOp),normBound(Wm)*rt*Math.max(1-theta0[0],theta0[0]+lambdaOp)+normBound(Wc)*aN*(1+lambdaOp));
    let localCov=mm(decoder,tr(decoder));
    for(let rho of [.5,4])for(let alt of [false,true]){
      let truth=alt?[.05,.024,.046,rt*.004]:theta0, risks=mat(3,2,()=>0),paired=vec(2,()=>0),paired2=vec(2,()=>0),clipped=0;
