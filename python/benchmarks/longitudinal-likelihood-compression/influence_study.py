@@ -18,7 +18,7 @@ def fits(x,z,n,k,cap):
 
 def profile(q,det,count):
     p=max(1,count); v=np.maximum(q/p,1e-6); j=np.argmin(p*np.log(v)+det)
-    return np.array([R*R*v[j],R*R*v[j]/ks[j]])
+    return np.array([R*R*v[j],min(8.,R*R*v[j]/ks[j])])
 
 def simulate(reps=40):
     rng=np.random.default_rng(29031); nrng=np.random.default_rng(29032)
