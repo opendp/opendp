@@ -133,7 +133,7 @@ def pair_energy_test():
     print('pair energy checks',300,'max relative error',worst)
 
 
-def source_reference(width,alpha=1.,split=False,m=16,theta=None):
+def source_reference(width,alpha=1.,split=False,m=16,theta=None,operators=False):
     """Same full modal source precision, T8, m=16, floor=16 people.
 
     Width only changes the feature irreps, never the slot kernels.
@@ -175,6 +175,16 @@ def source_reference(width,alpha=1.,split=False,m=16,theta=None):
     from scipy.linalg import eigvalsh
     # Solve generalized eigenproblem by diagonal scaling in slot bases.
     R=reduced(S,D,diag,selfs,cross,majorant(0.),alpha)
+    if operators:
+        # Fix symmetric weight u=.5, giving theta=1-u*(1-1/d).
+        # Congruence scales the predictor trace slot subspace by 1/sqrt(d).
+        M=reduced(S,D,[],[],[],majorant(1.,1-.5*(1-1/width)))
+        r=[];d=[]
+        for (name,_,A),(_,_,B) in zip(R,M):
+            v=np.ones(len(A))
+            if name=='trace':v[:S[0]*(S[0]+1)//2]/=np.sqrt(width)
+            r.append(A*v[:,None]*v[None,:]);d.append(-B*v[:,None]*v[None,:])
+        return r,d
     def evaluate(theta):
         M=reduced(S,D,[],[],[],majorant(1.,theta));vals=[]
         for (name,_,A),(_,_,B) in zip(R,M):
@@ -187,6 +197,25 @@ def source_reference(width,alpha=1.,split=False,m=16,theta=None):
 
 
 
+def all_widths():
+    from scipy.linalg import eigvalsh
+    for m in [1,2,15,16,17,18]:
+        r2,d2=source_reference(2,m=m,operators=True)
+        r4,d4=source_reference(4,m=m,operators=True)
+        r0=[2*b-a for a,b in zip(r2,r4)];d0=[2*b-a for a,b in zip(d2,d4)]
+        r8,d8=source_reference(8,m=m,operators=True)
+        for x,y,z in [(r0,r2,r8),(d0,d2,d8)]:
+            for a,b,c in zip(x,y,z):np.testing.assert_allclose(.75*a+.25*b,c,atol=1e-12)
+        vals=[]
+        for R,D in [(r0,d0),(r2,d2)]:
+            top=0.
+            for A,B in zip(R,D):
+                b=np.diag(B);assert np.all(b>0);np.testing.assert_allclose(B,np.diag(b),atol=1e-14)
+                C=A/np.sqrt(np.outer(b,b));top=max(top,eigvalsh(C,subset_by_index=[len(C)-1,len(C)-1])[0])
+            vals.append(np.sqrt(top))
+        print('all widths m',m,'limit and width2',vals,flush=True)
+
+
 if __name__=='__main__':
     test();pair_energy_test()
     for width in [1,2,4,8,32]:
@@ -196,3 +225,4 @@ if __name__=='__main__':
         lag2=4*((7/8)**2+(6/8)**2); R=np.sqrt(5.5+lag2); C=np.sqrt(66+3.5+.5+lag2)
         upper=max(*vals,R/16,(C+R)/20)
         print('uniform width',width,'theta',theta,'radii',vals,'upper',upper,flush=True)
+    all_widths()
