@@ -90,3 +90,7 @@ No empirical claim is made. The threshold is already implicit in the compact-sco
 ## 9. Public workload allocation for Gram-plus-cross stars
 
 [STAR_WORKLOAD_GAUSSIAN.md](STAR_WORKLOAD_GAUSSIAN.md) derives exact invariant addition allocation and a closed-form replacement precision ratio using a global Gaussian lower bound. Ordinary radial trace amplification then has a dimension-cubic optimality gap for Gram Frobenius or bounded-coefficient ridge score risk; no private Jacobian or numerical optimizer needed. This certificate is specific to these objectives, not a stopping rule for other designs.
+
+## 10. Private mass and intercept-aware Gaussian workload allocation
+
+[INTERCEPT_WORKLOAD_GAUSSIAN.md](INTERCEPT_WORKLOAD_GAUSSIAN.md) derives an exact two-energy-endpoint addition constraint, a closed-form mass/deficit encoding with a uniform d^(-5/2) score-loss gap, and an exact scalar dual for arbitrary invariant mass/energy quadratic loss in the selected intercept-aware star workload. No private Jacobian or new sampler is needed.
