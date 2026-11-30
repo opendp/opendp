@@ -174,5 +174,41 @@ def raw_contact_test():
         print('raw modal',a,'antipodal lower',contact,'prior box upper',best)
         assert contact<=best+1e-10
 
+def raw_path(leaf, ancestors, t):
+    """Raw per-inserted-row modes: new within, merge differences, root."""
+    u=leaf.mean(axis=0); C=leaf-u
+    W=C.T@C/len(leaf); S=np.outer(u,u)
+    R=np.array([v*np.outer(u-a,u-a) for a,v in zip(ancestors,t)])
+    return np.concatenate([W[None],np.diff(np.concatenate([np.zeros_like(W)[None],R]),axis=0),
+                           (S-R[-1])[None]])
+
+
+def monotone_contact_test():
+    rng=np.random.default_rng(291186); worst=0.; limit=0.
+    for depth in range(1,7):
+        for _ in range(40):
+            # Keep literal column and independent unit raw fields.
+            leaf=rng.uniform(-1,1,(4,3)); leaf[:,1]=1.; leaf[:,:2]/=np.sqrt(2)
+            a=rng.uniform(-1,1,(depth,3)); a[:,1]=1.; a[:,:2]/=np.sqrt(2)
+            t=np.sort(rng.uniform(0,1,depth)); score=rng.normal(size=(10,(depth+2)*9))
+            vertices=np.array([np.r_[np.zeros(j),np.ones(depth-j)] for j in range(depth+1)])
+            contacts=np.array([raw_path(leaf,a,v) for v in vertices]); actual=raw_path(leaf,a,t)
+            weights=np.diff(np.r_[0.,t,1.])
+            np.testing.assert_allclose(np.einsum('i,ijkm->jkm',weights,contacts),actual,atol=1e-12)
+            assert np.linalg.norm(score@actual.ravel()) <= max(np.linalg.norm(score@x.ravel()) for x in contacts)+1e-12
+            # A step can be approached by integer occupancy on disjoint
+            # sibling sectors with successively dominant masses. Each sector
+            # has constant rows, so its mean can be any bounded vector.
+            j=int(rng.integers(0,depth+1)); b=len(leaf); N=0; S=np.zeros(3); m=[]; coeff=[]
+            for l in range(depth):
+                size=0 if l<j else max(b,N)*10**6
+                N+=size; S+=size*a[l]
+                m.append(S/N if N else np.zeros(3));coeff.append(N/(N+b))
+            realized=raw_path(leaf,np.array(m),np.array(coeff))
+            err=np.max(abs(realized-contacts[j]));limit=max(limit,err)
+            assert err<1e-5
+    print('monotone path checks',240,'max integer occupancy contact approximation error',limit)
+
+
 if __name__=='__main__':
-    random_test();rank_reduction_test();raw_contact_test()
+    random_test();rank_reduction_test();raw_contact_test();monotone_contact_test()
