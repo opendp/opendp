@@ -1,0 +1,79 @@
+# Expressivity and statistical competitiveness — renewed mathematical agenda
+
+2026-11-29. User objective refinement supersedes any inference that the mathematical research should end at reproducing opendp-models or the longitudinal integration target. The existing handoff remains useful for concrete consumers and numerical certification, not a restriction on new estimators. Research only; no production authorization.
+
+## 1. Status and independent tests of generality
+
+TASK-011 has delivered [STAGE_BC_COMPARISON](https://github.com/opendp/opendp/blob/longitudinal-model-validation/python/benchmarks/longitudinal-model-validation/STAGE_BC_COMPARISON.md), 8 configurations x12 paired replicates, 192 joint private estimator evaluations. Both valid 42-coordinate covariance strategies have poor absolute covariance utility on parts of the fixture. Pooled component RMSE primary vs projected: residual scale 2.274/2.311, rate 1.593/1.642, individual variance .658/.748, shared matrix 2.351/1.186. Oracle mean barely changes noisy covariance risk; noiseless raw oracle mean still has large residual-scale error (1.390/1.401). Approximation error is small. This is neither a universal lower bound nor proof that expressive private regression is futile. Accept the scoped task as a negative/conditional utility result. Parent code review identifies raw rate vs log-rate reporting distinction; retain raw labels, no redundant sweep. Mean-only retains meaningful utility in larger regimes. No reason to require a future estimator to reproduce these 42 coordinates or the earlier Gaussian allocation.
+
+Read current [opendp-models README](https://github.com/opendp/opendp-models/blob/main/README.md) and [DESIGN](https://github.com/opendp/opendp-models/blob/main/DESIGN.md), plus linear-model source: [linear regression](https://github.com/opendp/opendp-models/blob/main/src/opendp_models/linear_model/_linear_regression.py) blob 88b5f182644e773c1923ff206a068a0f1085a44d, [penalized](https://github.com/opendp/opendp-models/blob/main/src/opendp_models/linear_model/_penalized.py) blob c9a4226eb177ce897a1bc9c70556754e8482c3fd, [adaptive](https://github.com/opendp/opendp-models/blob/main/src/opendp_models/linear_model/_adaptive_regression.py) blob 8aad878b05384d55b5a6fb0460855c1c9b11dfbd. They are useful experimental reference families (Gram, quadratic reconstruction, adaptive quadratic steps), explicitly idealized numerics, not production guarantees or established strongest utility baselines. Current design's reusable sufficient-statistic experiments are a valuable approach, not the mathematical objective. Do not require identical coordinates, ridge normalization, reconstruction, precision or numerical algorithm for a competing estimator; align the scientific target, domain and total privacy instead. Full source-level and actual native performance comparison for all families not completed here.
+
+New research matrix (complementary tests, not eight simultaneous assignments):
+
+| Family | Strong comparison and meaningful variation | General principle to test |
+|---|---|---|
+| Ordinary linear | matched Gram/cross, direct stable fit, score-based iteration; anisotropic design, intercept, separate bounds | sufficient versus targeted statistics, curvature and privacy error |
+| Penalized linear | ridge and sparse/elastic-net objectives, objective/parameter perturbation and iterative prox baselines; low-rank and sparse regimes | regularization as both statistical prior and stability; weak/sparse directions |
+| IV | 2SLS, regularized GMM, targeted score contrasts; strong and weak instruments | identification rather than convexity of a fitted surrogate; public vs private Jacobian |
+| GLM | adaptive quadratic, gradient/prox and output perturbation; logistic initially | bounded gradient, curvature and finite iteration tradeoff; no global finite moment rank assumed |
+| Robust | Huber, bounded score or objective variants; outliers vs clean model | bounded influence without inappropriate response clipping; kink and nuisance |
+| Panel | within/between and fixed effects, static and dynamic IV where valid | local nuisance elimination, protected unit, clustered sampling |
+| Time series | AR/VAR and selected moment/score, distinguish person trajectories from one event-private series | lag alignment, dependence and contribution overlap |
+| Mixed effects | current regular and irregular benchmarks, new targeted/stable covariance alternatives as justified | nonlocal sensitivity, identifiability, nuisance bias; no full likelihood mandate |
+
+Use actual public-data fits where available and controlled synthetic regimes for stress/identification. Compare strong specialized methods from source and relevant published literature with clear provenance; a simplified algorithm is a diagnostic, not a faithful benchmark. Match protected unit, adjacency (including group size and replacement distance), total privacy, public knowledge, physical bounds, scientific estimand and evaluation distribution. Where methods use different clipping or penalties, report target mismatch/bias separately rather than force identical intermediate representation or claim a fair same-target comparison. Account private tuning, pilot and iteration budgets. Public independent tuning allowed with equal information. Include nonprivate reference, predictive and component/contrast losses (not sum of heterogeneous parameter units), runtime/pass/memory/measurement dimension, paired uncertainty. Distinguish ideal proof from actual finite precision, and benchmark code from native OpenDP execution. A failure on one model may explain the boundary of a useful principle, not require universal closure.
+
+## 2. A broader alternative to moment release: strong convexity of the fitted objective
+
+The following uses standard strong-convexity and Gaussian calibration mathematics; no novelty claim. It is a common framework for comparing output perturbation, score optimization and reusable statistics across smooth convex loss families. It does not cover nonconvex latent covariance fitting or weakly identified IV merely by changing the loss.
+
+Let C be a fixed public closed convex parameter domain, P SPD a public metric, and F_D(theta)=R(theta)+(1/n0) sum_i f_i(theta), n0>0 fixed public normalizer. R is public convex regularization. In coordinates u=P^(1/2)theta suppose F_D is mu-strongly convex for every admissible D, mu>0, and its data term differentiable. Public nonsmooth convex penalty is permitted for the exact minimizer argument by the normal cone/subgradient monotonicity proof; below use smooth total objective for gradient iterations. Assume a uniform dual metric bound ||P^(-1/2) grad f_i||<=B at all candidates, one whole bounded privacy unit adds/removes, unchanged other losses. For any nonadditive objective the same proof instead requires a uniform gradient change bound on its actual adjacent datasets and common public nonsmooth penalty. Actual sample count in the denominator is not interchangeable with n0; changing it changes all gradients.
+
+**Theorem (stable exact solution and certified approximation).** The unique constrained minimizers theta_D,theta_D' satisfy
+    ||theta_D-theta_D'||_P <= B/(mu n0).
+Proof: at theta_D and theta_D', variational inequalities (or monotonicity of the common convex penalty plus normal cone) and strong monotonicity of one objective yield mu||delta||_P² <= <grad(F_D-F_D')(theta_D'), -delta> <= B||delta||_P/n0 (sign depending on delta convention). Divide for nonzero delta. For replace-one, use the actual gradient-difference diameter, at most 2B, not automatically the addition radius or sqrt(2) times it. For general stable interacting gradient bound b, replace B/n0 by b.
+
+Release P^(1/2)theta_D plus isotropic Gaussian with variance (B/(mu n0))²/(2rho) per coordinate. Projection to P^(1/2)C is nonexpansive postprocessing; expected squared P-distance to exact sample minimizer at most d times that variance. This is an ideal Gaussian output perturbation comparator, not automatically a native stable transformation. Solving exactly on raw private data is not postprocessing of a DP statistic.
+
+If a deterministic approximate solution lies in C and has uniformly certified objective suboptimality <=epsilon (for the actual arithmetic and objective), its P-distance to exact minimizer <=sqrt(2epsilon/mu). Thus calibrate the implemented map with radius B/(mu n0)+2sqrt(2epsilon/mu). Alternatively a valid uniform KKT residual in dual norm <=r gives distance <=r/mu by strong monotonicity. A private empirical convergence check cannot be disclosed; a fixed iteration/fallback with a uniform error bound is needed, not merely typical convergence or a solver status flag. With public/data-independent random seed the same bound must hold for every seed or use another valid randomized privacy proof. Expected loss to exact minimizer includes approximation displacement, not just privacy noise. The proof gives an explicit gate where direct nonlinear fitting may be harder to certify than bounded additive releases.
+
+A public one-step estimating contrast at theta0 with curvature H is another distinct estimator. If theta_D is interior, gradient at optimum is zero and A=integral Hessian along the segment. The deterministic error of theta0-H^-1 grad F_D(theta0) relative to theta_D is bounded in H norm by ||H^-1/2(A-H)H^-1/2||op ||theta_D-theta0||_H. Actual score change must be calibrated under H; stronger local curvature may reduce noise versus a conservative global floor, at the cost of reference error or a private curvature release. Constraints/boundaries, nonsmooth losses and indefinite Jacobians require different arguments. Neither the direct global bound nor the local proxy ranks fitted risk universally.
+
+## 3. Iterative score release: a matched contraction-budget comparator
+
+In whitened parameter coordinates assume total objective smooth with public L-Lipschitz gradient and mu-strong convexity on the convex domain. Let step eta in (0,1/L], q=1-eta mu in [0,1). Gradient map has Lipschitz constant q (integrate Hessian bounded between mu I and L I along the segment, or standard gradient contraction; smooth Huber piecewise Hessian suffices). The exact constrained minimizer is a fixed point of the projected gradient step.
+
+At step k, condition on all earlier private outputs; release gradient plus independent isotropic Gaussian with per-coordinate variance b²/(2rho_k), b=B/n0. Public penalty gradient needs no noise itself. Project the update to the public domain. Sequential ideal zCDP costs sum rho_k<=rho. Nonexpansiveness and conditional mean-zero noise give, for the exact sample minimizer u*,
+    E||u_{k+1}-u*||² <= q² E||u_k-u*||² + eta² d b²/(2rho_k).
+Unroll T steps: initial term q^(2T)||u0-u*||² plus eta² d b²/2 times sum_(k=0..T-1) q^(2(T-1-k))/rho_k.
+
+For 0<q<1, Cauchy-Schwarz gives the exact optimal allocation for this *upper bound* under sum rho_k=rho:
+    rho_k = rho q^(T-1-k) / sum_(j=0..T-1) q^j.
+The resulting bound is
+    q^(2T)||u0-u*||² + d b²/(2rho mu²) (1-q^T)².
+For q=0 only the last step matters; allocate all privacy to one step. This is not an optimal algorithm or exact fitted-risk certificate. It is a simple shared comparator: with sufficiently many steps the worst-case perturbation term approaches the exact output-perturbation upper bound, while only needing a sequence of bounded local score releases, not a certified exact private-data solve or a reusable Gram dictionary. Early stopping and privacy allocation trade optimization error against noise. Equal allocation can waste privacy on early iterates. Public preconditioning, accelerated methods, proximal maps, objective perturbation, subsampling and specialized sufficient statistics may improve the tradeoff; none is prescribed. No subsampling amplification used. This argument does not apply to unstable private Hessian estimates, nonconvex covariance or IV identification without additional conditions.
+
+## 4. Executed diagnostic, not a specialized-estimator benchmark
+
+Run OPENBLAS_NUM_THREADS=1 python check_stable_fit.py. Local execution, seed 291143. 300 adjacent bounded synthetic fits (3 families x2 penalties x50), largest observed sensitivity/bound .713296; all SLSQP successes, max projected stationarity diagnostic 2.94e-7. These are diagnostics, not a uniform solver-error certificate. Direct-release experiment uses the ideal exact-minimizer radius on a numerical approximation; not a certified mechanism. 12 configurations, 40 paired datasets per row, four predictors, public planned n=128 or 2048, total rho=1, constraint radius 2, fixed public add/remove domain n<=2n0, lambda=.02/.2, unit-bounded x, bounded response for ridge, raw contaminated Huber y, binary logistic. Fit target is the same constrained regularized empirical objective per family; loss here is displacement from its nonprivate fitted minimizer, not scientific truth or held-out risk. Compare direct output, 24 equal-budget score steps, 96 geometric-budget score steps (public worst-case Lipschitz step), plus simple Gram/cross release and PSD repair for ridge. No actual opendp-models mechanisms, published tuned baselines, optimized public step sizes or real-data comparison; do not rank general statistical utility. Different iteration counts illustrate possible convergence effects, not isolation of budget allocation.
+
+| Family | n | lambda | direct | equal24 | geometric96 | Gram (ridge only) |
+|---|---:|---:|---:|---:|---:|---:|
+| ridge |128|.02|1.8962|.02499|.05867|.00497|
+| ridge |128|.2|.02803|.01560|.00856|.00164|
+| ridge |2048|.02|.01001|.001188|.000274|.0000245|
+| ridge |2048|.2|.0000983|.0000756|.0000354|.00000558|
+| Huber |128|.02|.08047|.00530|.00235|--|
+| Huber |128|.2|.000800|.000537|.000270|--|
+| Huber |2048|.02|.000285|.003293|.00000887|--|
+| Huber |2048|.2|.00000300|.00005397|.000000981|--|
+| logistic |128|.02|.31714|.04528|.05145|--|
+| logistic |128|.2|.002975|.010136|.001873|--|
+| logistic |2048|.02|.001314|.000476|.000187|--|
+| logistic |2048|.2|.0000105|.0000371|.00000709|--|
+
+The simpler Gram strategy dominates these particular alternatives in this small ridge test. Direct perturbation can be expensive when global regularization is weak; finite iteration error can dominate for large n, and allocation/step count materially change the result. No universal winner or new mechanism default. The future cross-family comparison must include actual strong adaptive quadratic and gradient methods, sample-target and population prediction, penalties and curvature. This first diagnostic is only a reason to broaden the theory beyond a mandatory sufficient statistic experiment. Earlier ALG-025/026 direct-target linear proxy remains relevant where linearization is justified.
+
+## 5. Coordination and evidence
+
+Refreshed all sixteen branch comparisons. Validation delivered combined fit, parent STAGE_BC_CODE_REVIEW and LONGITUDINAL_SYNTHESIS reviewed; compression SYNTHESIS_HANDOFF; varying INFERENCE_BOUNDARY proves clipping can change raw null and candidate-centered Huber translations have infinite span; irregular PHASE_QUANTIZATION_INFERENCE propagates actual local conversion error to scoped phase inference; random slopes remains at appropriate closure; reviewer CHECKED_ROW_KERNEL/XREV-034 gives checked integer arithmetic and exact dyadic converter reference, native OpenDP build/integration unavailable. No sibling experiments rerun or production claim. Older GLM EXTENSION_FIT, robust SANDWICH, panel MULTI_SCORE, time-series cluster-projection and sparse CONTRASTS revisited as prior mathematical evidence, not an exhaustive new literature review. User objective justifies renewed cross-family tasks on existing responsive branches; do not reopen completed longitudinal work solely to refine codecs. See ASSIGNMENTS for phased tasks and limited worker pool. No other branch modifications, PRs or issues.
