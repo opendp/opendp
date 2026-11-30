@@ -63,7 +63,6 @@ def gen(n,strength,B):
     assert max(np.linalg.norm(X,axis=-1).max(),np.linalg.norm(Y,axis=-1).max(),np.linalg.norm(Z,axis=-1).max())<=1+1e-12
     return Z,X,Y
 
-
 def gram(A,B): return np.einsum('gti,gtj->gij',A,B)/T
 
 def moments(Z,X,Y):
