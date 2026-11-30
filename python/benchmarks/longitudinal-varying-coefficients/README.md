@@ -26,6 +26,8 @@ Latest follow-up: [Private smoothing selection](SMOOTHING_SELECTION.md). Candida
 
 Latest follow-up: [Pilot perturbation in combined irregular covariance equations](PILOT_PERTURBATION.md). Samplewise bounds for both clipped cross competitors and marginal/increment statistics, valid even for same-data pilots, plus a distinct fixed/independent Gaussian shift bound. 2000 executed institution diagnostics. VC-035–036; no new estimator benchmark.
 
+Latest follow-up: [Inference boundary for clipped varying means](INFERENCE_BOUNDARY.md). Explicit raw-mean null-symmetry failure under literal-intercept clipping, including nondegenerate Gaussian proof; candidate-centered clipped residual scores restore symmetry but do not admit a fixed finite affine dictionary over a continuum. VC-037–038. TASK-007 formally accepted; no additional fit or coverage study.
+
 ## Exact representation and semantics
 
 Let P=11^T/T, C=I-P, X_i the original features, Z_i=[1,C X_i,P X_i,y_i], and q=1+2d, r=q+1. Form basis columns b_k and diagonal matrices D_k. Design F_i=[D_1 Z_i[:,:q],...,D_K Z_i[:,:q]]. This gives the intended alpha(t), beta_W(t), beta_B(t). Centering must precede multiplication: C D_k X = D_k C X + (D_k P-P D_k)X. The commutator generally does not vanish. For a varying within effect the fitted within contribution can have nonzero temporal mean; requiring that mean to vanish changes the model. Profiling individual intercepts with C after expansion annihilates constant between terms but not necessarily time-varying between terms. Do not label this an ordinary fixed effects fit. Exogeneity of random effects and the chosen within/between covariates matters separately.
