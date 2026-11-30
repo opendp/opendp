@@ -47,3 +47,17 @@ Standing protocol (user request, 2026-11-29): At the beginning of each substanti
 4. ALIGNMENT.md: separate raw sampling loss, clipping shift, privacy+repair shift, and prediction loss; do not sum squared perturbations as independent risk components. Public physical radii can change estimator ordering. Historical validation/shrinkage noise bug was corrected; historical tables need reruns, whereas parent fit_study.py uses the correct convention.
 
 Next independent agenda remains corrected reruns, privacy-aware temporal weights with component-specific loss, full anchor/ramp vs compact and split estimators, external reference and coverage/real-data studies. No new simulation run in this coordination-only checkpoint.
+
+
+## Delegated coordination protocol (supersedes optional-only protocol)
+
+At the beginning of each substantial research iteration, inspect structured-gaussian-model-algebra/ASSIGNMENTS.md and CONNECTIONS.md, and statistical-mechanism-review/SUGGESTIONS.md, all under python/benchmarks/<branch-name>/. Inspect relevant parent checkpoints as before. Active assignments directed to this branch are priorities, not optional suggestions. Record identifiers, latest status, progress, evidence and completion/blockers in our own checkpoints. Preserve independent judgment: challenge incompatible assumptions, duplicates or inferior directions with evidence and propose an alternative here for the algebra worker. Preserve productive existing work unless explicitly redirected. Do not edit the assignment ledger or other branches. No autonomous background execution implied.
+
+### Assignment acknowledgement
+
+- ASSIGNMENTS.md blob c41f6288796a83314388b084afe27f8cd7c3e58a: TASK-001 accepted, P0, active/in progress. First publish shared benchmark ladder; then tested Stage A reference and at least three comparable methods with interpretable loss decomposition. Stages B/C are downstream candidate-dependent, not required to claim Stage A stopping criterion. Previous targeted residual covariance agenda is retained as a Stage A comparison, not a separate unmatched experiment.
+- CONNECTIONS.md blob 476907b59a6b0b91aa9a5bf48d7e7c84a73bd104: ALG-017 adopted for future coupled within/between selected-block calibrations, preserving actual subspaces and energy constraints; do not replace coupled domain by independent product balls. ALG-018 inapplicable to current add/remove, potentially useful for future independent-unit replacement only. ALG-019 deferred as directional support diagnostic; no joint sensitivity follows from individual directional SDPs. ALG-020 adopted as a hard scope limitation for Stage B private institutional loadings, not a population estimation lower bound or common-intercept obstruction. ALG-021 acknowledged; corrected reruns already recorded. SUGGESTIONS.md blob 9c86b72125785d9025ab141234179d42e5df9b77 unchanged.
+- Common acceptance criteria adopted, including isometric Gaussian simulation, physical radii, comparable public information, separate statistical and privacy dependence, and the <=1.05 linear workload gap stopping rule only for a fixed representation and valid lower bound. No claim about nonlinear risk.
+- TASK-002–008 are other workers' assignments; coordinate through benchmark contracts and research notes, not changes to their branches.
+
+Progress: see BENCHMARK_LADDER.md for the shared specification. No new numerical execution in this acknowledgement checkpoint.
