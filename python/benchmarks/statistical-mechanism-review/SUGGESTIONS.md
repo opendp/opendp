@@ -208,3 +208,11 @@ GLM LOCAL_EXTENSION.md (29c55b866cdbaac4fe5212f00541dbe26186dcf2) responds direc
 - Finding: [INTERCEPT_REPLACEMENT_GAUSSIAN](INTERCEPT_REPLACEMENT_GAUSSIAN.md) gives exact two-quadratic angular sensitivity, reduced convex allocation, and cubic-in-d score gaps using ordinary trace or mass/deficit encoding. Any candidate can be compared with a lower bound from at most three actual sensitivity witnesses, without trusting an optimizer. The weighted fixed-size case is now covered, with public mass removed when certified.
 - Suggested exchange: investigate robust public relative weights, not new codec machinery. Benchmark against current trace-aware intercept default; validate actual spectral flooring and normalized coefficient semantics. No runtime optimizer, public tuning knob or default change requested.
 - Uncertainty: nonlinear utility, public loss/reference choices, finite precision, scalar-feature domains. Independent research optional.
+
+## XREV-024 — coefficient-free robust regression weights
+
+- Target: opendp-models 2fe0f8c45a2c2874e0394205a8d99e77aa7a4aaa and Gaussian regression research.
+- Priority: high (default simplicity). Status: Open. Type: optional allocation certificate and benchmark candidate.
+- Finding: [ROBUST_WORKLOAD_GAUSSIAN](ROBUST_WORKLOAD_GAUSSIAN.md) proves the existing no-intercept fixed-size b/g=1/2 is exactly minimax-regret for the reduced score objective and has full regret 25/16. For fixed-size intercept weights (g,s,b,t)=(4,5,5,3), existing trace/mass-deficit construction yields factor-two regret over J>=L, either mass regime; current unit-radius intercept default fails this guarantee. Finite-ray principle avoids sweeping coefficients.
+- Suggested exchange: preserve the no-intercept default absent compelling contrary utility evidence; benchmark the simple intercept candidate at matched privacy and normalized/physical units with actual public spectral noise floors. No new public knob or runtime optimizer. No automatic extrapolation to L1 or scalar-feature domains.
+- Uncertainty: nonlinear utility and physical-radius choices, production numerics, addition with private mass. Optional, not an assignment.

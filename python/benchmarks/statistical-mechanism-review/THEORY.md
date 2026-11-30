@@ -98,3 +98,7 @@ No empirical claim is made. The threshold is already implicit in the compact-sco
 ## 11. Fixed-size intercept-aware workload allocation
 
 [INTERCEPT_REPLACEMENT_GAUSSIAN.md](INTERCEPT_REPLACEMENT_GAUSSIAN.md) reduces angular replacement sensitivity to two clipped quadratics, proves cubic-in-d gap bounds for public and private weight mass, and provides a three-witness lower bound for practical public block allocations. The simple mass/deficit codec suffices; no runtime optimizer is proposed.
+
+## 12. Coefficient-free minimax-regret allocation
+
+[ROBUST_WORKLOAD_GAUSSIAN.md](ROBUST_WORKLOAD_GAUSSIAN.md) establishes a finite-ray regret reduction, validates the existing fixed-size no-intercept ratio 1/2 (reduced minimax regret 25/16), and proves a factor-two full Gaussian score regret guarantee for fixed-size intercept weights (4,5,5,3), including private weight mass. No coefficient-radius parameter or runtime optimization needed.
