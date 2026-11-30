@@ -79,7 +79,7 @@ def reference(stats, reml=False):
 
 def symmetric_noise(rng, d, sd):
     a=rng.normal(size=(d,d))*sd
-    return (a+a.T)/np.sqrt(2)-np.diag(a.diagonal())*(np.sqrt(2)-1)
+    return (a+a.T)/2  # svec off-diagonal SD = sd, matrix entry SD = sd/sqrt(2)
 
 
 def noisy(Q, rng, sensitivity, rho):
