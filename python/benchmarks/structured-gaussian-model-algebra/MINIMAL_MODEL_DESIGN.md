@@ -4,6 +4,8 @@
 
 **Constructor-level handoff:** [NP_MOMENTS_DESIGN](NP_MOMENTS_DESIGN.md) now specifies the shared `make_np_moments` boundary, legacy adapters, physical lag layout, certified joint geometry, decoder adjoint and minimal migration. Use it for implementation planning rather than the earlier illustrative workload sketch.
 
+**2026-11-30 consolidation correction:** [GLOBAL_MOMENT_DESIGN](GLOBAL_MOMENT_DESIGN.md) is now the controlling research direction following the user's concern about accumulating special cases. The constructor handoff and implemented draft are reference comparators, not the final design. Seek common contact geometry and one loss-directed Gaussian optimization; halt feature additions until the temporal, partial-edit, fitted-utility and complexity gates are met. The natural-moment scope and temporal compression requirement below remain in force.
+
 ## 1. Concrete choice
 
 Use selected bilinear moments as semantics:
