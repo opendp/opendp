@@ -16,13 +16,11 @@ impl Candidate {
     }
 }
 
-/// Evaluate sorted, distinct arguments once per batch, then score each request.
-/// The source must return one bound per argument.
-pub(crate) fn probe_candidates(
+// Evaluate sorted, distinct arguments once, retaining request order.
+fn probe_values(
     requests: &[(usize, f64)],
     evaluate: &impl Fn(&[f64]) -> Fallible<Vec<f64>>,
-    score: &impl Fn(usize, f64, f64) -> Fallible<f64>,
-) -> Fallible<Vec<Candidate>> {
+) -> Fallible<Vec<f64>> {
     if requests.is_empty() {
         return Ok(Vec::new());
     }
@@ -30,10 +28,22 @@ pub(crate) fn probe_candidates(
     points.sort_by(f64::total_cmp);
     points.dedup_by(|a, b| a.total_cmp(b).is_eq());
     let bounds = evaluate(&points)?;
+    Ok(requests
+        .iter()
+        .map(|&(_, arg)| bounds[points.binary_search_by(|p| p.total_cmp(&arg)).unwrap()])
+        .collect())
+}
+
+/// Evaluate a batch and score each request at its sampled argument and bound.
+pub(crate) fn probe_candidates(
+    requests: &[(usize, f64)],
+    evaluate: &impl Fn(&[f64]) -> Fallible<Vec<f64>>,
+    score: &impl Fn(usize, f64, f64) -> Fallible<f64>,
+) -> Fallible<Vec<Candidate>> {
     requests
         .iter()
-        .map(|&(query, arg)| {
-            let bound = bounds[points.binary_search_by(|p| p.total_cmp(&arg)).unwrap()];
+        .zip(probe_values(requests, evaluate)?)
+        .map(|(&(query, arg), bound)| {
             Ok(Candidate {
                 arg,
                 bound,
@@ -41,6 +51,36 @@ pub(crate) fn probe_candidates(
             })
         })
         .collect()
+}
+
+/// Select promising intervals for one batched subdivision round.
+/// A rank supplies a priority and probe argument, or discards the interval.
+pub(crate) fn probe_subdivision<T>(
+    rows: &mut [Vec<T>],
+    evaluate: &impl Fn(&[f64]) -> Fallible<Vec<f64>>,
+    rank: impl Fn(usize, &T) -> Option<(f64, f64)>,
+) -> Fallible<Vec<(usize, T, f64, f64)>> {
+    let mut requests = Vec::new();
+    let mut intervals = Vec::new();
+    for (i, row) in rows.iter_mut().enumerate() {
+        let mut ranked: Vec<_> = row
+            .drain(..)
+            .filter_map(|s| rank(i, &s).map(|(priority, arg)| (priority, arg, s)))
+            .collect();
+        ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (_, arg, interval) in ranked.drain(..ranked.len().min(16)) {
+            requests.push((i, arg));
+            intervals.push(interval);
+        }
+        row.extend(ranked.into_iter().map(|(_, _, interval)| interval));
+    }
+    let bounds = probe_values(&requests, evaluate)?;
+    Ok(requests
+        .into_iter()
+        .zip(intervals)
+        .zip(bounds)
+        .map(|(((i, arg), interval), bound)| (i, interval, arg, bound))
+        .collect())
 }
 
 pub(crate) struct Bracket {
