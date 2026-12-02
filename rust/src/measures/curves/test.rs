@@ -234,3 +234,144 @@ fn test_batched_profile_inversion() -> Fallible<()> {
     assert!(batches.load(Ordering::Relaxed) > 0);
     Ok(())
 }
+
+#[test]
+fn test_fixed_approx_dp_tradeoff_is_conservative() -> Fallible<()> {
+    use dashu::rational::RBig;
+
+    // Round epsilon upward so the rational oracle is an upper bound.
+    for (epsilon, delta, factor) in [(0.0, 0.0, 1), (2.0_f64.ln().next_up(), 0.125, 2)] {
+        let guarantee = PrivacyGuarantee::new().with_approx_dp(epsilon, delta)?;
+        let complement = RBig::from(1) - RBig::try_from(delta)?;
+        let factor = RBig::from(factor);
+        let alphas = [0.0, 0.125, 0.5_f64.next_down(), 0.5, 1.0];
+        for (alpha, beta) in alphas.into_iter().zip(guarantee.beta(&alphas)?) {
+            let alpha = RBig::try_from(alpha)?;
+            let first = complement.clone() - alpha.clone() * factor.clone();
+            let second = (complement.clone() - alpha) / factor.clone();
+            let reference = first.max(second).max(RBig::from(0));
+            let beta = RBig::try_from(beta)?;
+            assert!(beta <= reference);
+            assert!(reference - beta < RBig::try_from(1e-14)?);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn test_pure_dp_profile_tradeoff_oracle() -> Fallible<()> {
+    let epsilon_0 = 1024.0_f64.ln().next_up();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counter = calls.clone();
+    let guarantee = PrivacyGuarantee::new().with_log_profile(
+        move |epsilons| {
+            counter.fetch_add(1, Ordering::Relaxed);
+            Ok(epsilons
+                .iter()
+                .map(|&epsilon| {
+                    if epsilon < epsilon_0 {
+                        0.0
+                    } else {
+                        f64::NEG_INFINITY
+                    }
+                })
+                .collect())
+        },
+        0.0,
+    )?;
+    let alphas = [1.0 / 2048.0, 0.5, 0.875];
+    let values = guarantee.beta(&alphas)?;
+    let batch_calls = calls.swap(0, Ordering::Relaxed);
+    for (&alpha, beta) in alphas.iter().zip(values) {
+        // The exact dyadic reference uses a slightly smaller epsilon.
+        let expected = (1.0_f64 - 1024.0 * alpha).max((1.0 - alpha) / 1024.0);
+        assert!(beta <= expected);
+        assert!((beta - expected).abs() < expected * 1e-12);
+        assert!((beta - guarantee.beta(&[alpha])?[0]).abs() < expected * 1e-12);
+    }
+    assert!(batch_calls < calls.load(Ordering::Relaxed));
+    Ok(())
+}
+
+#[test]
+fn test_profile_tradeoff_competing_maxima() -> Fallible<()> {
+    // Three competing maxima in the second supporting line.
+    let guarantee = PrivacyGuarantee::new().with_log_profile(
+        batch(|epsilon| {
+            Ok(if epsilon < 4.25 {
+                0.0
+            } else if epsilon < 7.375 {
+                (-0.501953125_f64).ln_1p()
+            } else if epsilon < 10.0 {
+                (-0.546875_f64).ln_1p()
+            } else {
+                f64::NEG_INFINITY
+            })
+        }),
+        0.0,
+    )?;
+    let expected = (0.546875 - 0.5) * (-7.375_f64).exp();
+    let beta = guarantee.beta(&[0.5])?[0];
+    assert!((beta - expected).abs() < expected * 1e-12);
+    Ok(())
+}
+
+#[test]
+fn test_smooth_profile_tradeoff() -> Fallible<()> {
+    // For delta(epsilon) = exp(-epsilon), the optimal two supporting
+    // lines give max(1 - 2 sqrt(alpha), (1 - alpha)^2 / 4).
+    let guarantee = PrivacyGuarantee::new().with_log_profile(batch(|epsilon| Ok(-epsilon)), 0.0)?;
+    let alphas = [0.0625, 0.25, 0.5, 0.75];
+    for (beta, expected) in guarantee
+        .beta(&alphas)?
+        .into_iter()
+        .zip([0.5, 0.140625, 0.0625, 0.015625])
+    {
+        assert!(beta <= expected);
+        assert!(expected - beta < expected * 1e-12);
+    }
+    Ok(())
+}
+
+#[test]
+fn test_aggregate_tradeoff_reporting() -> Fallible<()> {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counter = calls.clone();
+    let profile = PrivacyGuarantee::new().with_log_profile(
+        move |epsilons| {
+            counter.fetch_add(1, Ordering::Relaxed);
+            Ok(vec![-1.0; epsilons.len()])
+        },
+        0.0,
+    )?;
+    let certificate = PrivacyGuarantee::new().with_approx_dp(1.0, 0.1)?;
+    let combined = profile.clone().with_approx_dp(1.0, 0.1)?;
+    let alphas = [0.0, 0.25, 0.25, 1.0];
+    let expected: Vec<_> = profile
+        .beta(&alphas)?
+        .into_iter()
+        .zip(certificate.beta(&alphas)?)
+        .map(|(a, b)| a.max(b))
+        .collect();
+    // A constant profile requires no local refinement.
+    assert!(calls.load(Ordering::Relaxed) <= 3);
+    assert_eq!(combined.beta(&alphas)?, expected);
+    assert!(combined.beta(&[])?.is_empty());
+    assert!(combined.beta(&[0.5, 0.25]).is_err());
+    assert!(combined.beta(&[1.1]).is_err());
+
+    let failed = certificate.with_log_profile(|_| fallible!(Overflow, "profile failed"), 0.0)?;
+    assert_eq!(
+        failed.beta(&[0.5]).unwrap_err().variant,
+        ErrorVariant::Overflow
+    );
+    Ok(())
+}
+
+#[test]
+fn test_tradeoff_large_epsilon_small_alpha() -> Fallible<()> {
+    let guarantee = PrivacyGuarantee::new().with_approx_dp(710.0, 0.0)?;
+    let beta = guarantee.beta(&[1e-310])?[0];
+    assert!(beta > 0.9 && beta < 1.0);
+    Ok(())
+}

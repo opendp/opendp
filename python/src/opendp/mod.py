@@ -1319,6 +1319,7 @@ class PrivacyGuarantee(object):
     """A differential privacy guarantee that can be expressed in multiple ways.
 
     Query delta for a given epsilon, or epsilon for a given delta.
+    You can also query bounds on the errors of a hypothesis test (f-DP).
     Queries return the strongest bound found.
     If a bound cannot be evaluated, its error is propagated.
 
@@ -1412,6 +1413,19 @@ class PrivacyGuarantee(object):
         scalar = isinstance(log_delta, Real)
         result = privacy_guarantee_epsilon_from_log_delta(
             self.guarantee, [float(log_delta)] if scalar else log_delta
+        )
+        return result[0] if scalar else result
+
+    def beta(self, alpha):
+        """Return a lower bound on the type-II error at the given type-I error.
+
+        By symmetry, the same bound applies with the errors exchanged.
+        """
+        from opendp.measures import _privacy_guarantee_beta
+
+        scalar = isinstance(alpha, Real)
+        result = _privacy_guarantee_beta(
+            self.guarantee, [float(alpha)] if scalar else alpha
         )
         return result[0] if scalar else result
 

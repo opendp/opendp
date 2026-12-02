@@ -214,6 +214,14 @@ def test_privacy_guarantee_callback_roundtrip():
     assert reference() is None
 
 
+def test_privacy_guarantee_fdp_reporting():
+    from opendp.mod import PrivacyGuarantee
+
+    guarantee = PrivacyGuarantee().with_approx_dp(0.0, 0.0)
+    assert guarantee.beta(0.25) == 0.75
+    assert guarantee.beta([0.25, 0.5]) == [0.75, 0.5]
+
+
 def test_member():
     from opendp.domains import atom_domain, vector_domain
     from opendp.metrics import symmetric_distance
