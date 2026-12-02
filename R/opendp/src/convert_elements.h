@@ -29,14 +29,6 @@ SEXP anymeasureptr_to_sexp(AnyMeasure *input, SEXP info);
 AnyFunction *sexp_to_anyfunctionptr(SEXP data);
 SEXP anyfunctionptr_to_sexp(AnyFunction *input, SEXP info);
 
-// privacy profile
-AnyObject *sexp_to_privacyprofileptr(SEXP data);
-SEXP privacyprofileptr_to_sexp(AnyObject *input, SEXP info);
-
-// queryable
-AnyObject *sexp_to_anyqueryableptr(SEXP data);
-SEXP anyqueryableptr_to_sexp(AnyObject *input, SEXP info);
-
-// odometer queryable
-AnyObject *sexp_to_anyodometerqueryableptr(SEXP data);
-SEXP anyodometerqueryableptr_to_sexp(AnyObject *input, SEXP info);
+// Opaque AnyObject wrappers
+AnyObject *sexp_to_opaque_ptr(SEXP data, const char *class_name);
+SEXP opaque_ptr_to_sexp(AnyObject *input, const char *constructor);

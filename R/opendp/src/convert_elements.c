@@ -442,123 +442,30 @@ void odp_AnyObject_finalizer(SEXP XPtr)
     R_ClearExternalPtr(XPtr);
 }
 
-// AnyObject: PrivacyProfile
-AnyObject *sexp_to_privacyprofileptr(SEXP value)
+AnyObject *sexp_to_opaque_ptr(SEXP value, const char *class_name)
 {
     PROTECT(value);
-
-    int errorOccurred;
-    SEXP class_expr = lang2(install("class"), value);
-    SEXP class = R_tryEval(class_expr, R_GlobalEnv, &errorOccurred);
-    if (errorOccurred)
-        error("could not determine class");
-
-    if (str_equal(sexp_to_charptr(class), "privacy_profile"))
+    if (Rf_inherits(value, class_name))
     {
-        SEXP call = PROTECT(Rf_lang2(value, PROTECT(Rf_mkString("ptr"))));
+        SEXP attr = PROTECT(Rf_mkString("ptr"));
+        SEXP call = PROTECT(Rf_lang2(value, attr));
         value = Rf_eval(call, R_GlobalEnv);
         UNPROTECT(2);
     }
     Check_AnyObject_Ptr(value);
-
     UNPROTECT(1);
     return (AnyObject *)R_ExternalPtrAddr(value);
 }
 
-SEXP privacyprofileptr_to_sexp(AnyObject *input, SEXP info)
+SEXP opaque_ptr_to_sexp(AnyObject *input, const char *constructor)
 {
-    SEXP XPtr = PROTECT(R_MakeExternalPtr(input, AnyObject_tag, info));
+    SEXP XPtr = PROTECT(R_MakeExternalPtr(input, AnyObject_tag, R_NilValue));
     R_RegisterCFinalizerEx(XPtr, odp_AnyObject_finalizer, TRUE);
     opendp_forget_resource(input); // Ownership now belongs to the external pointer.
 
-    int errorOccurred;
-    SEXP new_privacy_profile = get_private_func("new_privacy_profile_internal");
-    SEXP privacy_profile_expr = lang2(new_privacy_profile, XPtr);
-    SEXP privacy_profile = R_tryEval(privacy_profile_expr, R_GlobalEnv, &errorOccurred);
-    if (errorOccurred)
-        error("failed to construct privacy profile");
-
-    UNPROTECT(1);
-    return privacy_profile;
-}
-
-// AnyObject: Queryable
-AnyObject *sexp_to_anyqueryableptr(SEXP value)
-{
-    PROTECT(value);
-
-    int errorOccurred;
-    SEXP class_expr = lang2(install("class"), value);
-    SEXP class = R_tryEval(class_expr, R_GlobalEnv, &errorOccurred);
-    if (errorOccurred)
-        error("could not determine class");
-
-    if (str_equal(sexp_to_charptr(class), "queryable"))
-    {
-        SEXP call = PROTECT(Rf_lang2(value, PROTECT(Rf_mkString("ptr"))));
-        value = Rf_eval(call, R_GlobalEnv);
-        UNPROTECT(2);
-    }
-    Check_AnyObject_Ptr(value);
-
-    UNPROTECT(1);
-    return (AnyObject *)R_ExternalPtrAddr(value);
-}
-
-SEXP anyqueryableptr_to_sexp(AnyObject *input, SEXP info)
-{
-    SEXP XPtr = PROTECT(R_MakeExternalPtr(input, AnyObject_tag, info));
-    R_RegisterCFinalizerEx(XPtr, odp_AnyObject_finalizer, TRUE);
-    opendp_forget_resource(input); // Ownership now belongs to the external pointer.
-
-    int errorOccurred;
-    SEXP new_queryable = get_private_func("new_queryable_internal");
-    SEXP queryable_expr = lang2(new_queryable, XPtr);
-    SEXP queryable = R_tryEval(queryable_expr, R_GlobalEnv, &errorOccurred);
-    if (errorOccurred)
-        error("failed to construct queryable");
-
-    UNPROTECT(1);
-    return queryable;
-}
-
-
-// AnyObject: OdometerQueryable
-AnyObject *sexp_to_anyodometerqueryableptr(SEXP value)
-{
-    PROTECT(value);
-
-    int errorOccurred;
-    SEXP class_expr = lang2(install("class"), value);
-    SEXP class = R_tryEval(class_expr, R_GlobalEnv, &errorOccurred);
-    if (errorOccurred)
-        error("could not determine class");
-
-    if (str_equal(sexp_to_charptr(class), "odometer_queryable"))
-    {
-        SEXP call = PROTECT(Rf_lang2(value, PROTECT(Rf_mkString("ptr"))));
-        value = Rf_eval(call, R_GlobalEnv);
-        UNPROTECT(2);
-    }
-    Check_AnyObject_Ptr(value);
-
-    UNPROTECT(1);
-    return (AnyObject *)R_ExternalPtrAddr(value);
-}
-
-SEXP anyodometerqueryableptr_to_sexp(AnyObject *input, SEXP info)
-{
-    SEXP XPtr = PROTECT(R_MakeExternalPtr(input, AnyObject_tag, info));
-    R_RegisterCFinalizerEx(XPtr, odp_AnyObject_finalizer, TRUE);
-    opendp_forget_resource(input); // Ownership now belongs to the external pointer.
-
-    int errorOccurred;
-    SEXP new_queryable = get_private_func("new_odometer_queryable_internal");
-    SEXP queryable_expr = lang2(new_queryable, XPtr);
-    SEXP queryable = R_tryEval(queryable_expr, R_GlobalEnv, &errorOccurred);
-    if (errorOccurred)
-        error("failed to construct odometer queryable");
-
-    UNPROTECT(1);
-    return queryable;
+    SEXP func = PROTECT(get_private_func(constructor));
+    SEXP call = PROTECT(lang2(func, XPtr));
+    SEXP value = Rf_eval(call, R_GlobalEnv);
+    UNPROTECT(3);
+    return value;
 }

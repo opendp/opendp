@@ -171,6 +171,49 @@ def test_privacy_profile():
     assert profile.epsilon(delta=1e-7) == 16.11809565095832
 
 
+def test_privacy_guarantee_callback_feature_gate(monkeypatch):
+    from opendp.mod import PrivacyGuarantee, OpenDPException
+
+    monkeypatch.setattr("opendp.mod.GLOBAL_FEATURES", {"contrib"})
+    original = PrivacyGuarantee().with_approx_dp(1.0, 0.1)
+    updated = original.with_approx_dp(0.5, 0.1)
+    assert original.epsilon(0.1) == 1.0
+    assert updated.epsilon(0.1) == 0.5
+    with pytest.raises(OpenDPException, match="honest-but-curious"):
+        original.with_log_profile(lambda eps: [-e for e in eps])
+
+
+def test_privacy_guarantee_callback_roundtrip():
+    import ctypes
+    import gc
+    import math
+    import weakref
+    from opendp._convert import c_to_py
+    from opendp._lib import AnyObject
+    from opendp.mod import PrivacyGuarantee
+
+    def callback(eps):
+        return [-e for e in eps]
+
+    reference = weakref.ref(callback)
+    guarantee = PrivacyGuarantee().with_approx_dp(1.0, 0.1).with_log_profile(callback)
+    borrowed = ctypes.cast(guarantee.guarantee, ctypes.POINTER(AnyObject))
+    retained = c_to_py(borrowed)
+    returned = dp.new_function(lambda _: guarantee, TO="PrivacyGuarantee")(0)
+    assert returned.log_delta([1.0, 10000.0]) == pytest.approx(
+        [math.log(0.1), -10000.0]
+    )
+    del returned
+    gc.collect()
+    assert guarantee.delta(1.0) == 0.1
+    del callback, guarantee, borrowed
+    gc.collect()
+    assert retained.epsilon_from_log_delta(-10000.0) == 10000.0
+    del retained
+    gc.collect()
+    assert reference() is None
+
+
 def test_member():
     from opendp.domains import atom_domain, vector_domain
     from opendp.metrics import symmetric_distance

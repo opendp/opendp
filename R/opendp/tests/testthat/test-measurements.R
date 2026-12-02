@@ -186,6 +186,38 @@ test_that("test_geometric", {
   expect_gt(meas(d_in = 1L), 0.49999)
 })
 
+test_that("privacy guarantees retain callback representations across pointer round-trips", {
+  enable_features("honest-but-curious")
+  guarantee <- privacy_guarantee() |>
+    with_approx_dp(1., 0.1) |>
+    with_log_profile(\(eps) ifelse(eps < 2., 0., -Inf))
+  retained <- NULL
+  identity <- new_function(function_ = function(value) {
+    retained <<- value
+    value
+  }, .TO = "PrivacyGuarantee")
+  returned <- identity(arg = guarantee)
+  expect_equal(returned(log_delta_at = c(1., 2.)), c(log(0.1), -Inf))
+  rm(returned, identity)
+  invisible(gc())
+  expect_identical(guarantee(epsilon = 1.), 0.1)
+  rm(guarantee)
+  invisible(gc())
+  expect_identical(retained(epsilon = c(1., 2.)), c(0.1, 0.))
+  expect_identical(retained(log_delta = -Inf), 2.)
+})
+
+test_that("privacy guarantee callbacks require honest-but-curious", {
+  old_options <- options(opendp_features = list("contrib"))
+  tryCatch({
+    original <- privacy_guarantee() |> with_approx_dp(1., 0.1)
+    updated <- original |> with_approx_dp(0.5, 0.1)
+    expect_identical(original(delta = 0.1), 1.)
+    expect_identical(updated(delta = 0.1), 0.5)
+    expect_error(original |> with_log_profile(\(eps) -eps), "honest-but-curious")
+  }, finally = options(old_options))
+})
+
 test_that("test_vector_discrete_laplace", {
   input_space <- c(vector_domain(atom_domain(.T = i32)), l1_distance(.T = i32))
   meas <- input_space |> then_laplace(scale = 2.)

@@ -769,6 +769,17 @@ AnyObject *sexp_to_anyobjectptr(SEXP data, SEXP type_name)
         }
         else
             type_name = VECTOR_ELT(get_args(type_name), 0);
+        c_origin = sexp_to_charptr(get_origin(type_name));
+    }
+
+    if (str_equal(c_origin, "PrivacyGuarantee"))
+    {
+        AnyObject *borrowed = sexp_to_opaque_ptr(data, "privacy_guarantee");
+        FfiResult_____AnyObject cloned = opendp_data__clone_opaque_object(borrowed);
+        UNPROTECT(2);
+        if (cloned.tag == Err_____AnyObject)
+            extract_error(cloned.err);
+        return cloned.ok;
     }
 
     const char *c_type_name = rt_to_string(type_name);
@@ -831,37 +842,30 @@ static SEXP anyobjectptr_to_sexp_impl(AnyObject *obj, int owned)
     SEXP type_name = PROTECT(parse_runtime_type(sexp_to_charptr(type_string)));
 
     const char *c_origin = sexp_to_charptr(get_origin(type_name));
-    if (!owned && (str_equal(c_origin, "PrivacyProfile") ||
-                   str_equal(c_origin, "AnyOdometerQueryable") ||
-                   str_equal(c_origin, "AnyQueryable")))
-    {
-        // Callback arguments and nested slice elements are borrowed. Opaque
-        // R wrappers escape this call, so give their finalizers a real owner.
-        FfiResult_____AnyObject cloned = opendp_data__clone_opaque_object(obj);
-        if (cloned.tag == Err_____AnyObject)
-            extract_error(cloned.err);
-        obj = cloned.ok;
-        opendp_register_resource(obj, anyobject_cleanup);
-    }
+    const char *constructor = NULL;
     if (str_equal(c_origin, "PrivacyProfile"))
-    {
-        SEXP profile = privacyprofileptr_to_sexp(obj, R_NilValue);
-        UNPROTECT(2);
-        return profile;
-    }
+        constructor = "new_privacy_profile_internal";
+    else if (str_equal(c_origin, "PrivacyGuarantee"))
+        constructor = "new_privacy_guarantee_internal";
+    else if (str_equal(c_origin, "AnyOdometerQueryable"))
+        constructor = "new_odometer_queryable_internal";
+    else if (str_equal(c_origin, "AnyQueryable"))
+        constructor = "new_queryable_internal";
 
-    if (str_equal(c_origin, "AnyOdometerQueryable"))
+    if (constructor)
     {
-        SEXP queryable = anyodometerqueryableptr_to_sexp(obj, R_NilValue);
+        if (!owned)
+        {
+            // Give an escaping wrapper its own allocation.
+            FfiResult_____AnyObject cloned = opendp_data__clone_opaque_object(obj);
+            if (cloned.tag == Err_____AnyObject)
+                extract_error(cloned.err);
+            obj = cloned.ok;
+            opendp_register_resource(obj, anyobject_cleanup);
+        }
+        SEXP value = opaque_ptr_to_sexp(obj, constructor);
         UNPROTECT(2);
-        return queryable;
-    }
-
-    if (str_equal(c_origin, "AnyQueryable"))
-    {
-        SEXP queryable = anyqueryableptr_to_sexp(obj, R_NilValue);
-        UNPROTECT(2);
-        return queryable;
+        return value;
     }
 
     FfiResult_____FfiSlice slice_result = opendp_data__object_as_slice(obj);
