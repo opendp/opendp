@@ -443,9 +443,9 @@ new_privacy_profile_internal <- function(ptr) {
 #' @param ptr a pointer to a privacy guarantee
 new_privacy_guarantee_internal <- function(ptr) {
   force(ptr)
-  privacy_guarantee <- function(attr, epsilon, delta, log_delta, log_delta_at) {
-    if (missing(attr) + missing(epsilon) + missing(delta) + missing(log_delta) + missing(log_delta_at) != 4) {
-      stop("expected exactly one of attr, epsilon, delta, log_delta or log_delta_at", call. = FALSE)
+  privacy_guarantee <- function(attr, epsilon, delta, log_delta, log_delta_at, alpha) {
+    if (missing(attr) + missing(epsilon) + missing(delta) + missing(log_delta) + missing(log_delta_at) + missing(alpha) != 5) {
+      stop("expected exactly one of attr, epsilon, delta, log_delta, log_delta_at or alpha", call. = FALSE)
     }
 
     if (!missing(epsilon)) {
@@ -462,6 +462,9 @@ new_privacy_guarantee_internal <- function(ptr) {
       return(privacy_guarantee_log_delta(privacy_guarantee, as.double(log_delta_at)))
     }
 
+    if (!missing(alpha)) {
+      return(`_privacy_guarantee_beta`(privacy_guarantee, as.double(alpha)))
+    }
     switch(attr,
       ptr = ptr,
       stop("unrecognized attribute", call. = FALSE)
@@ -475,6 +478,7 @@ new_privacy_guarantee_internal <- function(ptr) {
 #'
 #' Query a guarantee with `guarantee(epsilon = 1.)` to find delta,
 #' or `guarantee(delta = 1e-6)` to find epsilon.
+#' Use `alpha` to query a lower bound on the type-II error at the given type-I error.
 #' Queries also accept sorted numeric vectors (duplicates allowed).
 #' Builders return a new guarantee, replacing only the bound of their own kind.
 #' All bounds must describe the same privacy relation.

@@ -6,6 +6,11 @@ use crate::{
 
 mod approxdp;
 pub(crate) mod logspace;
+mod maximize;
+
+#[cfg(feature = "ffi")]
+mod reporting_ffi;
+mod tradeoff;
 use approxdp::ApproxDPRepr;
 use logspace::{
     check_delta, check_log_delta, delta_to_log_lower_unchecked, delta_to_log_upper_unchecked,
@@ -168,6 +173,23 @@ impl PrivacyGuarantee {
         Ok(bounds)
     }
 
+    /// Bound the type-II error from below at each given type-I error.
+    /// By symmetry, the same bound applies with the errors exchanged.
+    /// Inputs must be sorted, with duplicates allowed.
+    pub fn beta(&self, alphas: &[f64]) -> Fallible<Vec<f64>> {
+        check_inputs(alphas, check_alpha)?;
+        let mut bounds = vec![0.0_f64; alphas.len()];
+        if let Some(repr) = &self.approx_dp {
+            for (bound, &alpha) in bounds.iter_mut().zip(alphas) {
+                *bound = repr.beta(alpha)?;
+            }
+        }
+        if let Some(profile) = &self.profile {
+            max_assign(&mut bounds, profile.beta(alphas)?);
+        }
+        Ok(bounds)
+    }
+
     pub(crate) fn approx_dp(&self) -> Option<(f64, f64)> {
         self.approx_dp
             .as_ref()
@@ -182,6 +204,12 @@ impl PrivacyGuarantee {
 fn min_assign(bounds: &mut [f64], other: Vec<f64>) {
     for (bound, value) in bounds.iter_mut().zip(other) {
         *bound = bound.min(value);
+    }
+}
+
+fn max_assign(bounds: &mut [f64], other: Vec<f64>) {
+    for (bound, value) in bounds.iter_mut().zip(other) {
+        *bound = bound.max(value);
     }
 }
 
@@ -315,7 +343,7 @@ fn check_inputs(values: &[f64], check: fn(f64) -> Fallible<()>) -> Fallible<()> 
         check(value)?;
     }
     if values.windows(2).any(|pair| pair[0] > pair[1]) {
-        return fallible!(FailedMap, "privacy profile inputs must be nondecreasing");
+        return fallible!(FailedMap, "privacy inputs must be nondecreasing");
     }
     Ok(())
 }
@@ -324,7 +352,7 @@ fn check_length(inputs: &[f64], outputs: &[f64]) -> Fallible<()> {
     if outputs.len() != inputs.len() {
         return fallible!(
             FailedMap,
-            "privacy profile callback output length ({}) must match input length ({})",
+            "privacy callback output length ({}) must match input length ({})",
             outputs.len(),
             inputs.len()
         );
@@ -340,6 +368,13 @@ fn eval_log_profile(profile: &LogDeltaFn, epsilon: &[f64]) -> Fallible<Vec<f64>>
         check_log_delta(value)?;
     }
     Ok(values)
+}
+
+fn check_alpha(alpha: f64) -> Fallible<()> {
+    if !alpha.is_finite() || alpha.is_sign_negative() || alpha > 1.0 {
+        return fallible!(FailedMap, "alpha ({alpha}) must be between zero and one");
+    }
+    Ok(())
 }
 
 fn check_epsilon(epsilon: f64) -> Fallible<()> {

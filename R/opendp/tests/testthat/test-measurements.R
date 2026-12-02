@@ -218,6 +218,12 @@ test_that("privacy guarantee callbacks require honest-but-curious", {
   }, finally = options(old_options))
 })
 
+test_that("privacy guarantee f-DP reporting preserves query shape", {
+  guarantee <- privacy_guarantee() |> with_approx_dp(0., 0.)
+  expect_identical(guarantee(alpha = 0.25), 0.75)
+  expect_identical(guarantee(alpha = c(0.25, 0.5)), c(0.75, 0.5))
+})
+
 test_that("test_vector_discrete_laplace", {
   input_space <- c(vector_domain(atom_domain(.T = i32)), l1_distance(.T = i32))
   meas <- input_space |> then_laplace(scale = 2.)
