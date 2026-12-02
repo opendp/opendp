@@ -1,7 +1,6 @@
 //! Error handling utilities.
 
-use std::fmt;
-use std::fmt::Debug;
+use std::{fmt, fmt::Debug, str::FromStr};
 
 use std::backtrace::Backtrace as _Backtrace;
 
@@ -117,6 +116,10 @@ pub enum ErrorVariant {
     #[error("Search")]
     Search,
 
+    /// A callback requested termination of the computation.
+    #[error("Interrupted")]
+    Interrupted,
+
     /// A numerical operation failed for a reason other than finite-result
     /// overflow: invalid domain, NaN, indeterminate expression, or backend failure.
     /// See the diagnostic message for the specific cause.
@@ -130,6 +133,37 @@ pub enum ErrorVariant {
 
     #[error("NotImplemented")]
     NotImplemented,
+}
+
+impl FromStr for ErrorVariant {
+    type Err = ();
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        use ErrorVariant::*;
+        Ok(match value {
+            "FFI" => FFI,
+            "TypeParse" => TypeParse,
+            "Type" => Type,
+            "FailedFunction" => FailedFunction,
+            "FailedMap" => FailedMap,
+            "RelationDebug" => RelationDebug,
+            "FailedCast" => FailedCast,
+            "DomainMismatch" => DomainMismatch,
+            "MetricMismatch" => MetricMismatch,
+            "MeasureMismatch" => MeasureMismatch,
+            "MakeDomain" => MakeDomain,
+            "MakeTransformation" => MakeTransformation,
+            "MakeMeasurement" => MakeMeasurement,
+            "MetricSpace" => MetricSpace,
+            "InvalidDistance" => InvalidDistance,
+            "Search" => Search,
+            "Interrupted" => Interrupted,
+            "NumericError" => NumericError,
+            "Overflow" => Overflow,
+            "NotImplemented" => NotImplemented,
+            _ => return Err(()),
+        })
+    }
 }
 
 impl fmt::Display for Error {
@@ -215,10 +249,11 @@ pub trait WithVariant {
 }
 impl<T> WithVariant for Fallible<T> {
     fn with_variant(self, v: ErrorVariant) -> Self {
-        self.map_err(|e| Error {
-            variant: v,
-            message: e.message,
-            backtrace: e.backtrace,
+        self.map_err(|mut e| {
+            if e.variant != ErrorVariant::Interrupted {
+                e.variant = v;
+            }
+            e
         })
     }
 }
