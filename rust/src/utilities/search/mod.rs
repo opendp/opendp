@@ -10,6 +10,8 @@ use crate::{
     traits::{ExactIntCast, FiniteBounds},
 };
 
+pub(crate) mod optimize;
+
 #[cfg(test)]
 mod test;
 
