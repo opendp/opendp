@@ -1,0 +1,236 @@
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
+
+use super::*;
+use crate::error::ErrorVariant;
+
+// Scalar mathematical fixtures below exercise the vector API with singleton queries.
+fn batch(
+    f: impl Fn(f64) -> Fallible<f64> + Send + Sync,
+) -> impl Fn(&[f64]) -> Fallible<Vec<f64>> + Send + Sync {
+    move |values| values.iter().map(|&value| f(value)).collect()
+}
+
+#[test]
+fn test_log_inversion_extremes() -> Fallible<()> {
+    let profile = Profile::new_log(batch(|epsilon| Ok(-epsilon)));
+    for target in [-f64::MAX, -1000.0, -1.0, -f64::from_bits(1), -0.0] {
+        assert_eq!(profile.epsilon_from_log_delta(&[target])?[0], -target);
+        assert_eq!(profile.log_delta(&[-target])?[0], target);
+    }
+    assert_eq!(profile.epsilon(&[0.0])?[0], f64::INFINITY);
+    assert_eq!(profile.delta(&[f64::MAX])?[0], f64::from_bits(1));
+    assert_eq!(profile.delta(&[f64::INFINITY])?[0], 0.0);
+    Ok(())
+}
+
+#[test]
+fn test_source_slack_equality() -> Fallible<()> {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counter = calls.clone();
+    let profile = Profile::new_log(batch(move |epsilon| {
+        counter.fetch_add(1, Ordering::Relaxed);
+        Ok(if epsilon < 7.0 {
+            0.0
+        } else {
+            f64::NEG_INFINITY
+        })
+    }));
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+    for slack in [0.0, f64::from_bits(1), 0.1, 0.5] {
+        let slack_profile = profile.clone().with_delta_slack(slack)?;
+        assert_eq!(slack_profile.epsilon(&[slack])?[0], 7.0);
+        if slack > 0.0 {
+            let before = calls.load(Ordering::Relaxed);
+            assert_eq!(
+                slack_profile.epsilon(&[slack.next_down()])?[0],
+                f64::INFINITY
+            );
+            assert_eq!(calls.load(Ordering::Relaxed), before);
+            assert_eq!(slack_profile.pure_epsilon()?, None);
+        }
+    }
+    assert_eq!(profile.with_delta_slack(1.0)?.epsilon(&[1.0])?[0], 0.0);
+    Ok(())
+}
+
+#[test]
+fn test_slack_log_budget_and_underflow() -> Fallible<()> {
+    let profile = Profile::new_log(batch(|epsilon| Ok(-epsilon))).with_delta_slack(0.1)?;
+    assert_eq!(profile.epsilon(&[0.1])?[0], f64::INFINITY);
+    assert_eq!(
+        profile.epsilon_from_log_delta(&[-10000.0])?[0],
+        f64::INFINITY
+    );
+    let target = -2.0;
+    let epsilon = profile.epsilon_from_log_delta(&[target])?[0];
+    let total = (SInterval::point(0.1)? + SInterval::point(-epsilon)?.exp()?)?;
+    assert!(total.upper() <= SInterval::point(target)?.exp()?.lower());
+
+    let tiny = Profile::new_log(batch(|_| Ok(-f64::MAX))).with_delta_slack(0.5)?;
+    assert_eq!(tiny.delta(&[0.0])?[0], 0.5_f64.next_up());
+    let zero = Profile::new_log(batch(|_| Ok(f64::NEG_INFINITY))).with_delta_slack(0.5)?;
+    assert_eq!(zero.delta(&[0.0])?[0], 0.5);
+    Ok(())
+}
+
+#[cfg(feature = "honest-but-curious")]
+#[test]
+fn test_directed_rounding_against_512_bit_reference() -> Fallible<()> {
+    use rug::{Float, float::Round, ops::AddAssignRound};
+    for slack in [0.0, f64::from_bits(1), 0.1, 1.0_f64.next_down()] {
+        let profile = Profile::new_log(batch(|epsilon| Ok(-epsilon))).with_delta_slack(slack)?;
+        for epsilon in [0.0, 0.1, 1.0, 40.0, 740.0, 1000.0] {
+            let mut reference = Float::with_val(512, -epsilon);
+            reference.exp_round(Round::Up);
+            reference.add_assign_round(slack, Round::Up);
+            if reference > 1.0 {
+                reference = Float::with_val(512, 1);
+            }
+            assert!(Float::with_val(512, profile.delta(&[epsilon])?[0]) >= reference);
+            if slack == 0.0 {
+                assert_eq!(profile.log_delta(&[epsilon])?[0], -epsilon);
+            } else {
+                reference.ln_round(Round::Up);
+                assert!(
+                    Float::with_val(512, profile.log_delta(&[epsilon])?[0]) >= reference,
+                    "slack={slack}, epsilon={epsilon}"
+                );
+            }
+        }
+        for target in [0.1_f64.next_up(), 0.5, 1.0_f64.next_down()] {
+            if target <= slack {
+                continue;
+            }
+            let mut reference = Float::with_val(512, target);
+            reference.add_assign_round(-slack, Round::Down);
+            reference.ln_round(Round::Down);
+            reference = -reference;
+            assert!(Float::with_val(512, profile.epsilon(&[target])?[0]) >= reference);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn test_log_target_rounding_is_never_weakened() -> Fallible<()> {
+    let target = 0.1_f64;
+    let upper = delta_to_log_upper_unchecked(target)?;
+    let lower = delta_to_log_lower_unchecked(target)?;
+    assert!(SInterval::point(upper)?.exp()?.lower() > SInterval::point(target)?.upper());
+    let profile = Profile::new_log(batch(move |epsilon| {
+        Ok(if epsilon < 2.0 {
+            0.0
+        } else if epsilon < 4.0 {
+            upper
+        } else if epsilon < 6.0 {
+            lower
+        } else {
+            f64::NEG_INFINITY
+        })
+    }));
+    assert_eq!(profile.epsilon(&[target])?[0], 4.0);
+    assert_eq!(profile.epsilon_from_log_delta(&[upper])?[0], 2.0);
+    assert_eq!(profile.epsilon(&[0.0])?[0], 6.0);
+    assert!(profile.delta(&[4.0])?[0] <= target);
+    Ok(())
+}
+
+#[test]
+fn test_inversion_propagates_callback_errors() -> Fallible<()> {
+    use crate::traits::CInterval;
+    let profile = Profile::new_log(batch(|epsilon| {
+        if epsilon < 2.0 {
+            return Ok(0.0);
+        }
+        let intermediate = (CInterval::point(f64::MAX)? * CInterval::point(2.0)?)?;
+        (-intermediate).upper_f64()
+    }));
+    assert_eq!(
+        profile.epsilon(&[0.1]).unwrap_err().variant,
+        ErrorVariant::Overflow
+    );
+
+    let profile = Profile::new_log(batch(|epsilon| {
+        if epsilon == 1.5 {
+            return fallible!(Search, "bisection callback failure");
+        }
+        Ok(if epsilon < 1.5 { 0.0 } else { -1.0 })
+    }));
+    let error = profile.epsilon_from_log_delta(&[-1.0]).unwrap_err();
+    assert_eq!(error.variant, ErrorVariant::Search);
+    assert_eq!(error.message.as_deref(), Some("bisection callback failure"));
+    Ok(())
+}
+
+#[test]
+fn test_profile_validates_inputs_and_outputs() -> Fallible<()> {
+    let profile = Profile::new_log(|_| panic!("invalid input must be rejected before callback"));
+    assert!(profile.delta(&[-1.0]).is_err());
+    assert!(profile.log_delta(&[f64::NAN]).is_err());
+    assert!(profile.delta(&[1.0, 0.0]).is_err());
+    assert!(profile.epsilon(&[1.1]).is_err());
+    assert!(profile.epsilon_from_log_delta(&[-1.0, -2.0]).is_err());
+    assert!(profile.epsilon_from_log_delta(&[1.0]).is_err());
+    assert!(profile.clone().with_delta_slack(-0.1).is_err());
+
+    let invalid = Profile::new_log(|_| Ok(vec![f64::NAN]));
+    assert!(invalid.delta(&[0.0]).is_err());
+    assert!(invalid.epsilon(&[0.1]).is_err());
+    let wrong_length = Profile::new_log(|_| Ok(Vec::new()));
+    assert!(wrong_length.epsilon(&[0.1]).is_err());
+    assert!(wrong_length.log_delta(&[0.0, 1.0]).is_err());
+    Ok(())
+}
+
+#[test]
+fn test_profile_evaluates_whole_batch_once() -> Fallible<()> {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counter = calls.clone();
+    let profile = Profile::new_log(move |epsilon| {
+        counter.fetch_add(1, Ordering::Relaxed);
+        assert_eq!(epsilon, &[0.0, 1.0, 1.0, 10000.0]);
+        Ok(epsilon.iter().map(|&x| -x).collect())
+    });
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+    assert_eq!(
+        profile.log_delta(&[0.0, 1.0, 1.0, 10000.0])?,
+        vec![0.0, -1.0, -1.0, -10000.0]
+    );
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    Ok(())
+}
+
+#[test]
+fn test_batched_profile_inversion() -> Fallible<()> {
+    let batches = Arc::new(AtomicUsize::new(0));
+    let counter = batches.clone();
+    let profile = Profile::new_log(move |inputs| {
+        assert!(inputs.windows(2).all(|w| w[0] < w[1]));
+        if inputs.len() > 1 {
+            counter.fetch_add(1, Ordering::Relaxed);
+        }
+        Ok(inputs
+            .iter()
+            .map(|&epsilon| {
+                if epsilon < 2.0 {
+                    0.0
+                } else if epsilon < 3.0 {
+                    -1.0
+                } else if epsilon < 4.0 {
+                    -2.0
+                } else {
+                    f64::NEG_INFINITY
+                }
+            })
+            .collect())
+    });
+    assert_eq!(
+        profile.epsilon_from_log_delta(&[f64::NEG_INFINITY, -2.0, -1.0, -1.0, 0.0])?,
+        vec![4.0, 3.0, 2.0, 2.0, 0.0]
+    );
+    assert!(batches.load(Ordering::Relaxed) > 0);
+    Ok(())
+}

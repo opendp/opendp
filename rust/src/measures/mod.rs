@@ -6,6 +6,8 @@
 #[cfg(feature = "ffi")]
 pub(crate) mod ffi;
 
+pub(crate) mod curves;
+
 use std::{cmp::Ordering, fmt::Debug, sync::Arc};
 
 use crate::{
