@@ -437,6 +437,89 @@ new_privacy_profile_internal <- function(ptr) {
   privacy_profile
 }
 
+#' New privacy guarantee
+#'
+#' @concept mod
+#' @param ptr a pointer to a privacy guarantee
+new_privacy_guarantee_internal <- function(ptr) {
+  force(ptr)
+  privacy_guarantee <- function(attr, epsilon, delta, log_delta, log_delta_at) {
+    if (missing(attr) + missing(epsilon) + missing(delta) + missing(log_delta) + missing(log_delta_at) != 4) {
+      stop("expected exactly one of attr, epsilon, delta, log_delta or log_delta_at", call. = FALSE)
+    }
+
+    if (!missing(epsilon)) {
+      return(privacy_guarantee_delta(privacy_guarantee, as.double(epsilon)))
+    }
+
+    if (!missing(delta)) {
+      return(privacy_guarantee_epsilon(privacy_guarantee, as.double(delta)))
+    }
+    if (!missing(log_delta)) {
+      return(privacy_guarantee_epsilon_from_log_delta(privacy_guarantee, as.double(log_delta)))
+    }
+    if (!missing(log_delta_at)) {
+      return(privacy_guarantee_log_delta(privacy_guarantee, as.double(log_delta_at)))
+    }
+
+    switch(attr,
+      ptr = ptr,
+      stop("unrecognized attribute", call. = FALSE)
+    )
+  }
+  class(privacy_guarantee) <- "privacy_guarantee"
+  privacy_guarantee
+}
+
+#' A differential privacy guarantee that can be expressed in multiple ways.
+#'
+#' Query a guarantee with `guarantee(epsilon = 1.)` to find delta,
+#' or `guarantee(delta = 1e-6)` to find epsilon.
+#' Queries also accept sorted numeric vectors (duplicates allowed).
+#' Builders return a new guarantee, replacing only the bound of their own kind.
+#' All bounds must describe the same privacy relation.
+#' An empty guarantee certifies no nontrivial privacy bound.
+#' @export
+privacy_guarantee <- function() {
+  `_new_privacy_guarantee`()
+}
+
+#' Attach an (epsilon, delta)-DP bound.
+#'
+#' The parameters are checked, but you must establish that the bound holds.
+#' @param this A privacy guarantee.
+#' @param epsilon Finite nonnegative epsilon.
+#' @param delta Delta in `[0, 1]`, with zero for pure DP.
+#' @export
+with_approx_dp <- function(this, epsilon, delta) {
+  `_privacy_guarantee_with_approx_dp`(this, epsilon, delta)
+}
+
+#' Attach a function that bounds log(delta) at each epsilon.
+#'
+#' The total delta bound is min(1, exp(log_delta(epsilon)) + delta_slack).
+#' @param this A privacy guarantee.
+#' @param log_delta A function of a sorted vector of epsilons.
+#' @param delta_slack Additive slack specific to this bound.
+#'
+#' @section Why honest-but-curious?:
+#'
+#' The callback must implement conservative bounds and be functionally pure:
+#'
+#' * It must have no side effects or dependence on mutable external state.
+#' * It receives nondecreasing epsilons in `[0, infinity]`, including duplicates,
+#'   and must return one upper bound on log(delta) per input.
+#' * Outputs must be nonincreasing within the batch and lie in `[-infinity, 0]`.
+#' * Bounds may depend on the entire batch.
+#' * Negative infinity must certify zero delta before adding slack.
+#'
+#' Only output lengths and ranges are checked.
+#'
+#' @export
+with_log_profile <- function(this, log_delta, delta_slack = 0.) {
+  `_privacy_guarantee_with_log_profile`(this, log_delta, delta_slack)
+}
+
 #' new queryable
 #'
 #' @concept mod

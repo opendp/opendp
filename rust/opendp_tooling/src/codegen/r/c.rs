@@ -247,7 +247,7 @@ fn generate_data_converter(func: &Function) -> String {
                 r#"{c_type} c_{name} = {converter};"#,
                 c_type = arg.c_type(),
                 name = arg.name(),
-                converter = r_to_c(arg)
+                converter = r_to_c(arg, &func.type_names())
             )
         })
         .collect::<Vec<_>>()
@@ -307,7 +307,7 @@ fn generate_c_call(module_name: &str, func: &Function) -> String {
 /// Generate code to convert an SEXP to OpenDP Library C FFI representation.
 ///
 /// Reads the type information in `arg` to know which hand-written C function to call to perform the data conversion.
-fn r_to_c(arg: &Argument) -> String {
+fn r_to_c(arg: &Argument, type_names: &[String]) -> String {
     let c_type = arg.c_type();
     let name = arg.name();
     if matches!(c_type.as_str(), "CallbackFn" | "TransitionFn") {
@@ -320,7 +320,8 @@ fn r_to_c(arg: &Argument) -> String {
 
     let rust_type = (arg.rust_type.clone())
         .map(|rt| match rt {
-            TypeRecipe::Name(v) => v,
+            TypeRecipe::Name(v) if type_names.contains(&v) => v,
+            TypeRecipe::Name(v) => format!("parse_runtime_type({v:?})"),
             TypeRecipe::None => "R_NilValue".to_string(),
             _ => format!("T_{name}"),
         })

@@ -4,7 +4,9 @@ use crate::{
     error::Fallible, traits::SInterval, utilities::search::fallible_invert_decreasing_batch,
 };
 
+mod approxdp;
 pub(crate) mod logspace;
+use approxdp::ApproxDPRepr;
 use logspace::{
     check_delta, check_log_delta, delta_to_log_lower_unchecked, delta_to_log_upper_unchecked,
     log_to_delta_upper, logaddexp_upper,
@@ -28,6 +30,167 @@ type LogDeltaFn = dyn Fn(&[f64]) -> Fallible<Vec<f64>> + Send + Sync;
 pub(crate) struct Profile {
     log_delta: Arc<LogDeltaFn>,
     delta_slack: f64,
+}
+
+/// A differential privacy guarantee that can be expressed in multiple ways.
+///
+/// Query the guarantee to find delta for a given epsilon, or vice versa.
+/// Queries return the strongest bound found, or propagate an evaluation error.
+/// Each bound must hold for the same privacy relation.
+/// Builders replace only the bound of their own kind.
+#[derive(Clone, Debug, Default)]
+pub struct PrivacyGuarantee {
+    approx_dp: Option<ApproxDPRepr>,
+    profile: Option<Profile>,
+}
+
+impl PrivacyGuarantee {
+    /// Construct a vacuous guarantee, certifying no nontrivial privacy bound.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Attach an (epsilon, delta)-DP bound.
+    /// The parameters are checked, but the caller must establish that the bound holds.
+    pub fn with_approx_dp(mut self, epsilon: f64, delta: f64) -> Fallible<Self> {
+        self.approx_dp = Some(ApproxDPRepr::new(epsilon, delta)?);
+        Ok(self)
+    }
+
+    /// Attach a function that bounds log(delta) at each epsilon.
+    ///
+    /// The total delta bound is `min(1, delta_slack + exp(log_delta(epsilon)))`.
+    ///
+    /// # Why honest-but-curious?
+    ///
+    /// The callback must implement conservative bounds and be functionally pure:
+    ///
+    /// * It must have no side effects or dependence on mutable external state.
+    /// * It receives nondecreasing epsilons in [0, infinity], including duplicates,
+    ///   and must return one upper bound on log(delta) per input.
+    /// * Outputs must be nonincreasing within the batch and lie in [-infinity, 0].
+    /// * Bounds may depend on the entire batch.
+    /// * Negative infinity must certify zero delta before adding slack.
+    ///
+    /// Only output lengths and ranges are checked.
+    pub fn with_log_profile(
+        mut self,
+        log_delta: impl Fn(&[f64]) -> Fallible<Vec<f64>> + 'static + Send + Sync,
+        delta_slack: f64,
+    ) -> Fallible<Self> {
+        self.profile = Some(Profile::new_log(log_delta).with_delta_slack(delta_slack)?);
+        Ok(self)
+    }
+
+    /// Return an upper bound on delta at the given epsilon.
+    pub fn delta(&self, epsilon: f64) -> Fallible<f64> {
+        Ok(self.delta_batch(&[epsilon])?[0])
+    }
+
+    /// Return a sufficient epsilon, or infinity if no finite bound is found.
+    pub fn epsilon(&self, delta: f64) -> Fallible<f64> {
+        Ok(self.epsilon_batch(&[delta])?[0])
+    }
+
+    /// Return an upper bound on log(delta) at the given epsilon.
+    pub fn log_delta(&self, epsilon: f64) -> Fallible<f64> {
+        Ok(self.log_delta_batch(&[epsilon])?[0])
+    }
+
+    /// Return a sufficient epsilon without converting the log-delta budget to delta.
+    pub fn epsilon_from_log_delta(&self, log_delta: f64) -> Fallible<f64> {
+        Ok(self.epsilon_from_log_delta_batch(&[log_delta])?[0])
+    }
+
+    /// Evaluate a nondecreasing batch of epsilon queries.
+    pub fn delta_batch(&self, epsilon: &[f64]) -> Fallible<Vec<f64>> {
+        check_inputs(epsilon, check_epsilon)?;
+        let mut bounds: Vec<f64> = vec![1.0; epsilon.len()];
+        if let Some(repr) = &self.approx_dp {
+            for (bound, &query) in bounds.iter_mut().zip(epsilon) {
+                *bound = bound.min(repr.delta(query)?);
+            }
+        }
+        if let Some(profile) = &self.profile {
+            min_assign(&mut bounds, profile.delta(epsilon)?);
+        }
+        Ok(bounds)
+    }
+
+    /// Evaluate a nondecreasing batch of delta queries.
+    pub fn epsilon_batch(&self, delta: &[f64]) -> Fallible<Vec<f64>> {
+        check_inputs(delta, check_delta)?;
+        let mut bounds: Vec<_> = delta
+            .iter()
+            .map(|&d| if d == 1.0 { 0.0 } else { f64::INFINITY })
+            .collect();
+        if let Some(repr) = &self.approx_dp {
+            for (bound, &query) in bounds.iter_mut().zip(delta) {
+                *bound = bound.min(repr.epsilon(query)?);
+            }
+        }
+        if let Some(profile) = &self.profile {
+            min_assign(&mut bounds, profile.epsilon(delta)?);
+        }
+        Ok(bounds)
+    }
+
+    /// Evaluate a nondecreasing batch of epsilon queries in log-delta space.
+    pub fn log_delta_batch(&self, epsilon: &[f64]) -> Fallible<Vec<f64>> {
+        check_inputs(epsilon, check_epsilon)?;
+        let mut bounds: Vec<f64> = vec![0.0; epsilon.len()];
+        if let Some(repr) = &self.approx_dp {
+            for (bound, &query) in bounds.iter_mut().zip(epsilon) {
+                *bound = bound.min(repr.log_delta(query)?);
+            }
+        }
+        if let Some(profile) = &self.profile {
+            min_assign(&mut bounds, profile.log_delta(epsilon)?);
+        }
+        Ok(bounds)
+    }
+
+    /// Invert a nondecreasing batch of log-delta budgets.
+    pub fn epsilon_from_log_delta_batch(&self, log_delta: &[f64]) -> Fallible<Vec<f64>> {
+        check_inputs(log_delta, check_log_delta)?;
+        let mut bounds: Vec<_> = log_delta
+            .iter()
+            .map(|&d| if d == 0.0 { 0.0 } else { f64::INFINITY })
+            .collect();
+        if let Some(repr) = &self.approx_dp {
+            for (bound, &query) in bounds.iter_mut().zip(log_delta) {
+                *bound = bound.min(repr.epsilon_from_log_delta(query)?);
+            }
+        }
+        if let Some(profile) = &self.profile {
+            min_assign(&mut bounds, profile.epsilon_from_log_delta(log_delta)?);
+        }
+        Ok(bounds)
+    }
+
+    pub(crate) fn approx_dp(&self) -> Option<(f64, f64)> {
+        self.approx_dp
+            .as_ref()
+            .map(|repr| (repr.epsilon, repr.delta))
+    }
+
+    pub(crate) fn profile(&self) -> Option<&Profile> {
+        self.profile.as_ref()
+    }
+}
+
+fn min_assign(bounds: &mut [f64], other: Vec<f64>) {
+    for (bound, value) in bounds.iter_mut().zip(other) {
+        *bound = bound.min(value);
+    }
+}
+
+impl std::fmt::Debug for Profile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Profile")
+            .field("delta_slack", &self.delta_slack)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Profile {

@@ -20,6 +20,7 @@ from opendp.mod import (
     Transformation,
     Measurement,
     PrivacyProfile,
+    PrivacyGuarantee,
     Queryable,
     OdometerQueryable,
     Function,
@@ -170,6 +171,8 @@ def py_to_c(value: Any, c_type, type_name: RuntimeTypeDescriptor = None) -> Any:
         raise UnknownTypeException(rust_type)  # pragma: no cover
 
     if c_type == AnyObjectPtr:
+        if isinstance(value, PrivacyGuarantee):
+            return _clone_opaque_object(value.guarantee)
         if isinstance(value, ctypes.POINTER(AnyObject)):
             return value
 
@@ -197,6 +200,13 @@ def py_to_c(value: Any, c_type, type_name: RuntimeTypeDescriptor = None) -> Any:
     return value
 
 
+def _clone_opaque_object(value):
+    clone = lib.opendp_data__clone_opaque_object
+    clone.argtypes = [ctypes.POINTER(AnyObject)]
+    clone.restype = FfiResult
+    return unwrap(clone(value), AnyObjectPtr)
+
+
 def c_to_py(value: Any) -> Any:
     """Map from ctypes `value` to Python value.
     It is assumed that the C type is simpler than in py_to_c, as the library returns fewer types.
@@ -209,17 +219,22 @@ def c_to_py(value: Any) -> Any:
 
         obj_type = object_type(value)
 
-        if obj_type in {"PrivacyProfile", "AnyOdometerQueryable", "AnyQueryable"}:
+        if obj_type in {
+            "PrivacyProfile",
+            "PrivacyGuarantee",
+            "AnyOdometerQueryable",
+            "AnyQueryable",
+        }:
             if not isinstance(value, AnyObjectPtr):
                 # Opaque wrappers escape conversion. Callback/nested pointers
                 # are borrowed, so give the wrapper an independently owned clone.
-                clone = lib.opendp_data__clone_opaque_object
-                clone.argtypes = [ctypes.POINTER(AnyObject)]
-                clone.restype = FfiResult
-                value = unwrap(clone(value), AnyObjectPtr)
+                value = _clone_opaque_object(value)
 
         if obj_type == PrivacyProfile.__name__:
             return PrivacyProfile(value)
+
+        if obj_type == PrivacyGuarantee.__name__:
+            return PrivacyGuarantee(_ptr=value)
 
         if obj_type == "AnyOdometerQueryable":
             return OdometerQueryable(value)

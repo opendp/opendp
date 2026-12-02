@@ -11,6 +11,7 @@ from __future__ import annotations
 import ctypes
 from copy import deepcopy
 from dataclasses import asdict
+from numbers import Real
 from typing import (
     Any,
     Literal,
@@ -1312,6 +1313,107 @@ class PrivacyProfile(object):
         from opendp._data import privacy_profile_epsilon
 
         return privacy_profile_epsilon(self.curve, delta)
+
+
+class PrivacyGuarantee(object):
+    """A differential privacy guarantee that can be expressed in multiple ways.
+
+    Query delta for a given epsilon, or epsilon for a given delta.
+    Queries return the strongest bound found.
+    If a bound cannot be evaluated, its error is propagated.
+
+    Builders return a new guarantee without changing the original.
+    All bounds must describe the same privacy relation.
+    A builder replaces the bound of its own kind and keeps the others.
+    An empty guarantee certifies no nontrivial privacy bound.
+
+    Queries accept a number or a sorted list of numbers (duplicates allowed).
+    The result has the same form as the input.
+    """
+
+    def __init__(self, *, _ptr: Any = None):
+        from opendp.measures import _new_privacy_guarantee
+
+        self.guarantee = _new_privacy_guarantee().guarantee if _ptr is None else _ptr
+
+    def with_approx_dp(self, epsilon: float, delta: float) -> "PrivacyGuarantee":
+        """Attach an (epsilon, delta)-DP bound.
+
+        Set delta to zero for pure DP.
+        The parameters are checked, but you must establish that the bound holds.
+        """
+        from opendp.measures import _privacy_guarantee_with_approx_dp
+
+        return _privacy_guarantee_with_approx_dp(self, epsilon, delta)
+
+    def with_log_profile(
+        self,
+        log_delta: Callable[[list[float]], list[float]],
+        delta_slack: float = 0.0,
+    ) -> "PrivacyGuarantee":
+        """Attach a function that bounds log(delta) at each epsilon.
+
+        The total delta bound is min(1, exp(log_delta(epsilon)) + delta_slack).
+
+        # Why honest-but-curious?
+
+        The callback must implement conservative bounds and be functionally pure:
+
+        * It must have no side effects or dependence on mutable external state.
+        * It receives nondecreasing epsilons in [0, infinity], including duplicates,
+          and must return one upper bound on log(delta) per input.
+
+        * Outputs must be nonincreasing within the batch and lie in [-infinity, 0].
+        * Bounds may depend on the entire batch.
+        * Negative infinity must certify zero delta before adding slack.
+
+        Only output lengths and ranges are checked.
+
+        .. end-markdown
+        """
+        from opendp.measures import _privacy_guarantee_with_log_profile
+
+        return _privacy_guarantee_with_log_profile(self, log_delta, delta_slack)
+
+    def delta(self, epsilon):
+        """Return an upper bound on delta at the given epsilon."""
+        from opendp.measures import privacy_guarantee_delta
+
+        scalar = isinstance(epsilon, Real)
+        result = privacy_guarantee_delta(
+            self.guarantee, [float(epsilon)] if scalar else epsilon
+        )
+        return result[0] if scalar else result
+
+    def epsilon(self, delta):
+        """Return a sufficient epsilon, or infinity if no finite bound is found."""
+        from opendp.measures import privacy_guarantee_epsilon
+
+        scalar = isinstance(delta, Real)
+        result = privacy_guarantee_epsilon(
+            self.guarantee, [float(delta)] if scalar else delta
+        )
+        return result[0] if scalar else result
+
+    def log_delta(self, epsilon):
+        """Return an upper bound on log(delta) at the given epsilon."""
+        from opendp.measures import privacy_guarantee_log_delta
+
+        scalar = isinstance(epsilon, Real)
+        result = privacy_guarantee_log_delta(
+            self.guarantee, [float(epsilon)] if scalar else epsilon
+        )
+        return result[0] if scalar else result
+
+    def epsilon_from_log_delta(self, log_delta):
+        """Return a sufficient epsilon without converting log(delta) to delta."""
+        from opendp.measures import privacy_guarantee_epsilon_from_log_delta
+
+        scalar = isinstance(log_delta, Real)
+        result = privacy_guarantee_epsilon_from_log_delta(
+            self.guarantee, [float(log_delta)] if scalar else log_delta
+        )
+        return result[0] if scalar else result
 
 
 class _PartialConstructor(object):

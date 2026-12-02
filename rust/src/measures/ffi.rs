@@ -18,7 +18,7 @@ use crate::{
     traits::ProductOrd,
 };
 
-use super::{PrivacyProfile, RenyiDivergence, SmoothedMaxDivergence};
+use super::{PrivacyGuarantee, PrivacyProfile, RenyiDivergence, SmoothedMaxDivergence};
 
 #[bootstrap(
     name = "_measure_free",
@@ -447,4 +447,153 @@ pub extern "C" fn opendp_measures__new_privacy_profile(
     FfiResult::Ok(AnyObject::new_raw(PrivacyProfile::new(
         move |epsilon: f64| curve(&AnyObject::new(epsilon))?.downcast::<f64>(),
     )))
+}
+
+#[bootstrap(
+    name = "_new_privacy_guarantee",
+    features("contrib"),
+    returns(rust_type = "PrivacyGuarantee")
+)]
+/// Construct an empty privacy guarantee.
+#[unsafe(no_mangle)]
+pub extern "C" fn opendp_measures___new_privacy_guarantee() -> FfiResult<*mut AnyObject> {
+    FfiResult::Ok(AnyObject::new_raw(PrivacyGuarantee::new()))
+}
+
+#[bootstrap(
+    name = "_privacy_guarantee_with_approx_dp",
+    features("contrib"),
+    arguments(this(rust_type = "PrivacyGuarantee")),
+    returns(rust_type = "PrivacyGuarantee")
+)]
+/// Attach an (epsilon, delta)-DP bound.
+/// The parameters are checked, but the caller must establish that the bound holds.
+///
+/// # Arguments
+/// * `this` - The existing guarantee.
+/// * `epsilon` - Finite nonnegative epsilon.
+/// * `delta` - Delta in `[0, 1]`, with zero for pure DP.
+#[unsafe(no_mangle)]
+pub extern "C" fn opendp_measures___privacy_guarantee_with_approx_dp(
+    this: *const AnyObject,
+    epsilon: f64,
+    delta: f64,
+) -> FfiResult<*mut AnyObject> {
+    let this = try_!(try_as_ref!(this).downcast_ref::<PrivacyGuarantee>()).clone();
+    FfiResult::Ok(AnyObject::new_raw(try_!(
+        this.with_approx_dp(epsilon, delta)
+    )))
+}
+
+#[bootstrap(
+    name = "_privacy_guarantee_with_log_profile",
+    features("contrib", "honest-but-curious"),
+    arguments(this(rust_type = "PrivacyGuarantee"), curve(rust_type = "Vec<f64>")),
+    returns(rust_type = "PrivacyGuarantee")
+)]
+/// Attach a function that bounds log(delta) at each epsilon.
+/// The total delta bound is `min(1, exp(curve(epsilon)) + delta_slack)`.
+///
+/// # Arguments
+/// * `this` - The existing guarantee.
+/// * `curve` - A function of a sorted list of epsilons, including duplicates.
+/// * `delta_slack` - Additive slack specific to this bound.
+///
+/// # Why honest-but-curious?
+///
+/// The callback must implement conservative bounds and be functionally pure:
+///
+/// * It must have no side effects or dependence on mutable external state.
+/// * It receives nondecreasing epsilons in `[0, infinity]`, including duplicates,
+///   and must return one upper bound on log(delta) per input.
+///
+/// * Outputs must be nonincreasing within the batch and lie in `[-infinity, 0]`.
+/// * Bounds may depend on the entire batch.
+/// * Negative infinity must certify zero delta before adding slack.
+///
+/// Only output lengths and ranges are checked.
+#[unsafe(no_mangle)]
+pub extern "C" fn opendp_measures___privacy_guarantee_with_log_profile(
+    this: *const AnyObject,
+    curve: *const CallbackFn,
+    delta_slack: f64,
+) -> FfiResult<*mut AnyObject> {
+    let this = try_!(try_as_ref!(this).downcast_ref::<PrivacyGuarantee>()).clone();
+    let curve = wrap_func(try_as_ref!(curve).clone());
+    let callback =
+        move |epsilon: &[f64]| curve(&AnyObject::new(epsilon.to_vec()))?.downcast::<Vec<f64>>();
+    FfiResult::Ok(AnyObject::new_raw(try_!(
+        this.with_log_profile(callback, delta_slack)
+    )))
+}
+
+#[bootstrap(
+    name = "privacy_guarantee_delta",
+    arguments(curve(rust_type = "PrivacyGuarantee"), epsilon(rust_type = "Vec<f64>"))
+)]
+/// Return delta upper bounds at the given epsilons.
+#[unsafe(no_mangle)]
+pub extern "C" fn opendp_measures__privacy_guarantee_delta(
+    curve: *const AnyObject,
+    epsilon: *const AnyObject,
+) -> FfiResult<*mut AnyObject> {
+    let epsilon = try_!(try_as_ref!(epsilon).downcast_ref::<Vec<f64>>());
+    try_!(try_as_ref!(curve).downcast_ref::<PrivacyGuarantee>())
+        .delta_batch(epsilon)
+        .map(AnyObject::new)
+        .into()
+}
+
+#[bootstrap(
+    name = "privacy_guarantee_epsilon",
+    arguments(curve(rust_type = "PrivacyGuarantee"), delta(rust_type = "Vec<f64>"))
+)]
+/// Return sufficient epsilons for the given deltas.
+#[unsafe(no_mangle)]
+pub extern "C" fn opendp_measures__privacy_guarantee_epsilon(
+    curve: *const AnyObject,
+    delta: *const AnyObject,
+) -> FfiResult<*mut AnyObject> {
+    let delta = try_!(try_as_ref!(delta).downcast_ref::<Vec<f64>>());
+    try_!(try_as_ref!(curve).downcast_ref::<PrivacyGuarantee>())
+        .epsilon_batch(delta)
+        .map(AnyObject::new)
+        .into()
+}
+
+#[bootstrap(
+    name = "privacy_guarantee_log_delta",
+    arguments(curve(rust_type = "PrivacyGuarantee"), epsilon(rust_type = "Vec<f64>"))
+)]
+/// Return log-delta upper bounds at the given epsilons.
+#[unsafe(no_mangle)]
+pub extern "C" fn opendp_measures__privacy_guarantee_log_delta(
+    curve: *const AnyObject,
+    epsilon: *const AnyObject,
+) -> FfiResult<*mut AnyObject> {
+    let epsilon = try_!(try_as_ref!(epsilon).downcast_ref::<Vec<f64>>());
+    try_!(try_as_ref!(curve).downcast_ref::<PrivacyGuarantee>())
+        .log_delta_batch(epsilon)
+        .map(AnyObject::new)
+        .into()
+}
+
+#[bootstrap(
+    name = "privacy_guarantee_epsilon_from_log_delta",
+    arguments(
+        curve(rust_type = "PrivacyGuarantee"),
+        log_delta(rust_type = "Vec<f64>")
+    )
+)]
+/// Return sufficient epsilons for the given log-delta budgets.
+#[unsafe(no_mangle)]
+pub extern "C" fn opendp_measures__privacy_guarantee_epsilon_from_log_delta(
+    curve: *const AnyObject,
+    log_delta: *const AnyObject,
+) -> FfiResult<*mut AnyObject> {
+    let log_delta = try_!(try_as_ref!(log_delta).downcast_ref::<Vec<f64>>());
+    try_!(try_as_ref!(curve).downcast_ref::<PrivacyGuarantee>())
+        .epsilon_from_log_delta_batch(log_delta)
+        .map(AnyObject::new)
+        .into()
 }
