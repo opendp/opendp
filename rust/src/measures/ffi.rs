@@ -528,6 +528,42 @@ pub extern "C" fn opendp_measures___privacy_guarantee_with_log_profile(
 }
 
 #[bootstrap(
+    name = "_privacy_guarantee_with_renyiDP",
+    features("contrib", "honest-but-curious"),
+    arguments(this(rust_type = "PrivacyGuarantee"), curve(rust_type = "Vec<f64>")),
+    returns(rust_type = "PrivacyGuarantee")
+)]
+/// Attach an RDP bound, with delta zero for ordinary RDP.
+///
+/// For tight approximate-DP conversion, RDP bounds should be nondecreasing
+/// in alpha and the cumulant `(alpha - 1) * RDP(alpha)` should be convex.
+/// Violations may reduce search tightness but do not affect soundness.
+///
+/// # Why honest-but-curious?
+///
+/// The callback must be functionally pure, with no side effects or dependence on
+/// mutable external state. It receives sorted finite orders greater than one
+/// (including duplicates), and returns conservative nonnegative RDP bounds.
+/// All orders must bound the same pair of distributions, in both directions.
+/// With positive delta, these are the distributions conditioned on
+/// fixed good events of probability at least one minus delta.
+/// The bounds may depend on the entire batch. Only lengths and ranges are checked.
+#[unsafe(no_mangle)]
+pub extern "C" fn opendp_measures___privacy_guarantee_with_renyiDP(
+    this: *const AnyObject,
+    curve: *const CallbackFn,
+    delta: f64,
+) -> FfiResult<*mut AnyObject> {
+    let this = try_!(try_as_ref!(this).downcast_ref::<PrivacyGuarantee>()).clone();
+    let curve = wrap_func(try_as_ref!(curve).clone());
+    let callback =
+        move |orders: &[f64]| curve(&AnyObject::new(orders.to_vec()))?.downcast::<Vec<f64>>();
+    FfiResult::Ok(AnyObject::new_raw(try_!(
+        this.with_renyiDP(callback, delta)
+    )))
+}
+
+#[bootstrap(
     name = "privacy_guarantee_delta",
     arguments(curve(rust_type = "PrivacyGuarantee"), epsilon(rust_type = "Vec<f64>"))
 )]

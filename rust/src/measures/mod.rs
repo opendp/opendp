@@ -188,6 +188,11 @@ pub enum AccountingPreference {
 /// A profile with log-delta core $\ell$ and slack $s$ bounds
 /// $H_\epsilon(P,Q)$ by $\min(1,s+e^{\ell(\epsilon)})$ for every
 /// nonnegative $\epsilon$, with $H_\infty=\lim_{\epsilon\to\infty}H_\epsilon$.
+/// An RDP representation with delta $s<1$ and curve $r$ requires
+/// fixed events of probability at least $1-s$ under $P$ and $Q$, respectively,
+/// such that their conditioned distributions have Rényi divergence at most
+/// $r(a)$ in both directions for every finite order $a>1$.
+/// At $s=0$ this is ordinary RDP; at $s=1$ the representation is vacuous.
 /// An empty guarantee is vacuous.
 #[derive(Clone, Debug, Default)]
 pub struct MultiDP {

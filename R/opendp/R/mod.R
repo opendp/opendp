@@ -524,6 +524,31 @@ with_log_profile <- function(this, log_delta, delta_slack = 0.) {
   `_privacy_guarantee_with_log_profile`(this, log_delta, delta_slack)
 }
 
+#' Attach an RDP bound, with delta zero for ordinary RDP.
+#'
+#' For tight approximate-DP conversion, RDP bounds should be nondecreasing
+#' in alpha and the cumulant `(alpha - 1) * RDP(alpha)` should be convex.
+#' Violations may reduce search tightness but do not affect soundness.
+#'
+#' @param this A privacy guarantee.
+#' @param curve A function of a sorted vector of Rényi orders.
+#' @param delta Upper bound on excluded probability mass.
+#'
+#' @section Why honest-but-curious?:
+#'
+#' The callback must be functionally pure, with no side effects or dependence on
+#' mutable external state. It receives sorted finite orders greater than one
+#' (including duplicates), and returns conservative nonnegative RDP bounds.
+#' All orders must bound the same pair of distributions, in both directions.
+#' With positive delta, these are the distributions conditioned on
+#' fixed good events of probability at least one minus delta.
+#' The bounds may depend on the entire batch. Only lengths and ranges are checked.
+#'
+#' @export
+with_renyiDP <- function(this, curve, delta = 0.) {
+  `_privacy_guarantee_with_renyiDP`(this, curve, delta)
+}
+
 #' new queryable
 #'
 #' @concept mod
