@@ -1,3 +1,5 @@
+import math
+
 import pytest
 import opendp.prelude as dp
 from opendp.mod import OpenDPException
@@ -10,19 +12,43 @@ def test_binary_search_fail():
 
 
 def test_binary_search_overflow():
-
-    input_domain = dp.vector_domain(dp.atom_domain(T=float, nan=False))
-    input_metric = dp.symmetric_distance()
-
-    d_in = 1
-    d_out = 1.01
-    bounded_sum = (
-        dp.t.make_clamp(input_domain, input_metric, bounds=(0.0, 1.0))
-        >> dp.t.then_sum()
+    space = (
+        dp.vector_domain(dp.atom_domain(T=float, nan=False)),
+        dp.symmetric_distance(),
     )
-    dp.binary_search_param(
-        lambda s: bounded_sum >> dp.m.then_laplace(scale=s), d_in=d_in, d_out=d_out
+    bounded_sum = space >> dp.t.then_clamp((0.0, 1.0)) >> dp.t.then_sum()
+    epsilon = 1e-300
+
+    def make_chain(scale):
+        return bounded_sum >> dp.m.then_laplace(scale)
+
+    scale = dp.binary_search_param(make_chain, 1, epsilon, T=float)
+    assert make_chain(scale).check(1, epsilon)
+    assert not make_chain(math.nextafter(scale, 0.0)).check(1, epsilon)
+
+
+def test_search_recovers_from_rust_overflow():
+    trans = dp.t.make_sum(
+        dp.vector_domain(dp.atom_domain(T=int, bounds=(0, 100))),
+        dp.symmetric_distance(),
     )
+    target = trans.map(5)
+    result = dp.binary_search(lambda x: trans.map(x) <= target, bounds=(0, 100_000_000))
+    assert result == 5
+
+
+def test_nonfinite_scale_is_not_a_passing_parameter():
+    space = dp.atom_domain(T=float, nan=False), dp.absolute_distance(T=float)
+
+    with pytest.raises(OpenDPException) as error:
+        dp.binary_search_param(
+            lambda x: dp.m.make_laplace(*space, scale=x * 1e290),
+            1.0,
+            1e-310,
+            bounds=(0.0, None),
+            T=float,
+        )
+    assert error.value.variant == "MakeTransformation"
 
 
 def test_stuck():
@@ -76,6 +102,15 @@ def test_binary_search_rejects_malformed_bounds(bounds):
 def test_binary_search_one_sided_errors(bounds, message):
     with pytest.raises(OpenDPException, match=message) as error:
         dp.binary_search(lambda x: x <= 5, bounds=bounds)
+    assert error.value.variant == "Search"
+
+
+def test_nonfinite_bounds_reach_rust_validation():
+    def predicate(_):
+        pytest.fail("invalid bounds must not be evaluated")
+
+    with pytest.raises(OpenDPException, match="bounds must be finite") as error:
+        dp.binary_search(predicate, bounds=(0.0, float("nan")), T=float)
     assert error.value.variant == "Search"
 
 
@@ -155,6 +190,19 @@ def test_structured_search_interruption_during_type_inference(reject_float):
 def test_exponential_bounds_search():
     assert dp.exponential_bounds_search(lambda x: x > 0, int) == (0, 1)
     assert dp.exponential_bounds_search(lambda x: x > 0, float) == (0.0, 0.5)
+
+
+def test_search_propagates_terminal_callback_error():
+    def predicate(value):
+        if value <= 0:
+            raise ValueError("initial callback failure")
+        if value >= 16:
+            raise ValueError("terminal callback failure")
+        return False
+
+    with pytest.raises(OpenDPException, match="terminal callback failure") as error:
+        dp.binary_search(predicate, T=int)
+    assert error.value.variant == "FFI"
 
 
 def test_type_inference():

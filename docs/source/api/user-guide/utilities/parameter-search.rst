@@ -124,28 +124,11 @@ Generally speaking, each step the algorithm takes is exponentially larger than t
 If bounds are not passed to the binary search algorithm, an exponential search is run to find the bounds for the binary search.
 This is generally less likely to overflow than if you were to set large binary search bounds, because the magnitude of exponential bounds queries starts small.
 
-:func:`~opendp.mod.exponential_bounds_search` uses a number of heuristics that tend to work well on most problems.
-If the heuristics fail you, then pass your own bounds into the binary search utilities.
+:func:`~opendp.mod.exponential_bounds_search` explores the finite numeric range in increasingly large steps.
+It can recover from an invalid initial parameter or an overflowing probe,
+but needs successful evaluations on both sides of the decision boundary.
+Other errors propagate after initial recovery.
+The predicate must be deterministic and monotone on a contiguous evaluable interval.
 
-.. dropdown:: Algorithm Details
-
-  If it is unkown whether the algorithm needs integer or float bounds, the algorithm first checks the predicate at a float zero.
-  If a type error is thrown, it similarly checks the predicate function at an integer zero.
-  If the predicate function fails both times, you'll have to pass a type argument ``T`` of either ``float`` or ``int``.
-  This heuristic can fail if the predicate function is invalid at zero.
-
-  The integer bounds search doesn't actually take exponential steps, it checks the predicate function along zero, one, and eight even steps of size 2^16.
-  On the other hand, since floats are logarithmically distributed, 8 steps are made along 2^(k^2).
-  This explores a parameter regime that is unlikely to overflow, even when the origin is offset.
-
-  If the positive band search fails to find a change in sign, then the same procedure is run in the negative direction.
-  In the case that no acceptance region crosses the edge of a search band, the algorithm gives up,
-  and you'll have to work out a reasonable set of bounds that intersect the acceptance region on your own.
-  Luckily, most predicate functions are monotonic, so this is unlikely to happen.
-
-  If at any time the predicate function throws an exception, then a search is run for the decision boundary of the exception.
-  We can safely consider the exception region invalid, and attempt to exclude it from the search space.
-  An example of this is when searching for a suitable size, n, for which the predicate function outright throws an exception if negative due to being malformed.
-
-  If this search fails to find an edge to the exception region, we give up, and claim that the predicate function always fails.
-  Otherwise, we shift the origin of the bounds search to the exception boundary, and try one more directional bounds search away from the exception.
+If automatic discovery fails, supply bounds within the evaluable interval.
+If the parameter type is ambiguous, specify it explicitly.

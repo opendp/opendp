@@ -1652,6 +1652,7 @@ def binary_search(
 
     Missing bounds are inferred. Pass `None` for either element of `bounds` to
     conduct a one-sided search, or omit `bounds` to conduct an exponential search.
+    The predicate must be deterministic and monotone on a contiguous evaluable interval.
 
     :param predicate: a monotonic unary function from a number to a boolean
     :param bounds: a 2-tuple of optional lower and upper bounds to the input of `predicate`; use `None` for either bound to infer it
@@ -1734,15 +1735,14 @@ def binary_search(
 def exponential_bounds_search(
     predicate: Callable[[float], bool], T: Optional[Union[Type[float], Type[int]]]
 ) -> Optional[tuple[float, float]]:
-    """Determine bounds for a binary search via an exponential search,
-    in large bands of [2^((k - 1)^2), 2^(k^2)] for k in [0, 8).
-    Will attempt to recover once if `predicate` throws an exception,
-    by searching bands on the ok side of the exception boundary.
+    """Determine bounds for a binary search via an exponential search.
 
+    Searches within the finite numeric range, attempting to recover from an
+    invalid initial parameter or an overflowing probe.
 
     :param predicate: a monotonic unary function from a number to a boolean
     :param T: type of argument to predicate, one of {float, int}
-    :return: a tuple of float or int bounds that the decision boundary lies within
+    :return: bounds containing a Boolean transition, or None if no bracket is found
     :raises OpenDPException: for errors returned by Rust, including callback failures
     :raises TypeError: for Python-side type validation failures
     """
