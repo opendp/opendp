@@ -215,6 +215,7 @@ test_that("privacy guarantee callbacks require honest-but-curious", {
     expect_identical(original(delta = 0.1), 1.)
     expect_identical(updated(delta = 0.1), 0.5)
     expect_error(original |> with_log_profile(\(eps) -eps), "honest-but-curious")
+    expect_error(original |> with_renyiDP(\(orders) rep(0., length(orders))), "honest-but-curious")
   }, finally = options(old_options))
 })
 
@@ -222,6 +223,15 @@ test_that("privacy guarantee f-DP reporting preserves query shape", {
   guarantee <- privacy_guarantee() |> with_approx_dp(0., 0.)
   expect_identical(guarantee(alpha = 0.25), 0.75)
   expect_identical(guarantee(alpha = c(0.25, 0.5)), c(0.75, 0.5))
+})
+
+test_that("privacy guarantee RDP reporting", {
+  enable_features("honest-but-curious")
+  guarantee <- privacy_guarantee() |>
+    with_renyiDP(\(orders) rep(0., length(orders)), delta = 0.25)
+  expect_identical(guarantee(epsilon = c(0., 1.)), c(0.25, 0.25))
+  expect_identical(guarantee(delta = 0.25), 0.)
+  expect_identical(guarantee(alpha = c(0., 0.375, 0.75)), c(0.75, 0.375, 0.))
 })
 
 test_that("test_vector_discrete_laplace", {

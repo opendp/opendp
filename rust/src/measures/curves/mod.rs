@@ -7,6 +7,8 @@ use crate::{
 mod approxdp;
 pub(crate) mod logspace;
 mod maximize;
+mod mixture;
+mod renyidp;
 
 #[cfg(feature = "ffi")]
 mod reporting_ffi;
@@ -16,6 +18,7 @@ use logspace::{
     check_delta, check_log_delta, delta_to_log_lower_unchecked, delta_to_log_upper_unchecked,
     log_to_delta_upper, logaddexp_upper,
 };
+use renyidp::RenyiRepresentation;
 
 #[cfg(test)]
 mod test;
@@ -47,6 +50,7 @@ pub(crate) struct Profile {
 pub struct PrivacyGuarantee {
     approx_dp: Option<ApproxDPRepr>,
     profile: Option<Profile>,
+    renyi: Option<RenyiRepresentation>,
 }
 
 impl PrivacyGuarantee {
@@ -87,6 +91,35 @@ impl PrivacyGuarantee {
         Ok(self)
     }
 
+    /// Attach an RDP bound, with delta zero for ordinary RDP.
+    ///
+    /// For tight approximate-DP conversion, RDP bounds should be nondecreasing
+    /// in alpha and the cumulant `(alpha - 1) * RDP(alpha)` should be convex.
+    /// Violations may reduce search tightness but do not affect soundness.
+    ///
+    /// # Why honest-but-curious?
+    ///
+    /// The callback must be functionally pure, with no side effects or dependence on
+    /// mutable external state. It receives sorted finite orders greater than one
+    /// (including duplicates), and returns conservative nonnegative RDP bounds.
+    /// All orders must bound the same pair of distributions, in both directions.
+    /// With positive delta, these are the distributions conditioned on
+    /// fixed good events of probability at least one minus delta.
+    /// The bounds may depend on the entire batch. Only lengths and ranges are checked.
+    #[allow(non_snake_case)]
+    pub fn with_renyiDP(
+        mut self,
+        curve: impl Fn(&[f64]) -> Fallible<Vec<f64>> + Send + Sync + 'static,
+        delta: f64,
+    ) -> Fallible<Self> {
+        check_delta(delta)?;
+        self.renyi = Some(RenyiRepresentation {
+            curve: Arc::new(curve),
+            delta: delta.max(0.0),
+        });
+        Ok(self)
+    }
+
     /// Return an upper bound on delta at the given epsilon.
     pub fn delta(&self, epsilon: f64) -> Fallible<f64> {
         Ok(self.delta_batch(&[epsilon])?[0])
@@ -119,6 +152,9 @@ impl PrivacyGuarantee {
         if let Some(profile) = &self.profile {
             min_assign(&mut bounds, profile.delta(epsilon)?);
         }
+        if let Some(repr) = &self.renyi {
+            min_assign(&mut bounds, repr.delta(epsilon)?);
+        }
         Ok(bounds)
     }
 
@@ -137,6 +173,9 @@ impl PrivacyGuarantee {
         if let Some(profile) = &self.profile {
             min_assign(&mut bounds, profile.epsilon(delta)?);
         }
+        if let Some(repr) = &self.renyi {
+            min_assign(&mut bounds, repr.epsilon(delta)?);
+        }
         Ok(bounds)
     }
 
@@ -151,6 +190,9 @@ impl PrivacyGuarantee {
         }
         if let Some(profile) = &self.profile {
             min_assign(&mut bounds, profile.log_delta(epsilon)?);
+        }
+        if let Some(repr) = &self.renyi {
+            min_assign(&mut bounds, repr.log_delta(epsilon)?);
         }
         Ok(bounds)
     }
@@ -170,6 +212,9 @@ impl PrivacyGuarantee {
         if let Some(profile) = &self.profile {
             min_assign(&mut bounds, profile.epsilon_from_log_delta(log_delta)?);
         }
+        if let Some(repr) = &self.renyi {
+            min_assign(&mut bounds, repr.epsilon_from_log_delta(log_delta)?);
+        }
         Ok(bounds)
     }
 
@@ -186,6 +231,9 @@ impl PrivacyGuarantee {
         }
         if let Some(profile) = &self.profile {
             max_assign(&mut bounds, profile.beta(alphas)?);
+        }
+        if let Some(repr) = &self.renyi {
+            max_assign(&mut bounds, repr.beta(alphas)?);
         }
         Ok(bounds)
     }
@@ -262,73 +310,22 @@ impl Profile {
 
     /// Invert nondecreasing delta budgets, subtracting profile-specific slack.
     pub(crate) fn epsilon(&self, delta: &[f64]) -> Fallible<Vec<f64>> {
-        self.invert(delta, check_delta, 1.0, |delta| {
-            if delta < self.delta_slack {
-                return Ok(None);
-            }
-            if delta == self.delta_slack {
-                return Ok(Some(f64::NEG_INFINITY));
-            }
-            let target = if self.delta_slack == 0.0 {
-                delta_to_log_lower_unchecked(delta)?
-            } else {
-                (SInterval::point(delta)? - SInterval::point(self.delta_slack)?)?
-                    .ln()?
-                    .lower_f64()?
-            };
-            Ok(Some(target))
+        invert_delta_budgets(delta, self.delta_slack, 0.0, false, |targets| {
+            fallible_invert_decreasing_batch(
+                |epsilon| eval_log_profile(self.log_delta.as_ref(), epsilon),
+                targets,
+            )
         })
     }
 
     /// Invert log-delta budgets, rounding the remaining core budget down.
     pub(crate) fn epsilon_from_log_delta(&self, log_delta: &[f64]) -> Fallible<Vec<f64>> {
-        self.invert(log_delta, check_log_delta, 0.0, |log_delta| {
-            if self.delta_slack == 0.0 {
-                return Ok(Some(log_delta));
-            }
-            if log_delta < delta_to_log_lower_unchecked(self.delta_slack)? {
-                return Ok(None);
-            }
-            let remaining =
-                (SInterval::point(log_delta)?.exp()? - SInterval::point(self.delta_slack)?)?;
-            if !remaining.is_nonnegative() {
-                return Ok(None);
-            }
-            Ok(Some(if remaining.contains_zero() {
-                f64::NEG_INFINITY
-            } else {
-                remaining.ln()?.lower_f64()?
-            }))
+        invert_delta_budgets(log_delta, self.delta_slack, 0.0, true, |targets| {
+            fallible_invert_decreasing_batch(
+                |epsilon| eval_log_profile(self.log_delta.as_ref(), epsilon),
+                targets,
+            )
         })
-    }
-
-    fn invert(
-        &self,
-        budgets: &[f64],
-        check: fn(f64) -> Fallible<()>,
-        vacuous: f64,
-        core_target: impl Fn(f64) -> Fallible<Option<f64>>,
-    ) -> Fallible<Vec<f64>> {
-        check_inputs(budgets, check)?;
-        let mut results = vec![f64::INFINITY; budgets.len()];
-        let mut targets = Vec::new();
-        let mut indices = Vec::new();
-        for (index, &budget) in budgets.iter().enumerate() {
-            if budget == vacuous {
-                results[index] = 0.0;
-            } else if let Some(target) = core_target(budget)? {
-                targets.push(target);
-                indices.push(index);
-            }
-        }
-        let epsilons = fallible_invert_decreasing_batch(
-            |epsilon| eval_log_profile(self.log_delta.as_ref(), epsilon),
-            &targets,
-        )?;
-        for (index, epsilon) in indices.into_iter().zip(epsilons) {
-            results[index] = epsilon;
-        }
-        Ok(results)
     }
 
     /// Derive a pure-DP endpoint by inversion; no support metadata is stored.
@@ -336,6 +333,73 @@ impl Profile {
         let epsilon = self.epsilon(&[0.0])?[0];
         Ok(epsilon.is_finite().then_some(epsilon))
     }
+}
+
+// Invert delta <= slack + weight * core_delta. The weight is supplied as
+// an upper log bound (zero for additive profile slack).
+fn invert_delta_budgets(
+    budgets: &[f64],
+    slack: f64,
+    log_weight_upper: f64,
+    log_budget: bool,
+    invert_core: impl FnOnce(&[f64]) -> Fallible<Vec<f64>>,
+) -> Fallible<Vec<f64>> {
+    let (check, vacuous): (fn(f64) -> Fallible<()>, f64) = if log_budget {
+        (check_log_delta, 0.0)
+    } else {
+        (check_delta, 1.0)
+    };
+    check_inputs(budgets, check)?;
+    let mut results = vec![f64::INFINITY; budgets.len()];
+    let mut targets = Vec::new();
+    let mut indices = Vec::new();
+    for (index, &budget) in budgets.iter().enumerate() {
+        if budget == vacuous {
+            results[index] = 0.0;
+            continue;
+        }
+        let target = if slack == 0.0 {
+            if log_budget {
+                budget
+            } else {
+                delta_to_log_lower_unchecked(budget)?
+            }
+        } else if log_budget {
+            if budget < delta_to_log_lower_unchecked(slack)? {
+                continue;
+            }
+            let remaining = (SInterval::point(budget)?.exp()? - SInterval::point(slack)?)?;
+            if !remaining.is_nonnegative() {
+                continue;
+            }
+            if remaining.contains_zero() {
+                f64::NEG_INFINITY
+            } else {
+                remaining.ln()?.lower_f64()?
+            }
+        } else if budget < slack {
+            continue;
+        } else if budget == slack {
+            f64::NEG_INFINITY
+        } else {
+            (SInterval::point(budget)? - SInterval::point(slack)?)?
+                .ln()?
+                .lower_f64()?
+        };
+        let target = if target.is_finite() && log_weight_upper != 0.0 {
+            (SInterval::point(target)? - SInterval::point(log_weight_upper)?)?
+                .lower_f64()?
+                .min(0.0)
+        } else {
+            target
+        };
+        targets.push(target);
+        indices.push(index);
+    }
+    for (index, epsilon) in indices.into_iter().zip(invert_core(&targets)?) {
+        results[index] = epsilon;
+    }
+    Ok(results)
 }
 
 fn check_inputs(values: &[f64], check: fn(f64) -> Fallible<()>) -> Fallible<()> {

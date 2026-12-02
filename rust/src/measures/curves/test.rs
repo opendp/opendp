@@ -375,3 +375,84 @@ fn test_tradeoff_large_epsilon_small_alpha() -> Fallible<()> {
     assert!(beta > 0.9 && beta < 1.0);
     Ok(())
 }
+
+#[test]
+fn test_renyi_source_mixture() -> Fallible<()> {
+    let identity = PrivacyGuarantee::new().with_renyiDP(batch(|_| Ok(0.0)), 0.25)?;
+    assert_eq!(
+        identity.delta_batch(&[0.0, 1.0, f64::INFINITY])?,
+        vec![0.25; 3]
+    );
+    assert_eq!(
+        identity.epsilon_batch(&[0.0, 0.25, 1.0])?,
+        vec![f64::INFINITY, 0.0, 0.0]
+    );
+    assert_eq!(
+        identity.beta(&[0.0, 0.375, 0.75, 1.0])?,
+        vec![0.75, 0.375, 0.0, 0.0]
+    );
+
+    // Constant RDP gamma certifies a pure-DP bound in the limit. At epsilon
+    // zero, the optimal Balle--Canonne bound is 1-exp(-gamma).
+    let core = PrivacyGuarantee::new().with_renyiDP(batch(|_| Ok(2.0)), 0.0)?;
+    let mixture = core.clone().with_renyiDP(batch(|_| Ok(2.0)), 0.25)?;
+    let expected = 0.25 + 0.75 * core.delta(0.0)?;
+    assert!((mixture.delta(0.0)? - expected).abs() < 1e-14);
+    assert!((mixture.log_delta(0.0)?.exp() - expected).abs() < 1e-14);
+    let epsilon = mixture.epsilon(0.5)?;
+    let log_epsilon = mixture.epsilon_from_log_delta(0.5_f64.ln())?;
+    assert!((epsilon - (2.0 + (-(1.0_f64 / 3.0)).ln_1p())).abs() < 1e-12);
+    assert!((epsilon - log_epsilon).abs() < 1e-12);
+    Ok(())
+}
+
+#[test]
+fn test_renyi_callback_and_aggregation() -> Fallible<()> {
+    let certificate = PrivacyGuarantee::new().with_approx_dp(1.0, 0.1)?;
+    let calls = Arc::new(AtomicUsize::new(0));
+    let recorded = calls.clone();
+    let curve = move |orders: &[f64]| {
+        assert!(orders.windows(2).all(|w| w[0] <= w[1]));
+        assert!(orders.iter().all(|a| a.is_finite() && *a > 1.0));
+        if orders.len() > 1 {
+            recorded.fetch_add(1, Ordering::Relaxed);
+        }
+        Ok(orders
+            .iter()
+            .map(|a| (0.05 * a).min(2.0).next_up())
+            .collect())
+    };
+    let rdp = PrivacyGuarantee::new().with_renyiDP(curve.clone(), 0.0)?;
+    let combined = certificate.clone().with_renyiDP(curve, 0.0)?;
+    let epsilons = [0.0, 0.5, 1.0, f64::INFINITY];
+    let alphas = [0.0, 0.125, 0.5, 0.75, 1.0];
+    for (actual, (a, b)) in combined.delta_batch(&epsilons)?.into_iter().zip(
+        certificate
+            .delta_batch(&epsilons)?
+            .into_iter()
+            .zip(rdp.delta_batch(&epsilons)?),
+    ) {
+        assert_eq!(actual, a.min(b));
+    }
+    for (actual, (a, b)) in combined.beta(&alphas)?.into_iter().zip(
+        certificate
+            .beta(&alphas)?
+            .into_iter()
+            .zip(rdp.beta(&alphas)?),
+    ) {
+        assert_eq!(actual, a.max(b));
+    }
+    assert!(calls.load(Ordering::Relaxed) > 0);
+
+    let failed = certificate.with_renyiDP(|_| fallible!(Overflow, "RDP callback failed"), 0.0)?;
+    for result in [
+        failed.delta(1.0),
+        failed.epsilon(0.5),
+        failed.beta(&[0.5]).map(|v| v[0]),
+    ] {
+        assert_eq!(result.unwrap_err().variant, ErrorVariant::Overflow);
+    }
+    let malformed = PrivacyGuarantee::new().with_renyiDP(|_| Ok(vec![]), 0.0)?;
+    assert!(malformed.delta(1.0).is_err());
+    Ok(())
+}

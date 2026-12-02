@@ -181,6 +181,8 @@ def test_privacy_guarantee_callback_feature_gate(monkeypatch):
     assert updated.epsilon(0.1) == 0.5
     with pytest.raises(OpenDPException, match="honest-but-curious"):
         original.with_log_profile(lambda eps: [-e for e in eps])
+    with pytest.raises(OpenDPException, match="honest-but-curious"):
+        original.with_renyiDP(lambda orders: [0.0 for _ in orders])
 
 
 def test_privacy_guarantee_callback_roundtrip():
@@ -220,6 +222,17 @@ def test_privacy_guarantee_fdp_reporting():
     guarantee = PrivacyGuarantee().with_approx_dp(0.0, 0.0)
     assert guarantee.beta(0.25) == 0.75
     assert guarantee.beta([0.25, 0.5]) == [0.75, 0.5]
+
+
+def test_privacy_guarantee_renyi_reporting():
+    from opendp.mod import PrivacyGuarantee
+
+    guarantee = PrivacyGuarantee().with_renyiDP(
+        lambda orders: [0.0 for _ in orders], delta=0.25
+    )
+    assert guarantee.delta([0.0, 1.0]) == [0.25, 0.25]
+    assert guarantee.epsilon(0.25) == 0.0
+    assert guarantee.beta([0.0, 0.375, 0.75]) == [0.75, 0.375, 0.0]
 
 
 def test_member():
