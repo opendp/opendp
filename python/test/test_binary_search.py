@@ -1,15 +1,12 @@
 import pytest
 import opendp.prelude as dp
-from opendp.mod import OpenDPException, _call_rust_search
+from opendp.mod import OpenDPException
 
 
 def test_binary_search_fail():
-    with pytest.raises(ZeroDivisionError) as e:
+    with pytest.raises(OpenDPException, match="division by zero") as error:
         dp.binary_search(lambda _: bool(1 / 0), T=float)
-    assert (
-        e.value.__notes__[0]
-        == "Predicate in binary search always raises an exception. This exception is raised when the predicate is evaluated at 0.0."
-    )
+    assert error.value.variant == "FFI"
 
 
 def test_binary_search_overflow():
@@ -77,8 +74,9 @@ def test_binary_search_rejects_malformed_bounds(bounds):
     ],
 )
 def test_binary_search_one_sided_errors(bounds, message):
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(OpenDPException, match=message) as error:
         dp.binary_search(lambda x: x <= 5, bounds=bounds)
+    assert error.value.variant == "Search"
 
 
 def test_mixed_type_bounds():
@@ -101,9 +99,10 @@ def test_binary_search_inferred_int_fail():
             raise TypeError("Expected int")
         raise ValueError("I always fail for some other reason")
 
-    # int is inferred, but the ValueError should pop up
-    with pytest.raises(ValueError):
+    # int is inferred, but the callback failure is returned by Rust.
+    with pytest.raises(OpenDPException, match="I always fail") as error:
         dp.binary_search(predicate)
+    assert error.value.variant == "FFI"
 
 
 def test_binary_search_failed_infer():
@@ -115,28 +114,42 @@ def test_binary_search_failed_infer():
         dp.binary_search(predicate)
 
 
-def test_binary_search_forwards_rust_type_errors():
-    def search(_):
-        raise OpenDPException("Type", "expected int")
-
-    with pytest.raises(TypeError, match="expected int"):
-        _call_rust_search(lambda _: True, "i32", search)
+def test_search_propagates_rust_type_errors():
+    with pytest.raises(OpenDPException) as error:
+        dp.binary_search(lambda _: True, T=bool)
+    assert error.value.variant == "Type"
 
 
-def test_binary_search_forwards_rust_search_errors():
-    def search(_):
-        raise OpenDPException("Search", "predicate is constant")
+def test_search_interruption_is_not_recoverable():
+    calls = []
 
-    with pytest.raises(ValueError, match="predicate is constant"):
-        _call_rust_search(lambda _: True, "i32", search)
+    def predicate(value):
+        calls.append(value)
+        if value == 0:
+            raise ValueError("initial parameter unavailable")
+        raise KeyboardInterrupt()
+
+    with pytest.raises(OpenDPException) as error:
+        dp.binary_search(predicate, T=int)
+    assert error.value.variant == "Interrupted"
+    assert calls[-1] != 0
+    assert sum(value != 0 for value in calls) == 1
 
 
-def test_binary_search_forwards_untranslated_rust_errors():
-    def search(_):
-        raise OpenDPException("FailedFunction", "callback failed")
+@pytest.mark.parametrize("reject_float", [False, True])
+def test_structured_search_interruption_during_type_inference(reject_float):
+    calls = []
 
-    with pytest.raises(OpenDPException, match='FailedFunction\\("callback failed"\\)'):
-        _call_rust_search(lambda _: True, "i32", search)
+    def predicate(value):
+        calls.append(type(value))
+        if reject_float and isinstance(value, float):
+            raise TypeError("integer required")
+        raise OpenDPException("Interrupted", "cancelled")
+
+    with pytest.raises(OpenDPException) as error:
+        dp.binary_search(predicate)
+    assert error.value.variant == "Interrupted"
+    assert calls == ([float, int] if reject_float else [float])
 
 
 def test_exponential_bounds_search():

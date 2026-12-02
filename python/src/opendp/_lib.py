@@ -67,6 +67,35 @@ def _load_library():
 lib, lib_path = _load_library()
 
 
+def _exception_to_ffi(err):
+    from opendp.mod import OpenDPException
+
+    variant = b"FFI" if isinstance(err, Exception) else b"Interrupted"
+    message = b"Python callback failed"
+    try:
+        if isinstance(err, OpenDPException):
+            if isinstance(err.variant, str):
+                name = str.encode(err.variant, errors="backslashreplace")
+                if b"\0" not in name:
+                    variant = name
+            diagnostic = err.message
+        else:
+            diagnostic = str(err)
+        if diagnostic is None:
+            message = None
+        elif isinstance(diagnostic, str):
+            message = str.encode(diagnostic, errors="backslashreplace").replace(
+                b"\0", b"\\0"
+            )
+    except BaseException:
+        # A failing diagnostic must not escape the callback boundary.
+        pass
+
+    lib.ffiresult_err.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+    lib.ffiresult_err.restype = ctypes.c_void_p
+    return lib.ffiresult_err(variant, message)
+
+
 def _total_cmp(left, right):
     try:
         # compare equality first in case order not supported
@@ -89,17 +118,8 @@ def _total_cmp(left, right):
         c_out.__class__ = ctypes.POINTER(AnyObject)
         return lib.ffiresult_ok(ctypes.addressof(c_out.contents))
 
-    except Exception:
-        import traceback
-
-        lib.ffiresult_err.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
-        lib.ffiresult_err.restype = ctypes.c_void_p
-        return lib.ffiresult_err(
-            ctypes.c_char_p(
-                "Continued stack trace from Exception in user-defined function".encode()
-            ),
-            ctypes.c_char_p(traceback.format_exc().encode()),
-        )
+    except BaseException as err:
+        return _exception_to_ffi(err)
 
 
 _TOTAL_CMP = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.py_object, ctypes.py_object)(

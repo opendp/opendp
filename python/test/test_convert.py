@@ -1,5 +1,7 @@
 import pytest
 
+import opendp.prelude as dp
+
 from opendp.typing import *
 from opendp._convert import (
     py_to_c,
@@ -18,6 +20,7 @@ from opendp._convert import (
 )
 from opendp._lib import AnyObjectPtr, ctypes, FfiSlice, FfiSlicePtr
 from opendp.extras.polars import Margin, Bound
+from opendp.mod import OpenDPException
 
 
 @pytest.mark.parametrize(
@@ -115,6 +118,56 @@ def test_overflow():
 
     with pytest.raises(ValueError):
         py_to_c(-129, AnyObjectPtr, i8)
+
+
+def test_callback_overflow_round_trip():
+    trans = dp.t.make_sum(
+        dp.vector_domain(dp.atom_domain(T=int, bounds=(0, 100))),
+        dp.symmetric_distance(),
+    )
+
+    def callback(_):
+        return trans.map(100_000_000)
+
+    with pytest.raises(OpenDPException) as original:
+        callback(1)
+    with pytest.raises(OpenDPException) as returned:
+        dp.new_function(callback, int)(1)
+    assert original.value.variant == returned.value.variant == "Overflow"
+    assert returned.value.message == original.value.message
+
+
+def test_callback_error_message_is_not_a_variant():
+    def callback(_):
+        raise ValueError("[Overflow] : callback failed")
+
+    with pytest.raises(OpenDPException) as error:
+        dp.new_function(callback, int)(1)
+    assert error.value.variant == "FFI"
+    assert error.value.message == "[Overflow] : callback failed"
+
+
+def test_callback_error_without_message():
+    def callback(_):
+        raise OpenDPException("NumericError")
+
+    with pytest.raises(OpenDPException) as error:
+        dp.new_function(callback, int)(1)
+    assert error.value.variant == "NumericError"
+    assert error.value.message is None
+
+
+def test_callback_error_with_failing_formatter():
+    class UnprintableError(Exception):
+        def __str__(self):
+            raise RuntimeError("broken formatter")
+
+    def callback(_):
+        raise UnprintableError()
+
+    with pytest.raises(OpenDPException) as error:
+        dp.new_function(callback, int)(1)
+    assert error.value.variant == "FFI"
 
 
 def test_check_and_cast_scalar():

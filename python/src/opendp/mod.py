@@ -1351,6 +1351,10 @@ class OpenDPException(Exception):
 
     See `Rust ErrorVariant <https://docs.rs/opendp/latest/opendp/error/enum.ErrorVariant.html>`_ for values variant may take on.
 
+    Exceptions crossing a callback boundary are represented by this class.
+    OpenDP variants are preserved unless Rust reclassifies the error; ordinary
+    Python exceptions become `FFI` and termination exceptions become `Interrupted`.
+
     Run ``dp.enable_features('rust-stack-trace')`` to see wrapped Rust stack traces.
     """
 
@@ -1490,8 +1494,9 @@ def binary_search_chain(  # noqa: UP047 (PEP 695 type parameters need Python 3.1
     :param T: type of argument to `make_chain`, one of {float, int}
     :return: a chain parameterized at the nearest passing value to the decision point of the relation
     :rtype: Union[Transformation, Measurement]
-    :raises TypeError: if the type is not inferrable (pass T) or the type is invalid
-    :raises ValueError: if the predicate function is constant, bounds cannot be inferred, or decision boundary is not within `bounds`.
+    :raises OpenDPException: for errors returned by Rust, including callback failures
+    :raises TypeError: for Python-side type validation failures
+    :raises ValueError: for malformed bounds rejected by Python
 
 
     :example:
@@ -1553,8 +1558,9 @@ def binary_search_param(
     :param bounds: a 2-tuple of optional lower and upper bounds on the input of `make_chain`; use `None` for either bound to infer it
     :param T: type of argument to `make_chain`, one of {float, int}
     :return: the nearest passing value to the decision point of the relation
-    :raises TypeError: if the type is not inferrable (pass T) or the type is invalid
-    :raises ValueError: if the predicate function is constant, bounds cannot be inferred, or decision boundary is not within `bounds`.
+    :raises OpenDPException: for errors returned by Rust, including callback failures
+    :raises TypeError: for Python-side type validation failures
+    :raises ValueError: for malformed bounds rejected by Python
 
     :example:
 
@@ -1605,46 +1611,6 @@ def binary_search_param(
     return binary_search(lambda param: make_chain(param).check(d_in, d_out), bounds, T)
 
 
-def _call_rust_search(
-    predicate: Callable[[float], bool],
-    T: "RuntimeType | str",
-    search: Callable[[Callable[[float], bool]], Any],
-    bounds: tuple[float | None, float | None] | None = (None, None),
-) -> Any:
-    first_exception = None
-    had_success = False
-
-    def wrapped(arg):
-        nonlocal first_exception, had_success
-        try:
-            result = predicate(arg)
-        except Exception as err:
-            if first_exception is None:
-                first_exception = err
-            raise
-        else:
-            had_success = True
-            return result
-
-    try:
-        return search(wrapped)
-    except OpenDPException as err:
-        if first_exception is not None:
-            exc = first_exception
-            if (bounds is None or bounds == (None, None)) and not had_success:
-                center = 0.0 if T in {"f32", "f64"} else 0
-                exc.add_note(
-                    "Predicate in binary search always raises an exception. "
-                    f"This exception is raised when the predicate is evaluated at {center}."
-                )
-            raise exc
-        if err.variant == "Search":
-            raise ValueError(err.message)
-        if err.variant == "Type":
-            raise TypeError(err.message)
-        raise err
-
-
 # when return sign is false, only return float
 @overload
 def binary_search(
@@ -1692,8 +1658,9 @@ def binary_search(
     :param T: type of argument to `predicate`, one of {float, int}
     :param return_sign: if True, also return the direction away from the decision boundary
     :return: the discovered parameter within the bounds
-    :raises TypeError: if the type is not inferrable (pass T) or the type is invalid
-    :raises ValueError: if the predicate function is constant, bounds cannot be inferred, or decision boundary is not within `bounds`.
+    :raises OpenDPException: for errors returned by Rust, including callback failures
+    :raises TypeError: for Python-side type validation failures
+    :raises ValueError: for malformed bounds rejected by Python
 
     :example:
 
@@ -1759,13 +1726,8 @@ def binary_search(
     else:
         runtime_T = RuntimeType.parse(_infer_type(predicate))
 
-    return _call_rust_search(
-        predicate,
-        runtime_T,
-        lambda wrapped: _binary_search(
-            wrapped, lower=lower, upper=upper, return_sign=return_sign, T=runtime_T
-        ),
-        bounds=bounds,
+    return _binary_search(
+        predicate, lower=lower, upper=upper, return_sign=return_sign, T=runtime_T
     )
 
 
@@ -1781,19 +1743,15 @@ def exponential_bounds_search(
     :param predicate: a monotonic unary function from a number to a boolean
     :param T: type of argument to predicate, one of {float, int}
     :return: a tuple of float or int bounds that the decision boundary lies within
-    :raises TypeError: if the type is not inferrable (pass T)
-    :raises ValueError: if the predicate function is constant
+    :raises OpenDPException: for errors returned by Rust, including callback failures
+    :raises TypeError: for Python-side type validation failures
     """
     from opendp.typing import RuntimeType
     from opendp._internal import _exponential_bounds_search
 
     runtime_T = RuntimeType.parse(T or _infer_type(predicate))
 
-    return _call_rust_search(
-        predicate,
-        runtime_T,
-        lambda wrapped: _exponential_bounds_search(wrapped, runtime_T),
-    )
+    return _exponential_bounds_search(predicate, runtime_T)
 
 
 def _infer_type(predicate: Callable[[float], bool]) -> Union[Type[float], Type[int]]:
@@ -1807,6 +1765,8 @@ def _infer_type(predicate: Callable[[float], bool]) -> Union[Type[float], Type[i
         # predicate succeeded with a float, assume it wants floats
         return float
     except Exception as e:
+        if isinstance(e, OpenDPException) and e.variant == "Interrupted":
+            raise
         if not _is_type_error(e):
             # it didn't reject the type, but did fail with a different error
             return float
@@ -1817,6 +1777,8 @@ def _infer_type(predicate: Callable[[float], bool]) -> Union[Type[float], Type[i
         # predicate is happy with an int, assume it wants ints
         return int
     except Exception as e:
+        if isinstance(e, OpenDPException) and e.variant == "Interrupted":
+            raise
         if not _is_type_error(e):
             # it didn't reject the type, but did fail with a different error
             return int

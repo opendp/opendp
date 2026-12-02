@@ -96,10 +96,12 @@ class Fixed(Algorithm):
         cliques = [q.by for q in algorithm.queries]
         weights = [q.weight for q in algorithm.queries]
 
+        stable = make_stable_marginals(input_domain, input_metric, cliques)
+
         def make(scale: float) -> Measurement:
-            return make_stable_marginals(
-                input_domain, input_metric, cliques
-            ) >> then_noise_marginals(output_measure, cliques, scale, weights)  # type: ignore[return-type]
+            return stable >> then_noise_marginals(
+                output_measure, cliques, scale, weights
+            )  # type: ignore[return-type]
 
         scale = binary_search(
             lambda s: s > 0 and make(s).check(d_in, d_out),

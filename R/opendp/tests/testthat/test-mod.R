@@ -28,6 +28,32 @@ test_that("binary search supports one-sided bounds", {
   )
 })
 
+test_that("callback interruption stops bounds discovery", {
+  calls <- integer()
+  predicate <- function(x) {
+    calls <<- c(calls, x)
+    if (x == 0L) {
+      stop("initial parameter unavailable", call. = FALSE)
+    }
+    signalCondition(structure(list(message = "interrupted"), class = c("interrupt", "condition")))
+    TRUE
+  }
+  caught <- tryCatch(binary_search(predicate, .T = "int"), error = identity)
+  expect_identical(caught$variant, "Interrupted")
+  expect_length(calls[calls != 0L], 1L)
+})
+
+test_that("structured interruption stops type inference", {
+  calls <- 0L
+  predicate <- function(x) {
+    calls <<- calls + 1L
+    stop(errorCondition("cancelled", variant = "Interrupted", class = "opendp_error")) # nolint: condition_call_linter.
+  }
+  caught <- tryCatch(binary_search(predicate), error = identity)
+  expect_identical(caught$variant, "Interrupted")
+  expect_identical(calls, 1L)
+})
+
 test_that("floating-point aliases to idealized-numerics", {
   disable_features("floating-point", "idealized-numerics")
 
