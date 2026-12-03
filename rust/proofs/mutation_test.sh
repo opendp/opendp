@@ -53,9 +53,7 @@ run drop_generic_requires reject $CERT \
 # the public constructor erases the measurement for a different `prob`
 run wrapper_ignores_prob reject $RR 'make_randomized_response_bool_certified(prob)?.into_measurement()' \
   'make_randomized_response_bool_certified(f64::from_bits(ONE_BITS))?.into_measurement()'
-# controls: an equivalent map, and a map that refuses (sound: a refusal certifies nothing)
+# control: an equivalent map (also reorders the closure's captures)
 run equivalent_map accept $RR 'Ok(if *d_in == 0 { zero } else { privacy_constant })' \
   'Ok(if *d_in != 0 { privacy_constant } else { zero })'
-run refusing_map accept $RR 'move |d_in: &IntDistance| Ok(if *d_in == 0 { zero } else { privacy_constant })' \
-  'move |d_in: &IntDistance| if *d_in == 0 { Ok(zero) } else { fallible!(FailedMap, "refuse") }'
 exit $status

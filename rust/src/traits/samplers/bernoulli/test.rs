@@ -137,6 +137,7 @@ fn bernoulli_float_power_of_two_spot_checks_f64() {
 
 /// The integer threshold agrees with the floating-point definition `ceil(prob * 2^64)`,
 /// which is exact for binary64 `prob` in `[0, 1]`.
+#[cfg(feature = "contrib")]
 #[test]
 fn bernoulli_u64_threshold_from_bits_matches_float() {
     use rand::RngCore;

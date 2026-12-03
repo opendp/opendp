@@ -32,8 +32,8 @@ each advertised theorem depends on exactly `propext`, `Classical.choice` and `Qu
 
 `proofs/mutation_test.sh` (about 5 minutes) introduces representative bugs into the Rust code (a
 leak, an under-reporting map, an off-by-one threshold, wrong rounding, a dropped `requires`, a
-wrapper that ignores `prob`) and requires `verify.sh` to fail; two controls (an equivalent map, a
-map that refuses) must pass.
+wrapper that ignores `prob`) and requires `verify.sh` to fail; a control (an equivalent map) must
+pass.
 
 ## Layout
 

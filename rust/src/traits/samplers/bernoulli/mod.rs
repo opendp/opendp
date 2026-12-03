@@ -40,6 +40,7 @@ pub(crate) fn bernoulli_u64_threshold(prob: f64) -> u128 {
 /// # Proof Definition
 /// For `bits` encoding a value in `[0, 1]` (either zero, or a positive float at most 1),
 /// returns `ceil(value * 2^64)`. Integer arithmetic only: no floating-point rounding.
+#[cfg(feature = "contrib")]
 pub(crate) fn bernoulli_u64_threshold_from_bits(bits: u64) -> u128 {
     // the sign of -0.0 does not change its value
     let magnitude = bits & !(1u64 << 63);
@@ -71,6 +72,7 @@ pub(crate) fn bernoulli_u64_threshold_from_bits(bits: u64) -> u128 {
 ///
 /// # Proof Definition
 /// For `threshold <= 2^64` and `tape` uniform on u64, returns `true` with probability `threshold / 2^64`.
+#[cfg(feature = "contrib")]
 pub(crate) fn bernoulli_u64_from_tape(tape: u64, threshold: u128) -> bool {
     u128::from(tape) < threshold
 }
