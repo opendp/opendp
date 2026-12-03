@@ -11,7 +11,7 @@
 
 \contrib
 
-Proves soundness of \rustdoc{measurements/fn}{make\_randomized\_response\_bool} in \asOfCommit{mod.rs}{f5bb719}.
+Proves soundness of \rustdoc{measurements/fn}{make\_randomized\_response\_bool} in \asOfCommit{mod.rs}{356f6a0}.
 
 \texttt{make\_randomized\_response\_bool} accepts a parameter \texttt{prob} of type \texttt{f64}.
 The function on the resulting measurement takes in a boolean data point \texttt{arg} and returns the truthful value \texttt{arg} with probability \texttt{prob},
@@ -38,15 +38,29 @@ None
 \validMeasurement{\texttt{prob}}{\\ \texttt{make\_randomized\_response\_bool}}
 \end{theorem}
 \begin{proof}
-    Every binary64 probability $p\in[1/2,1]$ is an exact multiple of $2^{-64}$,
-    so the threshold conversion and Bernoulli sampler preserve $p$ exactly.
-    The output equals the input with probability $p$ and differs with probability $1-p$.
-    For distinct inputs and $p<1$, the maximum pointwise likelihood ratio is $p/(1-p)$.
-    Summing over any event preserves this bound.
-    The privacy map rounds $\ln(p/(1-p))$ upward using directed arithmetic,
-    and returns infinity when $p=1$.
-    Equal inputs have identical output distributions and zero privacy loss.
-    Entropy failures are independent of the input.
+    The privacy guarantee of the closures built before line \ref{line:erase} is machine-checked in Lean
+    (\texttt{rr\_certified}, \texttt{rr\_private} and \texttt{rr\_public} in
+    \texttt{make\_randomized\_response\_bool.lean}), against the Rust code as extracted by Hax:
+    for every \texttt{prob} for which the constructor returns, every input pair with
+    $d_{\texttt{DiscreteDistance}}(x, x') \le d_{in}$ and every $d_{out}$ that the privacy map returns,
+    the output distributions of \texttt{function} on $x$ and $x'$, over a uniform 64-bit tape,
+    are within max-divergence $d_{out}$ on every event (\texttt{tapeEventCount\_le}).
+    In outline: line \ref{line:range} admits exactly the binary64 values in $[1/2, 1]$, each an exact
+    multiple of $2^{-64}$, so the threshold of line \ref{line:threshold} is exactly $p \cdot 2^{64}$;
+    the output equals the input with probability $p$; for distinct inputs and $p < 1$ the largest
+    likelihood ratio is $p/(1-p)$, which line \ref{line:epsilon} bounds from above; at $p = 1$ the map
+    returns $\infty$; and equal inputs have identical output distributions.
+
+    The proof assumes the following, which are checked by tests rather than proved:
+    \begin{itemize}
+        \item the directed rounding of \texttt{SoftFloat} (the Lean hypothesis \texttt{DirectedContract});
+        \item \texttt{UniformTape::sample}: each invocation draws a uniform 64-bit tape, or returns an error
+              independently of the input;
+        \item \texttt{into\_measurement} (line \ref{line:erase}): the released function passes a fresh tape to
+              \texttt{function}, and the privacy map is \texttt{privacy\_map}, unchanged.
+    \end{itemize}
+    An entropy error is an outcome that does not depend on the input, with the same probability for $x$
+    and $x'$; since $d_{out} \ge 0$ (\texttt{MaxDivLe.nonneg}), mixing it in preserves the bound.
 \end{proof}
 
 

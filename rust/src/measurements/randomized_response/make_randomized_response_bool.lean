@@ -122,15 +122,7 @@ def MapSpec (c : make_randomized_response_bool_certified.closure_1) (eps : F64) 
   ∀ d, make_randomized_response_bool_certified.closure_1.Insts.CoreOpsFunctionFnTupleShared0U32ResultF64Error.call
     c d = .ok (.Ok (if d = 0#u32 then 0#u64 else eps))
 
-/-- Discharge `MapSpec` for a concrete closure state, whatever the order of its captures. -/
-macro "map_spec" : tactic => `(tactic| (
-  intro d
-  simp only [make_randomized_response_bool_certified.closure_1.Insts.CoreOpsFunctionFnTupleShared0U32ResultF64Error.call]
-  by_cases hd : d = 0#u32 <;> simp [hd]))
-
 /-! ## Counting tapes -/
-
-
 
 abbrev RROut := RustM (CoreModels.core.result.Result Bool opendp.error.Error)
 
@@ -368,7 +360,9 @@ theorem rr_certified {val : traits.directed.soft_float.SoftFloat → EReal}
     refine ⟨⟨hlo, hhi⟩, hpost, ?_, fun x => ?_⟩
     · rw [hth]; exact_mod_cast thresholdNat_exact prob.val hlo hhi
     · exact rr_member x
-  exact key _ (by map_spec) hcm
+  refine key _ (fun d => ?_) hcm
+  simp only [make_randomized_response_bool_certified.closure_1.Insts.CoreOpsFunctionFnTupleShared0U32ResultF64Error.call]
+  by_cases hd : d = 0#u32 <;> simp [hd]
 
 /-- **Privacy, through the measurement's API.** For every runtime `prob`, if the constructor returns
 a measurement `m`, then for neighbouring booleans (`x = y`, or `d_in ≥ 1`) and every `d_out` that
