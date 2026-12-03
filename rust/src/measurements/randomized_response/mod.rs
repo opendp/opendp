@@ -5,27 +5,19 @@ use std::collections::HashSet;
 
 use opendp_derive::bootstrap;
 
-use crate::core::{Function, Measurement, PrivacyMap};
+use crate::core::{CertifiedMeasurement, Function, Measurement, PrivacyMap};
 use crate::domains::AtomDomain;
 use crate::error::Fallible;
 use crate::measures::MaxDivergence;
-use crate::metrics::DiscreteDistance;
-use crate::traits::samplers::sample_bernoulli_float;
-use crate::traits::{ExactIntCast, Hashable, InfDiv, InfLn, InfMul, InfSub};
+use crate::metrics::{DiscreteDistance, IntDistance};
+use crate::traits::binary64::{HALF_BITS, INFINITY_BITS, ONE_BITS, bits_in_range};
+use crate::traits::samplers::{
+    bernoulli_u64_from_tape, bernoulli_u64_probability, bernoulli_u64_threshold,
+    bernoulli_u64_threshold_from_bits, sample_bernoulli_u64,
+};
+use crate::traits::{ExactIntCast, Hashable, InfDiv, InfLn1P, InfMul, InfSub, SInterval};
 
-// There are two constructors:
-// 1. make_randomized_response_bool
-//    a simple implementation specifically for booleans
-// 2. make_randomized_response
-//    for any categorical type with t > 1 categories
-//
-// The general rule is eps = (p / p').ln(), where p' = (1 - p) / (t - 1), and t = # categories
-// See paper for more details: http://csce.uark.edu/~xintaowu/publ/DPL-2014-003.pdf
-//
-// In the case of a balanced coin flip,
-//     t = 2, p = .75, giving eps = ln(.75 / .25) = ln(3)
-
-#[bootstrap(features("contrib"), arguments(constant_time(default = false)))]
+#[bootstrap(features("contrib"))]
 /// Make a Measurement that implements randomized response on a boolean value.
 ///
 /// # Citations
@@ -40,39 +32,74 @@ use crate::traits::{ExactIntCast, Hashable, InfDiv, InfLn, InfMul, InfSub};
 ///
 /// # Arguments
 /// * `prob` - Probability of returning the correct answer. Must be in `[0.5, 1]`
-/// * `constant_time` - Set to true to enable constant time. Slower.
 pub fn make_randomized_response_bool(
     prob: f64,
-    constant_time: bool,
 ) -> Fallible<Measurement<AtomDomain<bool>, DiscreteDistance, MaxDivergence, bool>> {
-    // number of categories t is 2, and probability is bounded below by 1/t
-    if !(0.5f64..=1.0).contains(&prob) {
+    make_randomized_response_bool_certified(prob)?.into_measurement()
+}
+
+/// Randomized response on a boolean, before erasure.
+///
+/// The function and privacy map are the concrete closures of the released measurement.
+/// The Hax precondition of `CertifiedMeasurement::new` (the privacy guarantee of these closures)
+/// is discharged in Lean (`rr_certified`, see `proofs/README.md`) for every measurement this
+/// function returns, assuming the directed-rounding contract of `SoftFloat`.
+///
+/// Float values are handled through their bit patterns (see [`crate::traits::binary64`]).
+pub(crate) fn make_randomized_response_bool_certified(
+    prob: f64,
+) -> Fallible<
+    CertifiedMeasurement<
+        AtomDomain<bool>,
+        DiscreteDistance,
+        MaxDivergence,
+        u64,
+        impl Fn(&bool, u64) -> Fallible<bool>,
+        impl Fn(&IntDistance) -> Fallible<f64>,
+    >,
+> {
+    // exactly the binary64 values in [0.5, 1]
+    if !bits_in_range(prob, HALF_BITS, ONE_BITS) {
         return fallible!(MakeMeasurement, "probability must be within [0.5, 1]");
     }
 
-    let privacy_constant = if prob == 1.0 {
-        f64::INFINITY
-    } else {
-        // d_out = min(d_in, 1) * ln(p / p')
-        //             where p' = 1 - p
-        //       = min(d_in, 1) * ln(p / (1 - p))
-        prob.inf_div(&(1.0).neg_inf_sub(&prob)?)?.inf_ln()?
-    };
+    // exact: for prob in [0.5, 1], prob * 2^64 is an integer
+    let threshold = bernoulli_u64_threshold_from_bits(prob.to_bits());
+    let privacy_constant = randomized_response_bool_epsilon(prob)?;
+    let zero = f64::from_bits(0);
 
-    Measurement::new(
+    Ok(CertifiedMeasurement::new(
         AtomDomain::default(),
         DiscreteDistance,
         MaxDivergence,
-        Function::new_fallible(move |arg: &bool| {
-            Ok(arg ^ !sample_bernoulli_float(prob, constant_time)?)
-        }),
-        PrivacyMap::new(move |d_in| if *d_in == 0 { 0.0 } else { privacy_constant }),
-    )
+        move |arg: &bool, tape: u64| {
+            // truthful with probability threshold / 2^64 = prob
+            Ok(if bernoulli_u64_from_tape(tape, threshold) {
+                *arg
+            } else {
+                !*arg
+            })
+        },
+        move |d_in: &IntDistance| Ok(if *d_in == 0 { zero } else { privacy_constant }),
+    ))
+}
+
+/// `ln(prob / (1 - prob))`, rounded up, or `+∞` when `prob` is 1.
+///
+/// # Proof Definition
+/// For `prob` in `[0.5, 1]`, returns `Ok(eps)` with `eps >= ln(prob / (1 - prob))`, or an error.
+fn randomized_response_bool_epsilon(prob: f64) -> Fallible<f64> {
+    if prob.to_bits() == ONE_BITS {
+        return Ok(f64::from_bits(INFINITY_BITS));
+    }
+    let prob = SInterval::point(prob)?;
+    let one = SInterval::point(f64::from_bits(ONE_BITS))?;
+    (prob.clone() / (one - prob)?)?.ln()?.upper_f64()
 }
 
 #[bootstrap(
     features("contrib"),
-    arguments(categories(rust_type = "Vec<T>"), constant_time(default = false)),
+    arguments(categories(rust_type = "Vec<T>")),
     generics(T(example = "$get_first(categories)"))
 )]
 /// Make a Measurement that implements randomized response on a categorical value.
@@ -86,7 +113,7 @@ pub fn make_randomized_response_bool(
 ///
 /// # Utility
 /// If the input is a member of `categories`,
-/// the mechanism returns the truthful category with probability `prob`,
+/// the mechanism returns the truthful category with approximately probability `prob`,
 /// so the expected 0-1 loss is `O(1 - prob)`.
 /// Otherwise, the output is sampled uniformly from `categories`.
 ///
@@ -115,18 +142,29 @@ pub fn make_randomized_response<T: Hashable>(
         );
     }
 
-    // d_out = min(d_in, 1) * (p / p').ln()
-    //              where p' = the probability of categories off the diagonal
-    //                       = (1 - p) / (t - 1)
-    //              where t  = num_categories
-    //       = min(d_in, 1) * (p / (1 - p) * (t - 1)).ln()
+    // Mix truthful reporting with a uniform draw from all categories.
+    // Round the uniform-mixture probability up to preserve the requested privacy bound.
+    let randomize_prob = if prob == num_categories.recip() {
+        1.0
+    } else {
+        (1.0)
+            .inf_sub(&prob)?
+            .inf_mul(&num_categories)?
+            .inf_div(&(num_categories - 1.0))?
+            .min(1.0)
+    };
+    let threshold = bernoulli_u64_threshold(randomize_prob);
 
-    let privacy_constant = if prob == 1.0 {
+    // Bound privacy loss using the actual mixture probability.
+    let q = bernoulli_u64_probability(threshold);
+    let privacy_constant = if q == 0.0 {
         f64::INFINITY
     } else {
-        prob.inf_div(&(1.0).neg_inf_sub(&prob)?)?
-            .inf_mul(&num_categories.inf_sub(&1.0)?)?
-            .inf_ln()?
+        1.0f64
+            .inf_sub(&q)?
+            .inf_mul(&num_categories)?
+            .inf_div(&q)?
+            .inf_ln_1p()?
     };
 
     Measurement::new(
@@ -134,25 +172,14 @@ pub fn make_randomized_response<T: Hashable>(
         DiscreteDistance,
         MaxDivergence,
         Function::new_fallible(move |truth: &T| {
-            // find index of truth in category set, or None
-            let index = categories.iter().position(|cat| cat == truth);
-
-            // randomly sample a lie from among the categories with equal probability
-            // if truth in categories, sample among n - 1 categories
-            let mut sample =
-                sample_uniform_uint_below(categories.len() - if index.is_some() { 1 } else { 0 })?;
-            // shift the sample by one if index is greater or equal to the index of truth
-            if let Some(i) = index {
-                if sample >= i {
-                    sample += 1
-                }
+            let sample = sample_uniform_uint_below(categories.len())?;
+            let randomize = sample_bernoulli_u64(threshold)?;
+            Ok(if randomize || !categories.contains(truth) {
+                &categories[sample]
+            } else {
+                truth
             }
-            let lie = &categories[sample];
-
-            // return the truth if we chose to be honest and the truth is in the category set
-            let be_honest = sample_bernoulli_float(prob, false)?;
-            let is_member = index.is_some();
-            Ok(if be_honest && is_member { truth } else { lie }.clone())
+            .clone())
         }),
         PrivacyMap::new(move |d_in| if *d_in == 0 { 0.0 } else { privacy_constant }),
     )
