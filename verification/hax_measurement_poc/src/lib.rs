@@ -1,6 +1,5 @@
-//! Minimal, Hax-extractable slice of OpenDP's measurement abstractions.
-//!
-//! See `README.md` for the verification story and every deviation from the
-//! real `opendp` crate.
+//! Verified OpenDP measurement construction with hax 0.5 (Lean backend via
+//! Charon/Aeneas). See README.md.
 pub mod core;
+pub mod erasure;
 pub mod measurements;

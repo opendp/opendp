@@ -1,151 +1,177 @@
-//! Domain, Metric, Measure, Function, PrivacyMap and Measurement.
+//! Core abstractions, verified before type erasure.
 //!
-//! Mirrors `opendp::core` and `opendp::traits`, restricted to what the
-//! Hax Lean backend can extract faithfully (see README, "Deviations").
+//! Everything in this module is extracted to Lean. The concrete callables of a
+//! measurement are ordinary generic `Fn` values (closures or named types), so
+//! the verifier sees their actual bodies. Erasure to OpenDP's `Arc<dyn Fn>`
+//! representation happens afterwards, in `crate::erasure`.
 
-use hax_lib::Prop;
-
-/// The random tape. Randomness is explicit: a measurement's
-/// function receives one uniformly random byte (`u8`) as its tape.
+/// The explicit random input of a measurement function: one uniformly
+/// random byte, supplied by the erasure boundary.
 pub type Tape = u8;
 
-/// A set of values. As in OpenDP, membership is executable.
+/// Simplified OpenDP error.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Error;
+
+pub type Fallible<T> = Result<T, Error>;
+
 pub trait Domain {
-    type Carrier;
-    fn member(&self, val: &Self::Carrier) -> bool;
+    type Carrier: PartialEq;
+    fn member(&self, x: &Self::Carrier) -> bool;
 }
 
-/// A distance between datasets.
+/// A metric. `close(x, y, d)` decides `d_M(x, y) <= d`.
 pub trait Metric {
     type Distance;
-    /// Ghost semantics: `d_M(x, y) <= d`. Never called at runtime.
-    fn close<T>(&self, x: &T, y: &T, d: &Self::Distance) -> Prop;
+    fn close<T: PartialEq>(&self, x: &T, y: &T, d: &Self::Distance) -> bool;
 }
 
-/// A divergence between output distributions.
+/// A privacy measure. `bounded` is a ghost predicate: the divergence between
+/// the output distributions of `f` on `x` and on `y` is at most `d`. The
+/// distribution is the push-forward of a uniform `Tape` through `f`; its
+/// meaning is defined in Lean (`proofs/lean/OpenDPHax/Semantics.lean`).
 pub trait Measure {
     type Distance;
-    /// Ghost semantics: `D_M(f(x, ·), f(y, ·)) <= d`, where `f(x, ·)` is
-    /// pushed forward from the uniform distribution on tapes.
-    fn bounded<TI, TO>(&self, f: fn(&TI, Tape) -> TO, x: &TI, y: &TI, d: &Self::Distance) -> Prop;
+    fn bounded<TI, TO, F: Fn(&TI, Tape) -> Fallible<TO>>(
+        &self,
+        f: &F,
+        x: &TI,
+        y: &TI,
+        d: &Self::Distance,
+    ) -> hax_lib::Prop;
 }
 
-/// OpenDP: `Function { function: Arc<dyn Fn(&TI) -> Fallible<TO>> }`.
-/// Here: a statically known function pointer with an explicit random tape.
-pub struct Function<TI, TO> {
-    pub function: fn(&TI, Tape) -> TO,
-}
-
-/// OpenDP: `PrivacyMap(Arc<dyn Fn(&MI::Distance) -> Fallible<MO::Distance>>)`.
-pub struct PrivacyMap<MI: Metric, MO: Measure> {
-    pub map: fn(&MI::Distance) -> MO::Distance,
-}
-
-/// Deviation: fields are private (OpenDP's are `pub`), so `Measurement::new`
-/// is the only way to build one from outside this module.
-pub struct Measurement<DI: Domain, TO, MI: Metric, MO: Measure> {
-    input_domain: DI,
-    function: Function<DI::Carrier, TO>,
-    input_metric: MI,
-    output_measure: MO,
-    privacy_map: PrivacyMap<MI, MO>,
-}
-
-/// Ghost: the generic validity obligation of a measurement, i.e.
-/// `OpenDPHax.MeasurementValid` (see `proofs/lean/OpenDPHax/Semantics.lean`)
-/// applied to the *actual* domain, function, metric, measure and privacy map.
+/// Ghost: the generic privacy obligation of a measurement, over the concrete
+/// function and privacy map. Defined in Lean as `OpenDPHax.MeasurementValid`
+/// (see `Assumptions/FunsExternal.lean`); opaque here.
+#[hax_lib::opaque]
 #[allow(unused_variables)]
-pub fn measurement_valid<DI: Domain, TO, MI: Metric, MO: Measure>(
+pub fn measurement_valid<DI, MI, MO, TO, F, P>(
     input_domain: &DI,
-    function: &Function<DI::Carrier, TO>,
     input_metric: &MI,
     output_measure: &MO,
-    privacy_map: &PrivacyMap<MI, MO>,
-) -> Prop {
-    hax_lib::lean_prop_expr!(
-        "(OpenDPHax.MeasurementValid
-            (Domain.member DI ${input_domain})
-            (Metric.close MI _ ${input_metric})
-            (fun x y d => Measure.bounded MO _ _ ${output_measure} (Function.function ${function}) x y d)
-            (PrivacyMap.map ${privacy_map}))"
-    )
+    function: &F,
+    privacy_map: &P,
+) -> hax_lib::Prop
+where
+    DI: Domain,
+    MI: Metric,
+    MO: Measure,
+    F: Fn(&DI::Carrier, Tape) -> Fallible<TO>,
+    P: Fn(&MI::Distance) -> Fallible<MO::Distance>,
+{
+    hax_lib::Prop::from_bool(true)
+}
+
+/// A measurement whose concrete function and privacy map have been verified
+/// against `measurement_valid`. The fields are private: `new` is the only
+/// constructor.
+pub struct CertifiedMeasurement<DI, MI, MO, F, P> {
+    input_domain: DI,
+    input_metric: MI,
+    output_measure: MO,
+    function: F,
+    privacy_map: P,
 }
 
 #[hax_lib::attributes]
-impl<DI: Domain, TO, MI: Metric, MO: Measure> Measurement<DI, TO, MI, MO> {
-    /// The only way to build a `Measurement`.
-    ///
-    /// Obligation (`requires`): the supplied function and privacy map form a
-    /// valid measurement. Guarantee (`ensures`): the result installs exactly
-    /// that function and map, and is itself valid.
-    #[hax_lib::requires(measurement_valid(&input_domain, &function, &input_metric, &output_measure, &privacy_map))]
-    #[hax_lib::ensures(|m| hax_lib::lean_prop_expr!(
-        "(${m}.function = ${function} ∧ ${m}.privacy_map = ${privacy_map})"
-    ).and(m.valid()))]
+impl<DI, MI, MO, TO, F, P> CertifiedMeasurement<DI, MI, MO, F, P>
+where
+    DI: Domain,
+    MI: Metric,
+    MO: Measure,
+    F: Fn(&DI::Carrier, Tape) -> Fallible<TO>,
+    P: Fn(&MI::Distance) -> Fallible<MO::Distance>,
+{
+    /// The certified constructor (`new_certified` in the Verus experiment).
+    /// The obligation names the concrete `function` and `privacy_map`.
+    #[hax_lib::requires(measurement_valid(&input_domain, &input_metric, &output_measure, &function, &privacy_map))]
+    #[hax_lib::ensures(|m| m.valid())]
     pub fn new(
         input_domain: DI,
-        function: Function<DI::Carrier, TO>,
         input_metric: MI,
         output_measure: MO,
-        privacy_map: PrivacyMap<MI, MO>,
+        function: F,
+        privacy_map: P,
     ) -> Self {
-        Measurement {
+        CertifiedMeasurement {
             input_domain,
-            function,
             input_metric,
             output_measure,
+            function,
             privacy_map,
         }
     }
 
-    /// Ghost: this measurement satisfies the generic validity predicate for
-    /// the function and privacy map it actually holds.
-    pub fn valid(&self) -> Prop {
+    /// Ghost: the installed components satisfy the obligation.
+    pub fn valid(&self) -> hax_lib::Prop {
         measurement_valid(
             &self.input_domain,
-            &self.function,
             &self.input_metric,
             &self.output_measure,
+            &self.function,
             &self.privacy_map,
         )
     }
 
-    /// Run the installed function on `arg` with random tape `tape`.
-    pub fn invoke(&self, arg: &DI::Carrier, tape: Tape) -> TO {
-        (self.function.function)(arg, tape)
+    /// Run the installed function on an explicit tape.
+    pub fn invoke_with_tape(&self, arg: &DI::Carrier, tape: Tape) -> Fallible<TO> {
+        (self.function)(arg, tape)
     }
 
-    /// Evaluate the installed privacy map.
-    pub fn map(&self, d_in: &MI::Distance) -> MO::Distance {
-        (self.privacy_map.map)(d_in)
+    /// Run the installed privacy map.
+    pub fn map(&self, d_in: &MI::Distance) -> Fallible<MO::Distance> {
+        (self.privacy_map)(d_in)
+    }
+
+    /// Hand the components to the erasure boundary (`crate::erasure`).
+    pub fn into_parts(self) -> (DI, MI, MO, F, P) {
+        (
+            self.input_domain,
+            self.input_metric,
+            self.output_measure,
+            self.function,
+            self.privacy_map,
+        )
     }
 }
 
-// ----- concrete domains, metrics, measures -----
+/// OpenDP's `AtomDomain<bool>` (no nulls, no bounds).
+pub struct AtomDomainBool;
 
-/// OpenDP `AtomDomain<bool>` (no bounds, no NaN for bools).
-pub struct AtomDomainBool {}
 impl Domain for AtomDomainBool {
     type Carrier = bool;
-    fn member(&self, _val: &bool) -> bool {
+    fn member(&self, _x: &bool) -> bool {
         true
     }
 }
 
-/// OpenDP `DiscreteDistance`: d(x, y) = 0 if x == y else 1.
-pub struct DiscreteDistance {}
+/// OpenDP's `DiscreteDistance`: `d(x, y) = 0` if `x == y`, else `1`.
+pub struct DiscreteDistance;
+
 impl Metric for DiscreteDistance {
     type Distance = u32;
-    fn close<T>(&self, _x: &T, _y: &T, _d: &u32) -> Prop {
-        hax_lib::lean_prop_expr!("(${_x} = ${_y} ∨ 1 ≤ (${_d}).toNat)")
+    fn close<T: PartialEq>(&self, x: &T, y: &T, d: &u32) -> bool {
+        x == y || *d >= 1
     }
 }
 
-/// OpenDP `MaxDivergence` (pure DP). Deviation: epsilon is a `u32`, not `f64`.
-pub struct MaxDivergence {}
+/// OpenDP's `MaxDivergence` (pure DP), with an integer epsilon.
+pub struct MaxDivergence;
+
+#[hax_lib::attributes]
 impl Measure for MaxDivergence {
     type Distance = u32;
-    fn bounded<TI, TO>(&self, _f: fn(&TI, Tape) -> TO, _x: &TI, _y: &TI, _d: &u32) -> Prop {
-        hax_lib::lean_prop_expr!("(OpenDPHax.MaxDivLe (${_f} ${_x}) (${_f} ${_y}) (${_d}).toNat)")
+    /// Defined in Lean as `OpenDPHax.MaxDivLe`.
+    #[hax_lib::opaque]
+    #[allow(unused_variables)]
+    fn bounded<TI, TO, F: Fn(&TI, Tape) -> Fallible<TO>>(
+        &self,
+        f: &F,
+        x: &TI,
+        y: &TI,
+        d: &u32,
+    ) -> hax_lib::Prop {
+        hax_lib::Prop::from_bool(true)
     }
 }
