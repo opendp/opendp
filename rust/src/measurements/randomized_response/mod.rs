@@ -14,7 +14,7 @@ use crate::error::Fallible;
 use crate::measures::MaxDivergence;
 use crate::metrics::DiscreteDistance;
 use crate::traits::samplers::{sample_bernoulli_float, sample_uniform_u64};
-use crate::traits::{ExactIntCast, Hashable, InfDiv, InfLn, InfMul, InfSub};
+use crate::traits::{ExactIntCast, Hashable, InfDiv, InfLn, InfMul, InfSub, SInterval};
 
 // There are two constructors:
 // 1. make_randomized_response_bool
@@ -60,11 +60,18 @@ pub fn make_randomized_response_bool(
 
     // The accepted binary64 probability is exactly numerator / 2^53.
     let numerator = crate::traits::samplers::dyadic53_numerator(prob.to_bits());
-    // The exact integer complement is verified by Verus. Both integers are
-    // representable exactly as binary64, before directed numeric operations.
+    // The exact integer complement is verified by Verus. Construct both
+    // endpoints from integers without an intermediate binary64 conversion.
+    // This uses the directed interval implementation shared with MultiDP.
+    // Its numerical enclosure contracts remain an explicit proof obligation;
+    // native tests alone do not certify the returned Measurement.
     let privacy_constant = match crate::traits::samplers::dyadic53_odds_parts(numerator) {
         None => f64::INFINITY,
-        Some((n, complement)) => (n as f64).inf_div(&(complement as f64))?.inf_ln()?,
+        Some((n, complement)) => {
+            let odds = (SInterval::from_rational(&dashu::rational::RBig::from(n))?
+                / SInterval::from_rational(&dashu::rational::RBig::from(complement))?)?;
+            odds.ln()?.upper_f64()?
+        }
     };
 
     let operator = operator::BoolRR { numerator, privacy_cost: privacy_constant };

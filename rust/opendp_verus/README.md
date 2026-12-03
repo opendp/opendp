@@ -97,7 +97,27 @@ observable operations. The numeric value in `privacy_cost` is still computed
 using directed floating-point routines whose soundness is an outstanding
 verification obligation.
 
-The production numerical path now obtains the exact odds parts from
+The production numerical path obtains exact odds parts from
 `dyadic53::odds_parts`, which Verus checks including the nonzero denominator
-and the infinite-privacy case. The subsequent directed `f64` division and
-logarithm still require their own verified rounding contracts.
+and infinite-privacy case. On integration branch `verification/rr-interval-lean`,
+it constructs numerator and denominator directly from exact rational integers
+with the existing `SInterval` library, then uses interval division, interval
+logarithm and `upper_f64`. The directed implementation under `traits/directed/`
+is reused from PR-stack commit `145384919eb75c2badc4d8b434cb90d9ed898851`.
+No intermediate integer-to-binary64 conversion is used in cost computation.
+
+**This numerical refactor is not yet verified.** OpenDP-owned `SoftFloat`
+adapters and interval operations must be proved from accurate external Dashu
+and binary64 contracts. The native tests compare finite returned costs against
+a directed 512-bit MPFR log-odds upper bound and detect a chosen downward-cost
+mutation; they do not replace that proof. `p = 1` remains explicitly infinite,
+zero distance maps to zero, and invalid probability/numerical errors remain
+observable. `N64<Approximate>` receives no certified numerical guarantee.
+
+The unmodified RR baseline passed the pinned Verus release
+`0.2026.11.02.8bf68ee` with Rust `1.99.1`: 37 verified / 0 errors, plus vstd
+2159 / 0. Vermilion now has a typed native Mathlib log/exp binding and a
+checked conditional log-to-factor bridge, but production-source migration,
+actual cost enclosure, full entropy-error law and returned Measurement
+constructor correspondence are still open. No `new_certified` marker or
+end-to-end privacy theorem is claimed.

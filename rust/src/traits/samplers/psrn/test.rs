@@ -34,7 +34,7 @@ impl InverseCDF for UniformRV {
 fn test_value() -> Fallible<()> {
     let mut psrn = PartialSample::new(UniformRV);
     // sampled value will always be in [0, 1]
-    assert!((0f64..1f64).contains(&psrn.value()?));
+    assert!((0f64..1f64).contains(&psrn.value::<f64>()?));
 
     Ok(())
 }

@@ -50,7 +50,9 @@ fn test_bool_certified_constructor() -> Fallible<()> {
         assert!(measurement.invoke(&true).is_ok());
         assert!(measurement.invoke(&false).is_ok());
     }
-    assert!(make_randomized_response_bool(f64::NAN, false).is_err());
+    for invalid in [f64::NAN, -0.1, 0.0, 0.49, 1.01, f64::INFINITY, f64::NEG_INFINITY] {
+        assert!(make_randomized_response_bool(invalid, false).is_err());
+    }
     assert!(make_randomized_response_bool(0.75, true)?.invoke(&true).is_ok());
     Ok(())
 }
@@ -102,8 +104,47 @@ fn test_bool_rr_integer_odds_and_operator() -> Fallible<()> {
         let measurement = make_randomized_response_bool(prob, false)?;
         assert_eq!(measurement.map(&0)?, 0.0);
         if prob < 1.0 {
-            let factor = (numerator as f64) / ((1u64 << 53) - numerator) as f64;
-            assert!(measurement.map(&1)?.exp() >= factor * (1.0 - 1e-12));
+            // Independent high-precision directed oracle, no relative-error
+            // tolerance and no binary64 exp that could mask a rounded-down cost.
+            use rug::{Float, float::Round, ops::DivAssignRound};
+            let denominator = (1u64 << 53) - numerator;
+            let mut upper = Float::with_val(512, numerator);
+            upper.div_assign_round(Float::with_val(512, denominator), Round::Up);
+            upper.ln_round(Round::Up);
+            assert!(Float::with_val(512, measurement.map(&1)?) >= upper);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn test_bool_rr_interval_cost_encloses_log_odds() -> Fallible<()> {
+    use rug::{Float, float::Round, ops::DivAssignRound};
+    const DENOMINATOR: u64 = 1u64 << 53;
+    let mut numerators = vec![DENOMINATOR / 2, DENOMINATOR / 2 + 1, 3 * (DENOMINATOR / 4), DENOMINATOR - 1];
+    let mut state = 0x812a_f09b_c741_23d5u64;
+    for _ in 0..128 {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        numerators.push(DENOMINATOR / 2 + state % (DENOMINATOR / 2));
+    }
+    for numerator in numerators {
+        // The integer and power-of-two division are exactly representable.
+        let probability = numerator as f64 / DENOMINATOR as f64;
+        let measurement = make_randomized_response_bool(probability, false)?;
+        let epsilon = measurement.map(&1)?;
+        let mut upper = Float::with_val(512, numerator);
+        upper.div_assign_round(Float::with_val(512, DENOMINATOR - numerator), Round::Up);
+        upper.ln_round(Round::Up);
+        assert!(Float::with_val(512, epsilon) >= upper, "numerator={numerator}");
+        assert_eq!(measurement.map(&0)?, 0.0);
+        if numerator == 3 * (DENOMINATOR / 4) {
+            let mut lower = Float::with_val(512, numerator);
+            lower.div_assign_round(Float::with_val(512, DENOMINATOR - numerator), Round::Down);
+            lower.ln_round(Round::Down);
+            // A one-ULP downward cost mutation is observably unsound here.
+            assert!(Float::with_val(512, epsilon.next_down()) < lower);
         }
     }
     Ok(())
