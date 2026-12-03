@@ -121,7 +121,7 @@ fn log_expm1<S: DirectedTranscendental>(value: I<S>) -> Fallible<I<S>> {
     }
 }
 
-fn softplus<S: DirectedTranscendental>(value: I<S>) -> Fallible<I<S>> {
+pub(super) fn softplus<S: DirectedTranscendental>(value: I<S>) -> Fallible<I<S>> {
     // The omitted correction is positive and smaller than the least f64.
     if value.lower_f64()? >= 1024.0 {
         return value + I::between(0.0, f64::from_bits(1))?;

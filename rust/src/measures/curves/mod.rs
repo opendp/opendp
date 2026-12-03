@@ -10,7 +10,7 @@ mod gaussiandp;
 pub(crate) mod logspace;
 mod maximize;
 mod mixture;
-mod renyidp;
+pub(crate) mod renyidp;
 
 #[cfg(feature = "ffi")]
 mod reporting_ffi;
