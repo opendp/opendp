@@ -7,7 +7,7 @@ use super::*;
 use crate::error::ErrorVariant;
 
 // Scalar mathematical fixtures below exercise the vector API with singleton queries.
-fn batch(
+pub(super) fn batch(
     f: impl Fn(f64) -> Fallible<f64> + Send + Sync,
 ) -> impl Fn(&[f64]) -> Fallible<Vec<f64>> + Send + Sync {
     move |values| values.iter().map(|&value| f(value)).collect()

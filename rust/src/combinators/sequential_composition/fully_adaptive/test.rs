@@ -145,7 +145,7 @@ fn test_fully_adaptive_failed_postprocessing_counts_privacy_loss() -> Fallible<(
     assert!(qbl.invoke(rr).is_ok());
     assert_eq!(
         qbl.privacy_loss(1)?,
-        MaxDivergence.compose(vec![budget; 2])?
+        MaxDivergence.compose(vec![budget; 2], Composability::Concurrent)?
     );
     Ok(())
 }
@@ -205,7 +205,8 @@ fn test_fully_adaptive_failure_retires_previous_sequential_child() -> Fallible<(
     assert!(previous.eval(&()).is_err());
     assert_eq!(
         qbl.privacy_loss(1)?,
-        Approximate(ZeroConcentratedDivergence).compose(vec![(1.0, 1e-7); 2])?
+        Approximate(ZeroConcentratedDivergence)
+            .compose(vec![(1.0, 1e-7); 2], Composability::Concurrent)?
     );
     Ok(())
 }
