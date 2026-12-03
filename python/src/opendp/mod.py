@@ -1403,6 +1403,15 @@ class PrivacyGuarantee(object):
 
         return _privacy_guarantee_with_renyiDP(self, curve, delta)
 
+    def with_zCDP(self, rho: float, delta: float = 0.0) -> "PrivacyGuarantee":
+        """Attach a rho-zCDP bound, with delta zero for ordinary zCDP.
+
+        Positive delta has the same good-event interpretation as RDP.
+        """
+        from opendp.measures import _privacy_guarantee_with_zCDP
+
+        return _privacy_guarantee_with_zCDP(self, rho, delta)
+
     def delta(self, epsilon):
         """Return an upper bound on delta at the given epsilon."""
         from opendp.measures import privacy_guarantee_delta

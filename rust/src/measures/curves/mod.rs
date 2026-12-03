@@ -13,12 +13,14 @@ mod renyidp;
 #[cfg(feature = "ffi")]
 mod reporting_ffi;
 mod tradeoff;
+pub(crate) mod zcdp;
 use approxdp::ApproxDPRepr;
 use logspace::{
     check_delta, check_log_delta, delta_to_log_lower_unchecked, delta_to_log_upper_unchecked,
     log_to_delta_upper, logaddexp_upper,
 };
 use renyidp::RenyiRepresentation;
+use zcdp::ZCDPRepresentation;
 
 #[cfg(test)]
 mod test;
@@ -51,6 +53,7 @@ pub struct PrivacyGuarantee {
     approx_dp: Option<ApproxDPRepr>,
     profile: Option<Profile>,
     renyi: Option<RenyiRepresentation>,
+    zcdp: Option<ZCDPRepresentation>,
 }
 
 impl PrivacyGuarantee {
@@ -120,6 +123,14 @@ impl PrivacyGuarantee {
         Ok(self)
     }
 
+    /// Attach a rho-zCDP bound, with delta zero for ordinary zCDP.
+    /// Positive delta has the same good-event interpretation as RDP.
+    #[allow(non_snake_case)]
+    pub fn with_zCDP(mut self, rho: f64, delta: f64) -> Fallible<Self> {
+        self.zcdp = Some(ZCDPRepresentation::new(rho, delta)?);
+        Ok(self)
+    }
+
     /// Return an upper bound on delta at the given epsilon.
     pub fn delta(&self, epsilon: f64) -> Fallible<f64> {
         Ok(self.delta_batch(&[epsilon])?[0])
@@ -155,6 +166,9 @@ impl PrivacyGuarantee {
         if let Some(repr) = &self.renyi {
             min_assign(&mut bounds, repr.delta(epsilon)?);
         }
+        if let Some(repr) = &self.zcdp {
+            min_assign(&mut bounds, repr.delta(epsilon)?);
+        }
         Ok(bounds)
     }
 
@@ -176,6 +190,9 @@ impl PrivacyGuarantee {
         if let Some(repr) = &self.renyi {
             min_assign(&mut bounds, repr.epsilon(delta)?);
         }
+        if let Some(repr) = &self.zcdp {
+            min_assign(&mut bounds, repr.invert(delta, false)?);
+        }
         Ok(bounds)
     }
 
@@ -192,6 +209,9 @@ impl PrivacyGuarantee {
             min_assign(&mut bounds, profile.log_delta(epsilon)?);
         }
         if let Some(repr) = &self.renyi {
+            min_assign(&mut bounds, repr.log_delta(epsilon)?);
+        }
+        if let Some(repr) = &self.zcdp {
             min_assign(&mut bounds, repr.log_delta(epsilon)?);
         }
         Ok(bounds)
@@ -215,6 +235,9 @@ impl PrivacyGuarantee {
         if let Some(repr) = &self.renyi {
             min_assign(&mut bounds, repr.epsilon_from_log_delta(log_delta)?);
         }
+        if let Some(repr) = &self.zcdp {
+            min_assign(&mut bounds, repr.invert(log_delta, true)?);
+        }
         Ok(bounds)
     }
 
@@ -233,6 +256,9 @@ impl PrivacyGuarantee {
             max_assign(&mut bounds, profile.beta(alphas)?);
         }
         if let Some(repr) = &self.renyi {
+            max_assign(&mut bounds, repr.beta(alphas)?);
+        }
+        if let Some(repr) = &self.zcdp {
             max_assign(&mut bounds, repr.beta(alphas)?);
         }
         Ok(bounds)

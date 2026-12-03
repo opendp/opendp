@@ -1,18 +1,17 @@
 use crate::{
     core::{Domain, Measure, Measurement, Metric, MetricSpace, PrivacyMap},
     error::Fallible,
-    measures::{Approximate, PrivacyProfile, SmoothedMaxDivergence, ZeroConcentratedDivergence},
+    measures::{
+        Approximate, PrivacyProfile, SmoothedMaxDivergence, ZeroConcentratedDivergence,
+        curves::{logspace::log_to_delta_upper, zcdp::zcdp_log_delta},
+    },
 };
-
-use self::cdp_delta::cdp_delta;
 
 #[cfg(feature = "ffi")]
 mod ffi;
 
 #[cfg(test)]
 mod test;
-
-mod cdp_delta;
 
 /// Constructs a new output measurement where the output measure
 /// is casted from `ZeroConcentratedDivergence` to `SmoothedMaxDivergence`.
@@ -59,7 +58,10 @@ impl ConcentratedMeasure for ZeroConcentratedDivergence {
 
     fn convert(rho: Self::Distance) -> Fallible<<Self::ApproxMeasure as Measure>::Distance> {
         Ok(PrivacyProfile::new(move |epsilon: f64| {
-            cdp_delta(rho, epsilon)
+            if epsilon.is_sign_negative() {
+                return fallible!(FailedMap, "epsilon ({epsilon}) must be non-negative");
+            }
+            log_to_delta_upper(zcdp_log_delta(rho, epsilon)?, 0.0)
         }))
     }
 }
@@ -70,9 +72,6 @@ impl ConcentratedMeasure for Approximate<ZeroConcentratedDivergence> {
     fn convert(
         (rho, delta): Self::Distance,
     ) -> Fallible<<Self::ApproxMeasure as Measure>::Distance> {
-        Ok((
-            PrivacyProfile::new(move |epsilon: f64| cdp_delta(rho, epsilon)),
-            delta,
-        ))
+        Ok((ZeroConcentratedDivergence::convert(rho)?, delta))
     }
 }

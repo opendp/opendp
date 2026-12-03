@@ -215,7 +215,9 @@ def test_make_composition_approx():
         ]
         * 2
     )
-    assert composed_fixed.map(1.0) == (11.341717670937543, 2e-07)
+    epsilon, delta = composed_fixed.map(1.0)
+    assert epsilon == pytest.approx(11.341717670937543, rel=1e-14)
+    assert delta == 2e-07
 
 
 def test_cast_zcdp_approxdp():

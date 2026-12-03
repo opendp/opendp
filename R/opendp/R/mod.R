@@ -549,6 +549,17 @@ with_renyiDP <- function(this, curve, delta = 0.) {
   `_privacy_guarantee_with_renyiDP`(this, curve, delta)
 }
 
+#' Attach a rho-zCDP bound.
+#'
+#' Positive delta has the same good-event interpretation as RDP.
+#' @param this A privacy guarantee.
+#' @param rho Nonnegative zCDP parameter.
+#' @param delta Upper bound on excluded probability mass.
+#' @export
+with_zCDP <- function(this, rho, delta = 0.) {
+  `_privacy_guarantee_with_zCDP`(this, rho, delta)
+}
+
 #' new queryable
 #'
 #' @concept mod

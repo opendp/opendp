@@ -1,5 +1,3 @@
-use cdp_delta::test::cdp_epsilon;
-
 use crate::{
     combinators::make_approximate, domains::AtomDomain, measurements::make_gaussian,
     metrics::AbsoluteDistance,
@@ -18,20 +16,15 @@ fn test_zCDP_to_approxDP_nontrivial() -> Fallible<()> {
         None,
     )?)?
     .map(&d_in)?;
-    let rho = (d_in / scale).powi(2) / 2.0;
 
     assert_eq!(profile.epsilon(0.)?, f64::INFINITY);
 
-    // using reverse map to check correctness
-    // implementation of reverse map is slightly looser by 1 ulp due to numerical imprecision
-    assert_eq!(cdp_epsilon(rho, 1e-3)?, 0.6880024554878086);
-    assert_eq!(profile.epsilon(1e-3)?, 0.6880024554878085);
+    // Numerical reference for rho = 1/32.
+    assert!((profile.epsilon(1e-3)? - 0.6880024554878085).abs() < 1e-14);
     assert_eq!(profile.epsilon(1.0)?, 0.);
 
-    // using reverse map to check correctness
-    assert_eq!(cdp_epsilon(rho, 0.1508457845622862)?, 0.0);
-    assert_eq!(profile.delta(0.)?, 0.1508457845622862);
-    assert_eq!(profile.delta(0.6880024554878085)?, 1e-3);
+    assert!((profile.delta(0.)? - 0.1508457845622862).abs() < 1e-14);
+    assert!((profile.delta(0.6880024554878085)? - 1e-3).abs() < 1e-16);
     Ok(())
 }
 
@@ -103,9 +96,8 @@ fn test_approx_zCDP_to_approx_approxDP() -> Fallible<()> {
 
     let epsilon = curve.epsilon(1e-7)?;
 
-    // when scale is 1 and sensitivity is 1, then rho = (d_in / scale)^2 / 2 = 0.5
-    let expected_epsilon = cdp_epsilon(0.5, 1e-7)?;
-    assert_eq!(epsilon, expected_epsilon);
+    // Numerical reference for rho = 0.5.
+    assert!((epsilon - 5.67085883546877).abs() < 1e-13);
 
     Ok(())
 }

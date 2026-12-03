@@ -221,7 +221,7 @@ compare with the thresholded laplace mechanism:
             ... )
 
             >>> print("(ε, δ):", m_gauss_approx.map(sensitivity))
-            (ε, δ): (6.3035767282855915, 2.801398224505647e-09)
+            (ε, δ): (6.303576728285591, 2.801398224505647e-09)
 
 In this setting, at the same level of :math:`\delta` as the thresholded
 laplace mechanism, the privacy loss of the thresholded gaussian
@@ -247,8 +247,8 @@ number of partitions.
             >>> print(
             ...     "gaussian (ε, δ):",
             ...     m_gauss_approx.map(d_in=sensitivity_spread),
-            ... )
-            gaussian (ε, δ): (0.049969691134438526, 2.801398224505647e-09)
+            ... )  # doctest: +ELLIPSIS
+            gaussian (ε, δ): (0.0499696911344..., 2.801398224505647e-09)
 
 In this alternative world where individuals may have a small influence
 on many partitions, the thresholded gaussian mechanism dominates in

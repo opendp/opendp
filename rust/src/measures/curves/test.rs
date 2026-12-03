@@ -456,3 +456,31 @@ fn test_renyi_callback_and_aggregation() -> Fallible<()> {
     assert!(malformed.delta(1.0).is_err());
     Ok(())
 }
+
+#[test]
+fn test_zcdp_representation() -> Fallible<()> {
+    let exact = PrivacyGuarantee::new().with_zCDP(0.5, 0.0)?;
+    let approximate = exact.clone().with_zCDP(0.5, 0.1)?;
+    assert_eq!(exact.delta(f64::INFINITY)?, 0.0);
+    assert_eq!(approximate.delta(f64::INFINITY)?, 0.1);
+    assert!(approximate.epsilon(0.1)?.is_infinite());
+    let epsilon = approximate.epsilon(0.2)?;
+    assert!((epsilon - exact.epsilon(1.0 / 9.0)?).abs() < 1e-12);
+    // zCDP uses the same good-event mixture as RDP, and its tradeoff
+    // is the direct Bernoulli inversion of the linear RDP envelope.
+    let expected = 0.1 + 0.9 * exact.delta(0.0)?;
+    assert!((approximate.delta(0.0)? - expected).abs() < 1e-14);
+    assert!((approximate.log_delta(0.0)?.exp() - expected).abs() < 1e-14);
+    let rdp = PrivacyGuarantee::new().with_renyiDP(batch(|a| Ok(0.5 * a)), 0.1)?;
+    let alphas = [0.0, 0.5, 0.9, 1.0];
+    assert_eq!(approximate.beta(&alphas)?, rdp.beta(&alphas)?);
+    assert!(exact.log_delta(100.0)? < -1000.0);
+    let combined = approximate.with_renyiDP(batch(|_| Ok(0.0)), 0.7)?;
+    assert_eq!(combined.delta(f64::INFINITY)?, 0.1);
+    assert_eq!(combined.clone().with_zCDP(0.0, 0.2)?.epsilon(0.2)?, 0.0);
+    assert!(PrivacyGuarantee::new().with_zCDP(f64::NAN, 0.0).is_err());
+    let vacuous = PrivacyGuarantee::new().with_zCDP(f64::INFINITY, 0.0)?;
+    assert_eq!(vacuous.delta(f64::INFINITY)?, 1.0);
+    assert_eq!(vacuous.beta(&[0.0])?, vec![0.0]);
+    Ok(())
+}

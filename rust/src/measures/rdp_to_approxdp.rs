@@ -21,7 +21,7 @@ use crate::{
 type I<S> = Interval<S>;
 
 #[derive(Clone, Copy)]
-enum Direction {
+pub(super) enum Direction {
     Delta,
     Epsilon,
 }
@@ -36,7 +36,7 @@ impl Direction {
 }
 
 #[derive(Clone, Copy)]
-enum Bound {
+pub(super) enum Bound {
     BalleCanonne,
     Asoodeh,
 }
@@ -65,7 +65,7 @@ fn evaluate_bound<S: DirectedTranscendental>(
 // The order search is not part of the privacy proof. Only this directed
 // evaluation certifies a bound. Positive finite RDP never certifies zero
 // delta at finite epsilon, even when log(delta) exceeds the f64 range.
-fn certify(
+pub(super) fn certify(
     direction: Direction,
     bound: Bound,
     alpha: SInterval,
@@ -95,7 +95,7 @@ fn certify(
 }
 
 // A bound valid at a smaller query is valid at every subsequent query.
-fn monotone(values: &mut [f64]) {
+pub(super) fn monotone(values: &mut [f64]) {
     let mut best = f64::INFINITY;
     for value in values {
         best = best.min(*value);
