@@ -28,13 +28,14 @@ pub fn sample_standard_bernoulli() -> Fallible<bool> {
 pub(crate) const BERNOULLI_U64_DENOMINATOR: u128 = 1u128 << 64;
 
 /// Round a binary64 probability upward to a multiple of 2^-64.
-/// Returns `ceil(prob * 2^64)`, computed exactly from the bits of `prob`.
+/// Multiplication by a power of two is exact for binary64 inputs.
 pub(crate) fn bernoulli_u64_threshold(prob: f64) -> u128 {
     debug_assert!((0.0..=1.0).contains(&prob));
-    bernoulli_u64_threshold_from_bits(prob.to_bits())
+    (prob * BERNOULLI_U64_DENOMINATOR as f64).ceil() as u128
 }
 
-/// `ceil(value * 2^64)`, where `value` is the binary64 number with bit pattern `bits`.
+/// `ceil(value * 2^64)`, where `value` is the binary64 number with bit pattern `bits`:
+/// `bernoulli_u64_threshold`, in integer arithmetic (see `traits::binary64`).
 ///
 /// # Proof Definition
 /// For `bits` encoding a value in `[0, 1]` (either zero, or a positive float at most 1),
@@ -84,10 +85,7 @@ pub(crate) fn bernoulli_u64_probability(threshold: u128) -> f64 {
 /// by comparing one uniform u64 draw against the threshold, or fail due to insufficient entropy.
 pub(crate) fn sample_bernoulli_u64(threshold: u128) -> Fallible<bool> {
     debug_assert!(threshold <= BERNOULLI_U64_DENOMINATOR);
-    Ok(bernoulli_u64_from_tape(
-        sample_from_uniform_bytes::<u64, 8>()?,
-        threshold,
-    ))
+    Ok(u128::from(sample_from_uniform_bytes::<u64, 8>()?) < threshold)
 }
 
 #[proven]

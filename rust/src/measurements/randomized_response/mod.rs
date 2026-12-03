@@ -14,6 +14,7 @@ use crate::traits::samplers::{
     bernoulli_u64_from_tape, bernoulli_u64_probability, bernoulli_u64_threshold,
     bernoulli_u64_threshold_from_bits, sample_bernoulli_u64,
 };
+use crate::traits::binary64::{HALF_BITS, INFINITY_BITS, ONE_BITS, bits_in_range};
 use crate::traits::{ExactIntCast, Hashable, InfDiv, InfLn1P, InfMul, InfSub, SInterval};
 
 #[bootstrap(features("contrib"))]
@@ -37,22 +38,13 @@ pub fn make_randomized_response_bool(
     make_randomized_response_bool_certified(prob)?.into_measurement()
 }
 
-/// Bit pattern of `0.5_f64`.
-const HALF_BITS: u64 = 0x3FE0_0000_0000_0000;
-/// Bit pattern of `1.0_f64`.
-const ONE_BITS: u64 = 0x3FF0_0000_0000_0000;
-/// Bit pattern of `f64::INFINITY`.
-const INFINITY_BITS: u64 = 0x7FF0_0000_0000_0000;
-
 /// Randomized response on a boolean, before erasure.
 ///
 /// The function and privacy map are the concrete closures of the released measurement.
 /// The Hax precondition of `CertifiedMeasurement::new` (the privacy guarantee of these closures)
 /// is proved in Lean for every `prob` that passes the range check.
 ///
-/// Float values are handled through their bit patterns,
-/// so that the verified code performs no floating-point arithmetic or comparison:
-/// for binary64 values, `bits` in `[HALF_BITS, ONE_BITS]` holds exactly when `prob` is in `[0.5, 1]`.
+/// Float values are handled through their bit patterns (see [`crate::traits::binary64`]).
 pub(crate) fn make_randomized_response_bool_certified(
     prob: f64,
 ) -> Fallible<
@@ -65,13 +57,13 @@ pub(crate) fn make_randomized_response_bool_certified(
         impl Fn(&IntDistance) -> Fallible<f64>,
     >,
 > {
-    let prob_bits = prob.to_bits();
-    if prob_bits < HALF_BITS || prob_bits > ONE_BITS {
+    // exactly the binary64 values in [0.5, 1]
+    if !bits_in_range(prob, HALF_BITS, ONE_BITS) {
         return fallible!(MakeMeasurement, "probability must be within [0.5, 1]");
     }
 
     // exact: for prob in [0.5, 1], prob * 2^64 is an integer
-    let threshold = bernoulli_u64_threshold_from_bits(prob_bits);
+    let threshold = bernoulli_u64_threshold_from_bits(prob.to_bits());
     let privacy_constant = randomized_response_bool_epsilon(prob)?;
     let zero = f64::from_bits(0);
 

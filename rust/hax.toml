@@ -1,18 +1,27 @@
-# Hax verification scenarios. Run with `cargo hax extract <name>`.
+# Hax verification of OpenDP (see proofs/README.md). Run `proofs/verify.sh`, which runs
+# `cargo hax extract opendp` among its checks.
 
-# Boolean randomized response, verified before erasure.
+# The `opendp` scenario: every certified constructor, extracted to Lean.
+#
+# Output: `proofs/Opendp/Extraction/` (generated, gitignored) and `proofs/llbc/`. hax seeds
+# `proofs/Opendp/Assumptions/` from its templates only when the files are missing; they are
+# handwritten and committed. `project-files = false`: the Lean package (`lakefile.toml`,
+# `lean-toolchain`) is maintained by hand at `rust/`, shared with the proofs in `src/`.
 #
 # Selection: hax always passes `--start-from crate` unless `include` is set, and `include`
 # (a strict `--start-from`) fails in the `opendp_tooling` workspace member, which Charon also drives.
-# So start leniently from the certified constructor, and make the crate root opaque
+# So start leniently from the certified constructors, and make the crate root opaque
 # while every item in it stays transparent when reached (Charon's most-precise-pattern rule).
-# Only items reachable from the constructor are translated.
-[scenario.randomized-response]
+# Only items reachable from the roots are translated.
+[scenario.opendp]
+output-dir = "proofs"
+project-files = false
 backend = "lean"
 package = "opendp"
 no-default-features = true
 features = ["contrib"]
 charon-args = [
+    # certified constructors (one root each; `proofs/verify.sh` checks this list is complete)
     "--start-from-if-exists=opendp::measurements::randomized_response::make_randomized_response_bool_certified",
     # the certified measurement's API, which the end-to-end theorems are stated over
     "--start-from-if-exists=opendp::core::certified::_::invoke_with_tape",
@@ -34,3 +43,12 @@ charon-args = [
     "--opaque=opendp::domains::{impl core::clone::Clone for _}",
     "--opaque=opendp::domains::{impl core::cmp::PartialEq<_> for _}",
 ]
+
+# Tool versions. `proofs/verify.sh` checks that `lakefile.toml` and `lean-toolchain` agree.
+[tools]
+aeneas = "build-2b9e3ea"
+charon = "nightly-2026.10.31"
+
+[versions]
+lean = "leanprover/lean4:v4.35.0"
+hax-lean-lib = "v0.3.41"

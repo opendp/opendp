@@ -20,8 +20,11 @@
 // Ordering of generic arguments
 // DI, DO, MI, MO, TI, TO, QI, QO
 
+// Verified-before-erasure construction (see `proofs/README.md`); its only users are contrib mechanisms.
+#[cfg(feature = "contrib")]
 mod certified;
-pub use certified::*;
+#[cfg(feature = "contrib")]
+pub(crate) use certified::*;
 
 #[cfg(feature = "ffi")]
 mod ffi;

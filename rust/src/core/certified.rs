@@ -27,7 +27,8 @@ use crate::error::Fallible;
 /// A fixed-width uniform random tape.
 ///
 /// A tape is uniform over the `2^BITS` values `from_index(i)`, `i < 2^BITS`.
-pub trait UniformTape: Sized {
+#[allow(dead_code)] // `BITS` and `from_index` are read only by the Lean semantics
+pub(crate) trait UniformTape: Sized {
     /// The tape has `2^BITS` equally likely values.
     const BITS: u32;
 
@@ -55,13 +56,15 @@ impl UniformTape for u64 {
 }
 
 /// A metric with a neighboring relation on carriers.
-pub trait CertifiedMetric: Metric {
+#[allow(dead_code)] // `close` is read only by the ghost `measurement_valid`
+pub(crate) trait CertifiedMetric: Metric {
     /// Whether `d(x, y) <= d_in`.
     fn close<T: PartialEq>(&self, x: &T, y: &T, d_in: &Self::Distance) -> bool;
 }
 
 /// A privacy measure with a ghost bound on randomized functions of a uniform tape.
-pub trait CertifiedMeasure: Measure {
+#[allow(dead_code)] // `bounded` is a ghost
+pub(crate) trait CertifiedMeasure: Measure {
     /// Ghost: the output distributions of `f(x, ·)` and `f(y, ·)`,
     /// over a uniform tape, are within `d_out` under this measure.
     fn bounded<TI, TO, T: UniformTape, F: Fn(&TI, T) -> Fallible<TO>>(
@@ -79,8 +82,8 @@ pub trait CertifiedMeasure: Measure {
 /// `privacy_map(d_in)` returns, and every `d_out` it returns satisfies
 /// `bounded(function, x, y, d_out)`. Lean defines this predicate.
 #[hax_lib::opaque]
-#[allow(unused_variables)]
-pub fn measurement_valid<DI, MI, MO, TO, T, F, P>(
+#[allow(unused_variables, dead_code)] // ghost: referenced only by hax specifications
+pub(crate) fn measurement_valid<DI, MI, MO, TO, T, F, P>(
     input_domain: &DI,
     input_metric: &MI,
     output_measure: &MO,
@@ -100,7 +103,7 @@ where
 }
 
 /// A measurement whose concrete closures satisfy [`measurement_valid`].
-pub struct CertifiedMeasurement<DI, MI, MO, T, F, P> {
+pub(crate) struct CertifiedMeasurement<DI, MI, MO, T, F, P> {
     input_domain: DI,
     input_metric: MI,
     output_measure: MO,
@@ -123,7 +126,7 @@ where
     /// The only constructor. Its precondition is the privacy guarantee of the closures.
     #[hax_lib::requires(measurement_valid(&input_domain, &input_metric, &output_measure, &function, &privacy_map))]
     #[hax_lib::ensures(|m| m.valid())]
-    pub fn new(
+    pub(crate) fn new(
         input_domain: DI,
         input_metric: MI,
         output_measure: MO,
@@ -141,7 +144,8 @@ where
     }
 
     /// Ghost: the privacy guarantee of the installed closures.
-    pub fn valid(&self) -> hax_lib::Prop {
+    #[allow(dead_code)]
+    pub(crate) fn valid(&self) -> hax_lib::Prop {
         measurement_valid(
             &self.input_domain,
             &self.input_metric,
@@ -151,11 +155,15 @@ where
         )
     }
 
-    pub fn invoke_with_tape(&self, arg: &DI::Carrier, tape: T) -> Fallible<TO> {
+    /// The installed function on one tape (used by tests and the Lean theorems).
+    #[allow(dead_code)]
+    pub(crate) fn invoke_with_tape(&self, arg: &DI::Carrier, tape: T) -> Fallible<TO> {
         (self.function)(arg, tape)
     }
 
-    pub fn map(&self, d_in: &MI::Distance) -> Fallible<MO::Distance> {
+    /// The installed privacy map (used by tests and the Lean theorems).
+    #[allow(dead_code)]
+    pub(crate) fn map(&self, d_in: &MI::Distance) -> Fallible<MO::Distance> {
         (self.privacy_map)(d_in)
     }
 }
@@ -176,7 +184,7 @@ where
     /// # Trusted
     /// The function draws a fresh tape per invocation and passes it to the certified closure;
     /// the privacy map is the certified closure. Nothing else is added.
-    pub fn into_measurement(self) -> Fallible<Measurement<DI, MI, MO, TO>> {
+    pub(crate) fn into_measurement(self) -> Fallible<Measurement<DI, MI, MO, TO>> {
         let function = self.function;
         Measurement::new(
             self.input_domain,
