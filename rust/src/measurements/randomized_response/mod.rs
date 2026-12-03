@@ -42,7 +42,8 @@ pub fn make_randomized_response_bool(
 ///
 /// The function and privacy map are the concrete closures of the released measurement.
 /// The Hax precondition of `CertifiedMeasurement::new` (the privacy guarantee of these closures)
-/// is proved in Lean for every `prob` that passes the range check.
+/// is discharged in Lean (`rr_certified`, see `proofs/README.md`) for every measurement this
+/// function returns, assuming the directed-rounding contract of `SoftFloat`.
 ///
 /// Float values are handled through their bit patterns (see [`crate::traits::binary64`]).
 pub(crate) fn make_randomized_response_bool_certified(

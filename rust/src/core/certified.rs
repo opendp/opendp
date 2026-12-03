@@ -5,7 +5,8 @@
 //! and a privacy map. It can only be built through [`CertifiedMeasurement::new`],
 //! whose Hax precondition [`measurement_valid`] states the privacy guarantee
 //! of exactly those closures. The precondition is discharged in Lean,
-//! against the closures as Hax extracts them from this crate.
+//! against the closures as Hax extracts them from this crate,
+//! under the assumptions listed in `proofs/README.md`.
 //!
 //! [`CertifiedMeasurement::into_measurement`] then erases the closures into OpenDP's
 //! `Arc<dyn Fn>`-based [`Measurement`]. Erasure and entropy are the two trusted steps,

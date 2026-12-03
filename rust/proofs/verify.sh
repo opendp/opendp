@@ -28,8 +28,15 @@ strip() { sed 's/\x1b\[[0-9;]*m//g'; }
 # certified constructor".
 COVERED="make_randomized_response_bool_certified=OpenDP.rr_certified"
 WRAPPERS="make_randomized_response_bool=make_randomized_response_bool_certified"
-# Theorems that hold for every certified constructor.
-CORE_THEOREMS="opendp.core.certified.CertifiedMeasurement.new.spec.proof"
+# Every theorem the audit must report (with the constructors' theorems from COVERED). Removing a
+# theorem, or its `#print axioms` line in proofs/Audit.lean, fails verification.
+REQUIRED_THEOREMS="opendp.core.certified.CertifiedMeasurement.new.spec.proof
+  OpenDP.tapeAt_u64 OpenDP.discrete_close_bool OpenDP.bits_in_range_eq
+  OpenDP.sub_encloses OpenDP.div_upper OpenDP.ln_upper OpenDP.upper_f64_ok
+  OpenDP.threshold_from_bits_spec OpenDP.thresholdNat_exact OpenDP.bernoulli_u64_from_tape_eq
+  OpenDP.rr_epsilon_bound OpenDP.tapeCount_rr OpenDP.rr_new_pre OpenDP.rr_private OpenDP.rr_distribution
+  OpenDP.finite_eps_at_one_invalid OpenDP.threshold_off_by_one_invalid OpenDP.zero_map_invalid
+  OpenDP.leak_invalid OpenDP.refusing_map_violates_rr_post"
 
 lookup() { echo "$2" | tr ' ' '\n' | grep "^$1=" | cut -d= -f2 || true; }
 
@@ -118,12 +125,19 @@ SRC_USERS=$(find src -name '*.rs' ! -path src/core/certified.rs -print0 | xargs 
   match($0, /fn [A-Za-z_0-9]+/) { fn = substr($0, RSTART + 3, RLENGTH - 3) }
   /CertifiedMeasurement/ { print (fn == "" ? FILENAME ":<item>" : fn) }
 ' | sort -u)
-EXPECTED_THEOREMS="$CORE_THEOREMS"
+EXPECTED_THEOREMS="$REQUIRED_THEOREMS"
 for c in $(echo "$LLBC_USERS $SRC_USERS" | tr ' ' '\n' | sort -u); do
   w=$(lookup "$c" "$WRAPPERS")
   if [ -n "$w" ]; then
-    # (e) a public wrapper is exactly `<certified>(...)?.into_measurement()` (trusted, not extracted)
-    grep -qE "^ *${w}\([a-z_, ]*\)\?\.into_measurement\(\)$" src -r --include='*.rs' \
+    # (e) a public wrapper's body is exactly `<certified>(...)?.into_measurement()`
+    #     (trusted, not extracted): from its signature to the closing `}`, one statement.
+    BODY=$(find src -name '*.rs' -print0 | xargs -0 awk -v f="$c" '
+      $0 ~ "fn " f "[(<]" { sig = 1 }
+      sig && !body && /\{$/ { body = 1; next }
+      body && /^}$/ { exit }
+      body && !/^[ \t]*(\/\/.*)?$/ { print }')
+    echo "$BODY" | grep -qxE "^ *${w}\([a-z_, ]*\)\?\.into_measurement\(\)$" \
+      && [ "$(echo "$BODY" | wc -l | tr -d ' ')" = 1 ] \
       || fail "$c is registered as the wrapper of $w but does not just erase it"
     [ -n "$(lookup "$w" "$COVERED")" ] || fail "$c wraps $w, which is not a certified constructor"
     continue

@@ -13,7 +13,10 @@ Each field is a property of `soft_float.rs` as written: comparisons are `FBig`'s
 `to_f64(Up)` returns `±∞` for infinite values and otherwise rounds up or fails; `sub_round` is
 `add_round` of the exact negation, which passes infinite operands through and rejects `∞ - ∞`;
 `div_round` and `ln_round` use Dashu's directed contexts, and `ln_round` returns `+∞` for `+∞`.
-Only `Ok` results are constrained: an `Err` is a refusal and is always sound.
+Only `Ok` results are constrained: an `Err` is a refusal and is always sound. The exceptions are
+`clone`, `neg` and the comparisons, which are stated as total: `SoftFloat` derives them from
+dashu-float 0.6.2's `FBig`, whose `Neg` and `Ord` are total (`cmp.rs` orders `±∞` first, then sign,
+zero, and exact magnitude; `sign.rs` negates the special exponents of `±∞`).
 -/
 module
 public import Opendp

@@ -76,7 +76,8 @@ case_ zero_privacy_map 'randomized_response/make_randomized_response_bool.lean' 
 case_ map_refuses 'randomized_response/make_randomized_response_bool.lean' $RR \
   'move |d_in: &IntDistance| Ok(if *d_in == 0 { zero } else { privacy_constant })' \
   'move |d_in: &IntDistance| if *d_in == 0 { Ok(zero) } else { fallible!(FailedMap, "refuse") }'
-# the installed function is replaced by another callable (here: threshold | 1, wrong for even thresholds)
+# a different callable is installed in place of the verified one (here the threshold is
+# `threshold | 1`): Lean sees the installed closure, so the closure lemma no longer holds
 case_ substitute_function 'randomized_response/make_randomized_response_bool.lean' $RR \
   'if bernoulli_u64_from_tape(tape, threshold) {' 'if bernoulli_u64_from_tape(tape, threshold | 1) {'
 # --- numerics
@@ -116,6 +117,22 @@ fn make_leak() -> CertifiedMeasurement<AtomDomain<bool>, DiscreteDistance, MaxDi
 }
 
 /// `ln(prob / (1 - prob))`, rounded up'
+
+# the unextracted public wrapper installs a different callable on some branch, while keeping
+# the certified line: the wrapper gate requires the body to be that line alone
+case_ wrapper_substitutes_callable 'does not just erase it' $RR \
+  '    make_randomized_response_bool_certified(prob)?.into_measurement()
+}' '    if prob.to_bits() == 0 {
+        return Measurement::new(
+            AtomDomain::default(),
+            DiscreteDistance,
+            MaxDivergence,
+            Function::new_fallible(|x: &bool| Ok(*x)),
+            PrivacyMap::new(|_d_in: &IntDistance| 0.0),
+        );
+    }
+    make_randomized_response_bool_certified(prob)?.into_measurement()
+}'
 
 # --- controls: the rejections above are semantic, not syntactic
 control control_equivalent_function $RR \

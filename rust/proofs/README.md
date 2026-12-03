@@ -1,8 +1,10 @@
 # Verified OpenDP constructors (hax + Lean)
 
 Some OpenDP constructors are *certified*: the closures they install are extracted from this crate
-by [hax](https://github.com/cryspen/hax) (Charon and Aeneas) and their privacy guarantee is a
-Lean theorem. Today that is `make_randomized_response_bool`:
+by [hax](https://github.com/cryspen/hax) (Charon and Aeneas), and their privacy guarantee is a
+Lean theorem about the measurements they return, conditional on the trusted assumptions listed
+under "Trusted" (notably the directed rounding of `SoftFloat`, entropy and erasure). Today that
+is `make_randomized_response_bool`:
 
 ```
 make_randomized_response_bool(prob)                  public API, unchanged
