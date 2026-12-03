@@ -484,3 +484,21 @@ fn test_zcdp_representation() -> Fallible<()> {
     assert_eq!(vacuous.beta(&[0.0])?, vec![0.0]);
     Ok(())
 }
+
+#[cfg(feature = "idealized-numerics")]
+#[test]
+fn test_gaussian_curve_queries() -> Fallible<()> {
+    let curve = PrivacyGuarantee::new().with_gaussianDP(1.0)?;
+    let delta = curve.delta(1.0)?;
+    assert!((delta - 0.12693673750664395).abs() < 3e-8);
+    assert!(curve.epsilon(delta)? <= 1.0);
+    let beta = curve.beta(&[0.0, 0.5, 1.0])?;
+    assert_eq!(beta[0], 1.0);
+    assert!((beta[1] - 0.15865525393145707).abs() < 3e-8);
+    assert_eq!(beta[2], 0.0);
+    assert!(curve.log_delta(100.0)? < -1000.0);
+    let combined = curve.clone().with_approx_dp(0.0, 0.0)?;
+    assert_eq!(combined.delta(1.0)?, 0.0);
+    assert_eq!(combined.beta(&[0.5])?, vec![0.5]);
+    Ok(())
+}

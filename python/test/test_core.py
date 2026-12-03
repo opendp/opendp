@@ -590,3 +590,13 @@ def test_privacy_guarantee_zcdp_representation():
     assert guarantee.delta(epsilon=1.0) < 1.0
     approximate = guarantee.with_zCDP(0.0, 0.2)
     assert approximate.delta(epsilon=float("inf")) == 0.2
+
+
+def test_privacy_guarantee_gdp_representation():
+    from opendp.mod import PrivacyGuarantee
+
+    guarantee = PrivacyGuarantee().with_gaussianDP(1.0)
+    assert guarantee.beta(alpha=0.0) == 1.0
+    assert guarantee.beta(alpha=1.0) == 0.0
+    assert abs(guarantee.beta(alpha=0.5) - 0.15865525393145707) < 3e-8
+    assert abs(guarantee.delta(epsilon=1.0) - 0.12693673750664395) < 3e-8

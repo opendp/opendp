@@ -1412,6 +1412,12 @@ class PrivacyGuarantee(object):
 
         return _privacy_guarantee_with_zCDP(self, rho, delta)
 
+    def with_gaussianDP(self, mu: float) -> "PrivacyGuarantee":
+        """Attach a Gaussian-DP bound with parameter mu (idealized numerics)."""
+        from opendp.measures import _privacy_guarantee_with_gaussianDP
+
+        return _privacy_guarantee_with_gaussianDP(self, mu)
+
     def delta(self, epsilon):
         """Return an upper bound on delta at the given epsilon."""
         from opendp.measures import privacy_guarantee_delta
