@@ -8,6 +8,7 @@ module
 public import Aeneas
 public import CoreModels
 public import RandomizedResponse.Extraction.Types
+public import RandomizedResponse.Semantics
 @[expose] public section
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
@@ -67,17 +68,19 @@ opaque measures.MaxDivergence.Insts.CoreFmtDebug.fmt
   measures.MaxDivergence → core.fmt.Formatter → RustM ((core.result.Result
     Unit core.fmt.Error) × core.fmt.Formatter)
 
-/-- [opendp::core::certified::{impl opendp::core::certified::CertifiedMeasure<f64> for opendp::measures::MaxDivergence}::bounded]:
-    Source: 'src/core/certified.rs', lines 191:4-199:5
-    Visibility: public -/
-opaque
+/-- [opendp::core::certified::{impl CertifiedMeasure<f64> for MaxDivergence}::bounded]:
+the output distributions of `f(x, ·)` and `f(y, ·)` over a uniform tape are within
+max-divergence `d`, read as an extended real (`OpenDP.MaxDivF64`). -/
+def
   measures.MaxDivergence.Insts.OpendpCoreCertifiedCertifiedMeasureF64.bounded
-  {TI : Type _} {TO : Type _} {T : Type _} {F : Type _} (UniformTapeInst :
+  {TI : Type} {TO : Type} {T : Type} {F : Type _} (UniformTapeInst :
   core.certified.UniformTape T)
-  (coreopsfunctionFnFPairShared0TITResultTOErrorInst : core.ops.function.Fn F
+  (FInst : core.ops.function.Fn F
   (TI × T) (core.result.Result TO error.Error)) :
   measures.MaxDivergence → F → TI → TI → F64 → RustM
-    hax_lib.prop.Prop
+    hax_lib.prop.Prop :=
+  fun _ f x y d => ok (OpenDP.MaxDivF64 UniformTapeInst (fun a t => FInst.call f (a, t)) x y d)
+
 
 /-- [opendp::domains::{impl core::fmt::Debug for opendp::domains::AtomDomain<T>}::fmt]:
     Source: 'src/domains/mod.rs', lines 91:4-99:5
@@ -241,25 +244,30 @@ opaque traits.directed.soft_float.SoftFloat.Insts.CoreCloneClone.clone
   traits.directed.soft_float.SoftFloat → RustM
     traits.directed.soft_float.SoftFloat
 
-/-- [opendp::core::certified::measurement_valid]:
-    Source: 'src/core/certified.rs', lines 83:0-100:1
-    Visibility: public -/
-opaque core.certified.measurement_valid
-  {DI : Type _} {MI : Type _} {MO : Type _} {TO : Type _} {T : Type _} {F :
-  Type _} {P : Type _} {Clause0_Carrier : Type _} {Clause2_Clause0_Distance :
-  Type _} {Clause3_Clause0_Distance : Type _} (DomainInst : core.Domain DI
+/-- [opendp::core::certified::measurement_valid]: `OpenDP.MeasurementValid` applied to
+the domain's `member`, the metric's `close`, the measure's `bounded` on the installed
+function, and the installed privacy map. -/
+def core.certified.measurement_valid
+  {DI : Type _} {MI : Type _} {MO : Type _} {TO : Type} {T : Type} {F :
+  Type _} {P : Type _} {Clause0_Carrier : Type} {Clause2_Clause0_Distance :
+  Type} {Clause3_Clause0_Distance : Type} (DomainInst : core.Domain DI
   Clause0_Carrier) (corecmpPartialEqInst : core.cmp.PartialEq Clause0_Carrier
   Clause0_Carrier) (CertifiedMetricInst : core.certified.CertifiedMetric MI
   Clause2_Clause0_Distance) (CertifiedMeasureInst :
   core.certified.CertifiedMeasure MO Clause3_Clause0_Distance) (UniformTapeInst
   : core.certified.UniformTape T)
-  (coreopsfunctionFnFPairShared0Clause0_CarrierTResultTOErrorInst :
-  core.ops.function.Fn F (Clause0_Carrier × T) (core.result.Result TO
+  (FInst : core.ops.function.Fn F (Clause0_Carrier × T) (core.result.Result TO
   error.Error))
-  (coreopsfunctionFnPTupleShared0Clause2_Clause0_DistanceResultClause3_Clause0_DistanceErrorInst
-  : core.ops.function.Fn P Clause2_Clause0_Distance (core.result.Result
+  (PInst : core.ops.function.Fn P Clause2_Clause0_Distance (core.result.Result
   Clause3_Clause0_Distance error.Error)) :
-  DI → MI → MO → F → P → RustM hax_lib.prop.Prop
+  DI → MI → MO → F → P → RustM hax_lib.prop.Prop :=
+  fun input_domain input_metric output_measure function privacy_map =>
+    ok (OpenDP.MeasurementValid
+      (DomainInst.member input_domain)
+      (fun x y d => CertifiedMetricInst.close corecmpPartialEqInst input_metric x y d)
+      (fun x y d => CertifiedMeasureInst.bounded UniformTapeInst FInst output_measure function x y d)
+      (PInst.call privacy_map))
+
 
 /-- [opendp::domains::{impl core::clone::Clone for opendp::domains::AtomDomain<T>}::clone]:
     Source: 'src/domains/mod.rs', lines 84:9-84:14

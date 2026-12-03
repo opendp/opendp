@@ -73,7 +73,7 @@ axiom measures.MaxDivergence.Insts.CoreFmtDebug.fmt
     core.fmt.Formatter))
 
 /-- [opendp::core::certified::{impl opendp::core::certified::CertifiedMeasure<f64> for opendp::measures::MaxDivergence}::bounded]:
-    Source: 'src/core/certified.rs', lines 191:4-199:5
+    Source: 'src/core/certified.rs', lines 203:4-211:5
     Visibility: public -/
 axiom
   measures.MaxDivergence.Insts.OpendpCoreCertifiedCertifiedMeasureF64.bounded

@@ -52,8 +52,36 @@ def U64.Insts.OpendpCoreCertifiedUniformTape : core.certified.UniformTape
   sample := U64.Insts.OpendpCoreCertifiedUniformTape.sample
 }
 
+/-- [opendp::core::certified::{opendp::core::certified::CertifiedMeasurement<DI, MI, MO, T, F, P>}::valid]:
+    Source: 'src/core/certified.rs', lines 144:4-152:5
+    Visibility: public -/
+def core.certified.CertifiedMeasurement.valid
+  {DI : Type _} {MI : Type _} {MO : Type _} {TO : Type _} {T : Type _} {F :
+  Type _} {P : Type _} {Clause0_Carrier : Type _} {Clause2_Clause0_Distance :
+  Type _} {Clause3_Clause0_Distance : Type _} (DomainInst : core.Domain DI
+  Clause0_Carrier) (corecmpPartialEqInst : core.cmp.PartialEq Clause0_Carrier
+  Clause0_Carrier) (CertifiedMetricInst : core.certified.CertifiedMetric MI
+  Clause2_Clause0_Distance) (CertifiedMeasureInst :
+  core.certified.CertifiedMeasure MO Clause3_Clause0_Distance) (UniformTapeInst
+  : core.certified.UniformTape T)
+  (coreopsfunctionFnFPairShared0Clause0_CarrierTResultTOErrorInst :
+  core.ops.function.Fn F (Clause0_Carrier × T) (core.result.Result TO
+  error.Error))
+  (coreopsfunctionFnPTupleShared0Clause2_Clause0_DistanceResultClause3_Clause0_DistanceErrorInst
+  : core.ops.function.Fn P Clause2_Clause0_Distance (core.result.Result
+  Clause3_Clause0_Distance error.Error))
+  (self : core.certified.CertifiedMeasurement DI MI MO T F P) :
+  RustM hax_lib.prop.Prop
+  := do
+  core.certified.measurement_valid DomainInst corecmpPartialEqInst
+    CertifiedMetricInst CertifiedMeasureInst UniformTapeInst
+    coreopsfunctionFnFPairShared0Clause0_CarrierTResultTOErrorInst
+    coreopsfunctionFnPTupleShared0Clause2_Clause0_DistanceResultClause3_Clause0_DistanceErrorInst
+    self.input_domain self.input_metric self.output_measure self.function
+    self.privacy_map
+
 /-- [opendp::core::certified::{opendp::core::certified::CertifiedMeasurement<DI, MI, MO, T, F, P>}::new]:
-    Source: 'src/core/certified.rs', lines 125:4-140:5
+    Source: 'src/core/certified.rs', lines 126:4-141:5
     Visibility: public -/
 def core.certified.CertifiedMeasurement.new
   {DI : Type _} {MI : Type _} {MO : Type _} {TO : Type _} {T : Type _} {F :
@@ -139,7 +167,7 @@ def metrics.DiscreteDistance.Insts.OpendpCoreMetricU32 : core.Metric
 }
 
 /-- [opendp::core::certified::{impl opendp::core::certified::CertifiedMetric<u32> for opendp::metrics::DiscreteDistance}::close]:
-    Source: 'src/core/certified.rs', lines 180:4-182:5
+    Source: 'src/core/certified.rs', lines 192:4-194:5
     Visibility: public -/
 def metrics.DiscreteDistance.Insts.OpendpCoreCertifiedCertifiedMetricU32.close
   {T : Type _} (corecmpPartialEqInst : core.cmp.PartialEq T T)
@@ -153,7 +181,7 @@ def metrics.DiscreteDistance.Insts.OpendpCoreCertifiedCertifiedMetricU32.close
   else ok (d_in >= 1#u32)
 
 /-- Trait implementation: [opendp::core::certified::{impl opendp::core::certified::CertifiedMetric<u32> for opendp::metrics::DiscreteDistance}]
-    Source: 'src/core/certified.rs', lines 179:0-183:1 -/
+    Source: 'src/core/certified.rs', lines 191:0-195:1 -/
 @[reducible]
 def metrics.DiscreteDistance.Insts.OpendpCoreCertifiedCertifiedMetricU32 :
   core.certified.CertifiedMetric metrics.DiscreteDistance Std.U32 := {
@@ -235,7 +263,7 @@ def measures.MaxDivergence.Insts.OpendpCoreMeasureF64 : core.Measure
 }
 
 /-- Trait implementation: [opendp::core::certified::{impl opendp::core::certified::CertifiedMeasure<f64> for opendp::measures::MaxDivergence}]
-    Source: 'src/core/certified.rs', lines 186:0-200:1 -/
+    Source: 'src/core/certified.rs', lines 198:0-212:1 -/
 @[reducible]
 def measures.MaxDivergence.Insts.OpendpCoreCertifiedCertifiedMeasureF64 :
   core.certified.CertifiedMeasure measures.MaxDivergence F64 := {

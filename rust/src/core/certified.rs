@@ -122,6 +122,7 @@ where
 {
     /// The only constructor. Its precondition is the privacy guarantee of the closures.
     #[hax_lib::requires(measurement_valid(&input_domain, &input_metric, &output_measure, &function, &privacy_map))]
+    #[hax_lib::ensures(|m| m.valid())]
     pub fn new(
         input_domain: DI,
         input_metric: MI,
@@ -137,6 +138,17 @@ where
             privacy_map,
             tape: PhantomData,
         }
+    }
+
+    /// Ghost: the privacy guarantee of the installed closures.
+    pub fn valid(&self) -> hax_lib::Prop {
+        measurement_valid(
+            &self.input_domain,
+            &self.input_metric,
+            &self.output_measure,
+            &self.function,
+            &self.privacy_map,
+        )
     }
 
     pub fn invoke_with_tape(&self, arg: &DI::Carrier, tape: T) -> Fallible<TO> {

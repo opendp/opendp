@@ -58,6 +58,34 @@ def core.certified.CertifiedMeasurement.new.pre
     coreopsfunctionFnPTupleSharedClause2_Clause0_DistanceResultClause3_Clause0_DistanceErrorInst
     input_domain input_metric output_measure function privacy_map
 
+/-- [opendp::core::certified::{opendp::core::certified::CertifiedMeasurement<DI, MI, MO, T, F, P>}::new::post]:
+    Source: 'src/core/certified.rs', lines 125:4-125:38 -/
+@[reducible]
+def core.certified.CertifiedMeasurement.new.post
+  {DI : Type _} {MI : Type _} {MO : Type _} {TO : Type _} {T : Type _} {F :
+  Type _} {P : Type _} {Clause0_Carrier : Type _} {Clause2_Clause0_Distance :
+  Type _} {Clause3_Clause0_Distance : Type _} (DomainInst : core.Domain DI
+  Clause0_Carrier) (corecmpPartialEqInst : core.cmp.PartialEq Clause0_Carrier
+  Clause0_Carrier) (CertifiedMetricInst : core.certified.CertifiedMetric MI
+  Clause2_Clause0_Distance) (CertifiedMeasureInst :
+  core.certified.CertifiedMeasure MO Clause3_Clause0_Distance) (UniformTapeInst
+  : core.certified.UniformTape T)
+  (coreopsfunctionFnFPairSharedClause0_CarrierTResultTOErrorInst :
+  core.ops.function.Fn F (Clause0_Carrier × T) (core.result.Result TO
+  error.Error))
+  (coreopsfunctionFnPTupleSharedClause2_Clause0_DistanceResultClause3_Clause0_DistanceErrorInst
+  : core.ops.function.Fn P Clause2_Clause0_Distance (core.result.Result
+  Clause3_Clause0_Distance error.Error)) (input_domain : DI)
+  (input_metric : MI) (output_measure : MO) (function : F) (privacy_map : P)
+  (m : core.certified.CertifiedMeasurement DI MI MO T F P) :
+  RustM hax_lib.prop.Prop
+  := do
+  core.certified.CertifiedMeasurement.valid DomainInst corecmpPartialEqInst
+    CertifiedMetricInst CertifiedMeasureInst UniformTapeInst
+    coreopsfunctionFnFPairSharedClause0_CarrierTResultTOErrorInst
+    coreopsfunctionFnPTupleSharedClause2_Clause0_DistanceResultClause3_Clause0_DistanceErrorInst
+    m
+
 def
   core.certified.CertifiedMeasurement.new.spec {DI : Type _} {MI : Type _} {MO
                                               : Type _} {TO : Type _} {T :
@@ -102,6 +130,13 @@ def
   coreopsfunctionFnFPairSharedClause0_CarrierTResultTOErrorInst
   coreopsfunctionFnPTupleSharedClause2_Clause0_DistanceResultClause3_Clause0_DistanceErrorInst
   input_domain input_metric output_measure function privacy_map
-  ⦃ ⇓ res => ⌜ True ⌝ ⦄
+  ⦃ ⇓ res =>
+  ⌜
+  (core.certified.CertifiedMeasurement.new.post DomainInst corecmpPartialEqInst
+  CertifiedMetricInst CertifiedMeasureInst UniformTapeInst
+  coreopsfunctionFnFPairSharedClause0_CarrierTResultTOErrorInst
+  coreopsfunctionFnPTupleSharedClause2_Clause0_DistanceResultClause3_Clause0_DistanceErrorInst
+  input_domain input_metric output_measure function privacy_map res).holds ⌝
+  ⦄
 
 end opendp
