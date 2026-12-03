@@ -70,9 +70,9 @@ case_ leak_input 'Verification/RandomizedResponse.lean' $RR \
             })' '            } else {
                 *arg
             })'
-case_ zero_privacy_map 'Verification/RandomizedResponse.lean' $RR \
+case_ zero_privacy_map 'Verification/(Theorems|RandomizedResponse).lean' $RR \
   '{ zero } else { privacy_constant }' '{ zero } else { zero }'
-case_ map_refuses 'Verification/RandomizedResponse.lean' $RR \
+case_ map_refuses 'Verification/(Theorems|RandomizedResponse).lean' $RR \
   'move |d_in: &IntDistance| Ok(if *d_in == 0 { zero } else { privacy_constant })' \
   'move |d_in: &IntDistance| if *d_in == 0 { Ok(zero) } else { fallible!(FailedMap, "refuse") }'
 # --- numerics

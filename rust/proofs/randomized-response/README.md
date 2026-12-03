@@ -49,7 +49,7 @@ constructor refuses, and in OpenDP a refusal is sound.
 | `hax.toml` | The `randomized-response` scenario. |
 | `lean/RandomizedResponse/Semantics.lean` | Definitions only: `f64Val` (IEEE 754 binary64 decoding into `EReal`), `tapeCount`, `MaxDivLe`, `MaxDivF64`, `MeasurementValid`. |
 | `lean/RandomizedResponse/Assumptions/` | Lean meanings for the ghost items, and `opaque` declarations for the external items. There are no axioms. |
-| `lean/RandomizedResponse/Verification/` | The proofs (about 1200 lines), the controls and the audit. |
+| `lean/RandomizedResponse/Verification/` | The proofs (about 1250 lines), the controls and the audit. |
 | `scripts/` | `extract.sh`, `check.sh` (the full pipeline) and `mutation_test.sh`. |
 
 Run `proofs/randomized-response/scripts/check.sh` from `rust/`. It runs the RR and Bernoulli
@@ -143,7 +143,33 @@ There are no mechanism-specific correspondence axioms, and no generated function
 `scripts/mutation_test.sh` applies each mutation to the production sources, reruns the pipeline,
 and requires the expected rejection.
 
-MUTATION_RESULTS
+Each row gives where the pipeline rejected the mutation. Results come from the full run, plus
+targeted reruns after the coverage gate and `MapSpec` were introduced.
+
+| Mutation | Result |
+|---|---|
+| `leak_input`: the function returns `x` on every tape | rejected: `rrF_call` (`Verification/RandomizedResponse.lean`) |
+| `zero_privacy_map`: the map returns `0` for `d_in ≥ 1` | rejected: the installed map no longer meets `MapSpec` (`Theorems.lean`) |
+| `map_refuses`: the map returns `Err` for `d_in ≥ 1` | rejected: `MapSpec` (`Theorems.lean`) |
+| `threshold_plus_one`: threshold `+ 1` on the supported branch | rejected: `threshold_from_bits_spec` (`Threshold.lean`) |
+| `lower_endpoint`: `lower_f64` instead of `upper_f64` | rejected: `upper_f64_ok` no longer applies (`Interval.lean`) |
+| `finite_eps_at_one`: `f64::MAX` instead of `+∞` at `prob = 1` | rejected: `rr_epsilon_bound` (`RandomizedResponse.lean`) |
+| `range_relaxed`: accept `prob ≥ 0.4` | rejected: the range facts in `rr_certified` (`Theorems.lean`) |
+| `drop_generic_requires`: remove `requires` from `new` | rejected: `extract.sh` finds no `new.pre` |
+| `drop_rr_theorem`: rename `rr_certified` | rejected: the audit and its dependents (`Theorems.lean`) |
+| `uncovered_caller`: a new fn calls `CertifiedMeasurement::<…>::new` with a leaking closure | rejected: source coverage gate |
+| `uncovered_caller_plain`: a helper fn returning a leaking `CertifiedMeasurement` | rejected: source coverage gate |
+| `control_equivalent_function`: `if !b { !x } else { x }` | **accepted**, as required |
+| `control_equivalent_map`: `if d != 0 { eps } else { 0 }`, which also reorders the closure's captures | **accepted**, as required |
+| `erasure_fixed_tape`: `into_measurement` passes `from_index(0)` instead of a sample | Lean **accepts**, because erasure is trusted. The runtime test `test_bool_erased_frequency` rejects it. |
+
+Several rejections happen at an intermediate lemma that pins down the closure's behaviour
+(`rrF_call`, `MapSpec`, `upper_f64_ok`), not at the privacy inequality itself. These include
+dead-code effects, such as `INFINITY_BITS` or `upper_f64` no longer being extracted. The Lean
+controls in `Negative.lean` show that the same behaviours are *semantically* invalid:
+`leak_invalid`, `zero_map_invalid`, `finite_eps_at_one_invalid`, `threshold_off_by_one_invalid`
+and `refusing_map_violates_rr_post`. The two accepted controls show that the lemmas are not
+syntactic: one rewrites the branch, and the other also changes the closure's capture layout.
 
 ## Workarounds and upstream requests
 
