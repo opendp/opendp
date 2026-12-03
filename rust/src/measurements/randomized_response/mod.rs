@@ -10,11 +10,11 @@ use crate::domains::AtomDomain;
 use crate::error::Fallible;
 use crate::measures::MaxDivergence;
 use crate::metrics::{DiscreteDistance, IntDistance};
+use crate::traits::binary64::{HALF_BITS, INFINITY_BITS, ONE_BITS, bits_in_range};
 use crate::traits::samplers::{
     bernoulli_u64_from_tape, bernoulli_u64_probability, bernoulli_u64_threshold,
     bernoulli_u64_threshold_from_bits, sample_bernoulli_u64,
 };
-use crate::traits::binary64::{HALF_BITS, INFINITY_BITS, ONE_BITS, bits_in_range};
 use crate::traits::{ExactIntCast, Hashable, InfDiv, InfLn1P, InfMul, InfSub, SInterval};
 
 #[bootstrap(features("contrib"))]

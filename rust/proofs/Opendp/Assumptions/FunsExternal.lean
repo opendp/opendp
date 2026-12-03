@@ -291,3 +291,22 @@ opaque domains.AtomDomain.Insts.CoreCmpPartialEqAtomDomain.eq
 opaque domains.Bounds.Insts.CoreCloneClone.clone
   {T : Type _} (corecloneCloneInst : core.clone.Clone T) :
   domains.Bounds T → RustM (domains.Bounds T)
+
+/-- [opendp::core::certified::CertifiedMeasurement::into_measurement]: uninterpreted (trusted
+erasure, see `proofs/README.md`). -/
+opaque core.certified.CertifiedMeasurement.into_measurement
+  {DI : Type _} {MI : Type _} {MO : Type _} {TO : Type _} {T : Type _} {F :
+  Type _} {P : Type _} {Clause0_Carrier : Type _} {Clause2_Clause0_Distance :
+  Type _} {Clause3_Clause0_Distance : Type _} (DomainInst : core.Domain DI
+  Clause0_Carrier) (corecmpPartialEqInst : core.cmp.PartialEq Clause0_Carrier
+  Clause0_Carrier) (CertifiedMetricInst : core.certified.CertifiedMetric MI
+  Clause2_Clause0_Distance) (CertifiedMeasureInst :
+  core.certified.CertifiedMeasure MO Clause3_Clause0_Distance) (UniformTapeInst
+  : core.certified.UniformTape T)
+  (FInst : core.ops.function.Fn F (Clause0_Carrier × T) (core.result.Result TO error.Error))
+  (PInst : core.ops.function.Fn P Clause2_Clause0_Distance
+    (core.result.Result Clause3_Clause0_Distance error.Error))
+  (MetricSpacePairInst : core.MetricSpace (DI × MI)) :
+  core.certified.CertifiedMeasurement DI MI MO T F P → RustM
+    (core.result.Result (core.Measurement DI MI MO TO Clause0_Carrier
+    Clause2_Clause0_Distance Clause3_Clause0_Distance) error.Error)

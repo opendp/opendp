@@ -38,3 +38,8 @@ opaque std.backtrace.Backtrace : Type
 Its operations are uninterpreted too; the Lean theorem takes their directed-rounding
 contract (`OpenDP.DirectedContract`) as a hypothesis. -/
 opaque traits.directed.soft_float.SoftFloat : Type
+
+/-- [opendp::core::Measurement]: uninterpreted. Its closures are `Arc<dyn Fn>`, which Aeneas does
+not model; certified constructors are verified before erasure into it (`into_measurement`). -/
+opaque core.Measurement (DI : Type _) (MI : Type _) (MO : Type _) (TO : Type _)
+  (Clause0_Carrier : Type _) (Clause1_Distance : Type _) (Clause2_Distance : Type _) : Type

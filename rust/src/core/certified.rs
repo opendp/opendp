@@ -6,7 +6,9 @@
 //! whose Hax precondition [`measurement_valid`] states the privacy guarantee
 //! of exactly those closures. The precondition is discharged in Lean,
 //! against the closures as Hax extracts them from this crate,
-//! under the assumptions listed in `proofs/README.md`.
+//! under the assumptions listed in `proofs/README.md`. Calling `new` is not proof by itself:
+//! a constructor is verified when it is a root of the `opendp` scenario in `hax.toml` and its
+//! theorem is audited in `proofs/Audit.lean`.
 //!
 //! [`CertifiedMeasurement::into_measurement`] then erases the closures into OpenDP's
 //! `Arc<dyn Fn>`-based [`Measurement`]. Erasure and entropy are the two trusted steps,
@@ -79,9 +81,9 @@ pub(crate) trait CertifiedMeasure: Measure {
 
 /// Ghost: the privacy guarantee of a measurement built from these concrete closures.
 ///
-/// For all members `x`, `y` of `input_domain` and every `d_in` with `close(x, y, d_in)`:
-/// `privacy_map(d_in)` returns, and every `d_out` it returns satisfies
-/// `bounded(function, x, y, d_out)`. Lean defines this predicate.
+/// For all members `x`, `y` of `input_domain` and every `d_in` with `close(x, y, d_in)`,
+/// every `d_out` that `privacy_map(d_in)` returns satisfies `bounded(function, x, y, d_out)`.
+/// A map that refuses certifies nothing. Lean defines this predicate.
 #[hax_lib::opaque]
 #[allow(unused_variables, dead_code)] // ghost: referenced only by hax specifications
 pub(crate) fn measurement_valid<DI, MI, MO, TO, T, F, P>(

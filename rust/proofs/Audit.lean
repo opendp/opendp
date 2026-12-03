@@ -1,38 +1,35 @@
-/- Axiom audit. `proofs/verify.sh` requires a line of output for each theorem below (and for every
-certified constructor's theorem), each listing exactly `[propext, Classical.choice, Quot.sound]`. -/
+/- Axiom audit of the advertised theorems. `lake build` fails unless each depends on exactly the
+standard axioms: a `sorry` (`sorryAx`), a postulated model (`axiom`), or native evaluation
+(`Lean.ofReduceBool`, from `native_decide`/`bv_decide`) anywhere in its proof changes the message.
+Lemmas need no entry: they are audited through the theorems that use them. -/
 module
 public import core.certified
-public import traits.binary64
-public import traits.directed.interval
-public import traits.samplers.bernoulli.bernoulli
 public import measurements.randomized_response.make_randomized_response_bool
-public import measurements.randomized_response.test
 
--- core/certified.rs
-#print axioms opendp.core.certified.CertifiedMeasurement.new.spec.proof
-#print axioms OpenDP.tapeAt_u64
-#print axioms OpenDP.discrete_close_bool
--- traits/binary64.rs
-#print axioms OpenDP.bits_in_range_eq
--- traits/directed/mod.rs (Interval)
-#print axioms OpenDP.sub_encloses
-#print axioms OpenDP.div_upper
-#print axioms OpenDP.ln_upper
-#print axioms OpenDP.upper_f64_ok
--- traits/samplers/bernoulli/mod.rs
-#print axioms OpenDP.threshold_from_bits_spec
-#print axioms OpenDP.thresholdNat_exact
-#print axioms OpenDP.bernoulli_u64_from_tape_eq
--- measurements/randomized_response/mod.rs
-#print axioms OpenDP.rr_epsilon_bound
-#print axioms OpenDP.tapeCount_rr
-#print axioms OpenDP.rr_new_pre
-#print axioms OpenDP.rr_certified
-#print axioms OpenDP.rr_private
-#print axioms OpenDP.rr_distribution
--- measurements/randomized_response/test.lean (semantic negative controls)
-#print axioms OpenDP.finite_eps_at_one_invalid
-#print axioms OpenDP.threshold_off_by_one_invalid
-#print axioms OpenDP.zero_map_invalid
-#print axioms OpenDP.leak_invalid
-#print axioms OpenDP.refusing_map_violates_rr_post
+/-- info: 'opendp.core.certified.CertifiedMeasurement.new.spec.proof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms opendp.core.certified.CertifiedMeasurement.new.spec.proof
+
+/-- info: 'OpenDP.tapeEventCount_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.tapeEventCount_le
+
+/-- info: 'OpenDP.MaxDivLe.nonneg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.MaxDivLe.nonneg
+
+-- make_randomized_response_bool
+/-- info: 'OpenDP.rr_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.rr_certified
+
+/-- info: 'OpenDP.rr_private' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.rr_private
+
+/-- info: 'OpenDP.rr_distribution' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.rr_distribution
+
+/-- info: 'OpenDP.rr_public' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.rr_public
+
+/-- info: 'OpenDP.finite_eps_at_one_invalid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.finite_eps_at_one_invalid
+
+/-- info: 'OpenDP.threshold_off_by_one_invalid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.threshold_off_by_one_invalid

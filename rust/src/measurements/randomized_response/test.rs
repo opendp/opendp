@@ -62,7 +62,18 @@ fn test_cat_extremes() -> Fallible<()> {
 fn test_bool_range_check_matches_float_range() {
     use rand::RngCore;
     let mut rng = rand::thread_rng();
-    let mut probs = vec![0.5, 1.0, -0.0, 0.0, f64::NAN, -f64::NAN, f64::INFINITY, -1.0, 0.4999999999999999, 1.0000000000000002];
+    let mut probs = vec![
+        0.5,
+        1.0,
+        -0.0,
+        0.0,
+        f64::NAN,
+        -f64::NAN,
+        f64::INFINITY,
+        -1.0,
+        0.4999999999999999,
+        1.0000000000000002,
+    ];
     probs.extend((0..100_000).map(|_| f64::from_bits(rng.next_u64())));
     probs.extend((0..100_000).map(|_| f64::from_bits(rng.next_u64() % 0x4000_0000_0000_0000)));
     for prob in probs {
@@ -78,12 +89,18 @@ fn test_bool_erased_map_matches_certified_map() -> Fallible<()> {
         let certified = make_randomized_response_bool_certified(prob)?;
         let erased = make_randomized_response_bool(prob)?;
         for d_in in [0, 1, 2, u32::MAX] {
-            assert_eq!(certified.map(&d_in)?.to_bits(), erased.map(&d_in)?.to_bits());
+            assert_eq!(
+                certified.map(&d_in)?.to_bits(),
+                erased.map(&d_in)?.to_bits()
+            );
         }
         // the certified function on the extreme tapes
         let threshold = bernoulli_u64_threshold(prob);
         assert_eq!(certified.invoke_with_tape(&true, 0)?, true);
-        assert_eq!(certified.invoke_with_tape(&true, u64::MAX)?, u128::from(u64::MAX) < threshold);
+        assert_eq!(
+            certified.invoke_with_tape(&true, u64::MAX)?,
+            u128::from(u64::MAX) < threshold
+        );
     }
     Ok(())
 }
@@ -95,6 +112,9 @@ fn test_bool_erased_frequency() -> Fallible<()> {
     let n = 20_000;
     let truthful = (0..n).filter(|_| m_rr.invoke(&true).unwrap()).count() as f64 / n as f64;
     // 6 standard deviations
-    assert!((truthful - 0.75).abs() < 6.0 * (0.75f64 * 0.25 / n as f64).sqrt(), "{truthful}");
+    assert!(
+        (truthful - 0.75).abs() < 6.0 * (0.75f64 * 0.25 / n as f64).sqrt(),
+        "{truthful}"
+    );
     Ok(())
 }

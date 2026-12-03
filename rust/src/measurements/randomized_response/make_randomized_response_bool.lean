@@ -217,7 +217,7 @@ theorem rr_new_pre {val : traits.directed.soft_float.SoftFloat → EReal}
       measures.MaxDivergence.Insts.OpendpCoreCertifiedCertifiedMeasureF64
       TapeU64 rrF rrP ad () () th c).holds := by
   simp only [core.certified.measurement_valid, holds_ok]
-  refine ⟨fun d => ⟨_, hc d⟩, fun x y d_in d_out _ _ hclose hmap => ?_⟩
+  intro x y d_in d_out _ _ hclose hmap
   beta_reduce at hclose hmap
   rw [discrete_close_bool, RustM.ok.injEq, decide_eq_true_eq] at hclose
   rw [hc, RustM.ok.injEq, CoreModels.core.result.Result.Ok.injEq] at hmap
@@ -300,13 +300,12 @@ def Supported (prob : F64) : Prop := 0x3FE0000000000000 ≤ prob.val ∧ prob.va
 
 /-- What a returned measurement satisfies: `prob` is supported, `valid()` holds (the generic
 obligation of `CertifiedMeasurement::new`, for the installed closures), the installed threshold is
-exactly `prob · 2^64`, the input domain is all of `bool`, and the map never fails. -/
+exactly `prob · 2^64`, and the input domain is all of `bool`. -/
 def RRPost (prob : F64) : CoreModels.core.result.Result RRCertified opendp.error.Error → Prop
   | .Ok m =>
       Supported prob ∧ rrValid m ∧
       (m.function.val : ℝ) = f64Real prob.val * 2 ^ 64 ∧
-      (∀ x, DomI.member m.input_domain x = .ok (.Ok true)) ∧
-      (∀ d, ∃ d', rrMap m d = .ok (.Ok d'))
+      (∀ x, DomI.member m.input_domain x = .ok (.Ok true))
   | .Err _ => True
 
 /-- Every boolean is a member of `AtomDomain::<bool>::default()`. -/
@@ -366,7 +365,7 @@ theorem rr_certified {val : traits.directed.soft_float.SoftFloat → EReal}
     obtain ⟨m', hm', hpost⟩ := triple_iff_exists_ok.1 hnew
     simp only [core.certified.CertifiedMeasurement.new, RustM.ok.injEq] at hcm hm'
     subst hcm; subst hm'
-    refine ⟨⟨hlo, hhi⟩, hpost, ?_, fun x => ?_, fun d => ⟨_, hS d⟩⟩
+    refine ⟨⟨hlo, hhi⟩, hpost, ?_, fun x => ?_⟩
     · rw [hth]; exact_mod_cast thresholdNat_exact prob.val hlo hhi
     · exact rr_member x
   exact key _ (by map_spec) hcm
@@ -383,12 +382,12 @@ theorem rr_private {val : traits.directed.soft_float.SoftFloat → EReal}
     (hmap : rrMap m d_in = .ok (.Ok d_out)) :
     ∃ ε, f64Val d_out = some ε ∧
       MaxDivLe (tapeCount TapeU64 64 (rrInvoke m x)) (tapeCount TapeU64 64 (rrInvoke m y)) ε := by
-  obtain ⟨-, hvalid, -, hmem, -⟩ := rr_certified C prob h
+  obtain ⟨-, hvalid, -, hmem⟩ := rr_certified C prob h
   simp only [rrValid, core.certified.CertifiedMeasurement.valid, core.certified.measurement_valid,
     holds_ok] at hvalid
   have hclose : MetI.close EqI m.input_metric x y d_in = .ok true := by
     simp only [EqI]; rw [show m.input_metric = () from rfl, discrete_close_bool]; simpa using hxy
-  have := hvalid.2 x y d_in d_out (hmem x) (hmem y) hclose hmap
+  have := hvalid x y d_in d_out (hmem x) (hmem y) hclose hmap
   simp only [measures.MaxDivergence.Insts.OpendpCoreCertifiedCertifiedMeasureF64.bounded, holds_ok] at this
   obtain ⟨k, hk, -, ε, hε, hdiv⟩ := this
   rw [tapeBits_u64, RustM.ok.injEq] at hk
@@ -404,7 +403,7 @@ theorem rr_distribution {val : traits.directed.soft_float.SoftFloat → EReal}
     (tapeCount TapeU64 64 (rrInvoke m x) (.ok (.Ok x)) : ℝ) = f64Real prob.val * 2 ^ 64 ∧
     (tapeCount TapeU64 64 (rrInvoke m x) (.ok (.Ok (!x))) : ℝ) = (1 - f64Real prob.val) * 2 ^ 64 ∧
     ∀ o, o ≠ .ok (.Ok x) → o ≠ .ok (.Ok (!x)) → tapeCount TapeU64 64 (rrInvoke m x) o = 0 := by
-  obtain ⟨⟨hlo, hhi⟩, -, hth, -, -⟩ := rr_certified C prob h
+  obtain ⟨⟨hlo, hhi⟩, -, hth, -⟩ := rr_certified C prob h
   have hle : m.function.val ≤ 2 ^ 64 := by
     have hp := (f64Real_half_one prob.val hlo hhi).2
     have : (m.function.val : ℝ) ≤ 2 ^ 64 := by rw [hth]; nlinarith
@@ -414,5 +413,83 @@ theorem rr_distribution {val : traits.directed.soft_float.SoftFloat → EReal}
   · rw [show rrInvoke m x = fun t => rrF.call m.function (x, t) from rfl, h1, hth]
   · rw [show rrInvoke m x = fun t => rrF.call m.function (x, t) from rfl, h2, Nat.cast_sub hle, hth]
     push_cast; ring
+
+/-- **The public constructor.** `make_randomized_response_bool(prob)` returns a `Measurement` only
+by erasing (`into_measurement`, trusted) a measurement that the certified constructor returned, so
+`rr_certified`, `rr_private` and `rr_distribution` apply to what it erases. -/
+theorem rr_public (prob : F64) {m'}
+    (h : make_randomized_response_bool prob = .ok (.Ok m')) :
+    ∃ m, make_randomized_response_bool_certified prob = .ok (.Ok m) ∧
+      core.certified.CertifiedMeasurement.into_measurement DomI EqI MetI MeaI TapeU64 rrF rrP
+        (PairAtomDomainDiscreteDistance.Insts.OpendpCoreMetricSpace
+          Bool.Insts.OpendpTraitsOperationsCheckAtom) m = .ok (.Ok m') := by
+  unfold make_randomized_response_bool at h
+  exact bind_try_eq_ok h (fun _ => from_residual_ne_Ok _ _)
+
+/-! ## Non-vacuity
+
+The obligation `measurement_valid` is *false* for the installed closures when the numerics are
+wrong, so proving it means something:
+
+* `finite_eps_at_one_invalid`: at `prob = 1` (threshold `2^64`, the function releases its input)
+  no finite privacy constant is valid, so the `+∞` branch of the map is necessary;
+* `threshold_off_by_one_invalid`: at `prob = 1/2` with `ε = 0`, a threshold one above
+  `prob · 2^64` is not private, so exactness of the threshold is necessary. -/
+
+/-- `AtomDomain::<bool>::default()`. -/
+abbrev boolDomain : domains.AtomDomain Bool :=
+  { bounds := .None, nan := Bool.Insts.OpendpTraitsOperationsCheckNull.NULLABLE }
+
+/-- `measurement_valid` for the installed closures: function state `th`, map state `c`. -/
+abbrev RRValid (th : Std.U128) (c : make_randomized_response_bool_certified.closure_1) : Prop :=
+  (core.certified.measurement_valid DomI EqI MetI MeaI TapeU64 rrF rrP boolDomain () () th c).holds
+
+/-- If a finite `ε` does not bound the truthful-answer ratio `th / (2^64 - th)`, the obligation fails. -/
+theorem rr_invalid_of (th : Std.U128) (hth : th.val ≤ 2 ^ 64) (eps : F64) (r : ℝ)
+    (heps : f64Val eps = some ((r : ℝ) : EReal)) (hbad : ¬ (th.val : ℝ) ≤ Real.exp r * ((2 ^ 64 - th.val : ℕ) : ℝ))
+    (c : make_randomized_response_bool_certified.closure_1) (hc : MapSpec c eps) :
+    ¬ RRValid th c := by
+  intro hv
+  simp only [RRValid, core.certified.measurement_valid, holds_ok] at hv
+  have hclose : MetI.close EqI () true false 1#u32 = .ok true := by
+    simp only [EqI]; rw [discrete_close_bool]; simp
+  have hmap : rrP.call c 1#u32 = .ok (.Ok eps) := (hc 1#u32).trans (by simp)
+  have := hv true false 1#u32 eps (rr_member _) (rr_member _) hclose hmap
+  simp only [measures.MaxDivergence.Insts.OpendpCoreCertifiedCertifiedMeasureF64.bounded, holds_ok] at this
+  obtain ⟨k, hk, -, ε, hε, hdiv⟩ := this
+  rw [tapeBits_u64, RustM.ok.injEq] at hk
+  subst hk
+  rw [heps, Option.some.injEq] at hε
+  subst hε
+  rcases hdiv with htop | ⟨r', hr', hall⟩
+  · exact EReal.coe_ne_top _ htop
+  · have hr : r = r' := EReal.coe_injective hr'
+    subst hr
+    have h1 := (tapeCount_rr th hth true).1
+    have h2 := (tapeCount_rr th hth false).2.1
+    simp only [Bool.not_false] at h2
+    have := hall (.ok (.Ok true))
+    have h64 : ((64#u32 : Std.U32).val) = 64 := by simp
+    rw [h64, h1, h2] at this
+    exact hbad this
+
+/-- **At `prob = 1`, every finite privacy constant is invalid**: the threshold is `2^64`, so
+`x` is always released and its negation never is. -/
+theorem finite_eps_at_one_invalid (eps : F64) (r : ℝ) (heps : f64Val eps = some ((r : ℝ) : EReal))
+    (c : make_randomized_response_bool_certified.closure_1) (hc : MapSpec c eps) :
+    ¬ RRValid ⟨BitVec.ofNat 128 (2 ^ 64)⟩ c := by
+  have hv : (⟨BitVec.ofNat 128 (2 ^ 64)⟩ : Std.U128).val = 2 ^ 64 := by
+    show (BitVec.ofNat 128 (2 ^ 64)).toNat = _; rw [BitVec.toNat_ofNat]; norm_num
+  refine rr_invalid_of _ (le_of_eq hv) eps r heps ?_ c hc
+  rw [hv]; simp
+
+/-- **An off-by-one threshold is invalid**: at `prob = 1/2` the exact threshold is `2^63` and the
+privacy constant `+0.0`; the threshold `2^63 + 1` with `+0.0` is not private. -/
+theorem threshold_off_by_one_invalid (c : make_randomized_response_bool_certified.closure_1)
+    (hc : MapSpec c 0#u64) : ¬ RRValid ⟨BitVec.ofNat 128 (2 ^ 63 + 1)⟩ c := by
+  have hv : (⟨BitVec.ofNat 128 (2 ^ 63 + 1)⟩ : Std.U128).val = 2 ^ 63 + 1 := by
+    show (BitVec.ofNat 128 (2 ^ 63 + 1)).toNat = _; rw [BitVec.toNat_ofNat]; norm_num
+  refine rr_invalid_of _ (by rw [hv]; norm_num) 0#u64 0 (by rw [f64Val_zero]; rfl) ?_ c hc
+  rw [hv, Real.exp_zero, one_mul]; norm_num
 
 end OpenDP

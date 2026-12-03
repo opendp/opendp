@@ -1,7 +1,7 @@
 # Hax verification of OpenDP (see proofs/README.md). Run `proofs/verify.sh`, which runs
 # `cargo hax extract opendp` among its checks.
 
-# The `opendp` scenario: every certified constructor, extracted to Lean.
+# The `opendp` scenario: the verified constructors, extracted to Lean.
 #
 # Output: `proofs/Opendp/Extraction/` (generated, gitignored) and `proofs/llbc/`. hax seeds
 # `proofs/Opendp/Assumptions/` from its templates only when the files are missing; they are
@@ -21,8 +21,12 @@ package = "opendp"
 no-default-features = true
 features = ["contrib"]
 charon-args = [
-    # certified constructors (one root each; `proofs/verify.sh` checks this list is complete)
+    # verified constructors: the certified constructor and its public wrapper (one root each)
     "--start-from-if-exists=opendp::measurements::randomized_response::make_randomized_response_bool_certified",
+    "--start-from-if-exists=opendp::measurements::randomized_response::make_randomized_response_bool",
+    # trusted erasure into the public `Measurement` (`Arc<dyn Fn>`, which Aeneas does not model)
+    "--opaque=opendp::core::certified::_::into_measurement",
+    "--opaque=opendp::core::Measurement",
     # the certified measurement's API, which the end-to-end theorems are stated over
     "--start-from-if-exists=opendp::core::certified::_::invoke_with_tape",
     "--start-from-if-exists=opendp::core::certified::_::map",
