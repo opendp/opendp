@@ -11,12 +11,15 @@ def new_fully_adaptive_composition_queryable(
         output_measure.composability(Adaptivity.FullyAdaptive), Composability.Sequential
     )
 
-    privacy_maps = []  # Vec<PrivacyMap<MI, MO>> `\label{mutable-state}`
+    privacy_maps = []  # `\label{mutable-state}`
+    accumulator = output_measure.new_accumulator() if d_in is not None else None
+    query_count = 0
 
     def transition(  # `\label{transition}`
         self_: OdometerQueryable[Measurement[DI, MI, MO, TO], TO, MO_Distance],
         query: Query[OdometerQuery[Measurement[DI, MI, MO, TO]]],
     ):
+        nonlocal query_count
         # this queryable and wrapped children communicate via an AskPermission query
         # defined here, where no-one else can access the type
         @dataclass
@@ -48,7 +51,7 @@ def new_fully_adaptive_composition_queryable(
                     # This way, when the child gets a query it sends an AskPermission query
                     # to this parent queryable, giving this sequential odometer queryable
                     # a chance to deny the child permission to execute
-                    child_id = privacy_maps.len()
+                    child_id = query_count
 
                     def callback():
                         if enforce_sequentiality:
@@ -64,7 +67,11 @@ def new_fully_adaptive_composition_queryable(
 
                 # Reserve the privacy loss before invoking the measurement.
                 # A fallible postprocessor cannot refund an internal release.
-                privacy_maps.push(meas.privacy_map)  # `\label{child-privacy-map}`
+                if d_in is not None:  # `\label{child-privacy-map}`
+                    output_measure.accumulate(accumulator, meas.privacy_map.eval(d_in))
+                else:
+                    privacy_maps.push(meas.privacy_map)
+                query_count += 1
 
                 try:
                     answer = meas.invoke_wrap(data, seq_wrapper)  # `\label{invoke}`
@@ -77,8 +84,11 @@ def new_fully_adaptive_composition_queryable(
             case Query.External(OdometerQuery.PrivacyLoss(d_in_q)):
                 if d_in is not None and d_in_q.total_cmp(d_in) != Ordering.Equal:
                     raise ValueError("d_in must match")  # `\label{d-in-check}`
-                d_mids = [m.eval(d_in_q) for m in privacy_maps]
-                d_out = output_measure.compose(d_mids)
+                if accumulator is not None:
+                    d_out = output_measure.accumulated(accumulator)
+                else:
+                    d_mids = [m.eval(d_in_q) for m in privacy_maps]
+                    d_out = output_measure.compose(d_mids)
                 return Answer.External(OdometerAnswer.Map(d_out))
 
             case Query.Internal(query):
@@ -86,7 +96,7 @@ def new_fully_adaptive_composition_queryable(
                 #     who is asking for permission to execute
                 if isinstance(query, AskPermission):  # `\label{ask-permission-handler}`
                     # deny permission if the sequential odometer has moved on
-                    if query.id + 1 != privacy_maps.len():
+                    if query.id + 1 != query_count:
                         raise ValueError("sequential odometer has received a new query")
 
                     # otherwise, return Ok to approve the change

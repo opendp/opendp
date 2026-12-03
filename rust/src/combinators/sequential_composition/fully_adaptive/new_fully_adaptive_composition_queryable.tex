@@ -51,7 +51,7 @@ Types matching those in the pseudocode.
         the OpenDP Library implementation eagerly accounts for all future privacy loss of the child mechanism immediately (on line \ref{child-privacy-map}),
         even if the analyst never interacts with the spawned interactive mechanism.
         This accounting precedes invocation on line \ref{invoke},
-        so an error during invocation or fallible postprocessing does not remove the child's privacy map.
+        so an error during invocation or fallible postprocessing does not refund the child's privacy loss.
         The sequentiality hook is enabled before either a successful answer or an invocation error is returned.
         \item The OpenDP Library represents interactive mechanisms via queryables,
         where the state $s$ is hidden from the adversary. When invoking $\mathcal{M}_k$,
@@ -71,8 +71,12 @@ Types matching those in the pseudocode.
 
     We now discuss how the pseudocode implements this equivalent algorithm.
     The input domain, input metric, privacy measure and data are moved into the transition function,
-    as well as a mutable list of privacy losses from line \ref{mutable-state},
-    to form the state.
+    as well as accounting state from line \ref{mutable-state}, to form the state.
+    Without a fixed \din, the state retains privacy maps as before.
+    With a fixed \din, the state instead contains an accumulator initialized to the empty composition.
+    By the accumulator contract, after each successful update its snapshot bounds the composition of all recorded distances.
+    A failed map evaluation or accumulator update occurs before invocation, leaves the accounting state unchanged, and releases no data.
+    The separate query counter advances exactly when a child's privacy loss is recorded, preserving the sequentiality check.
 
     First consider the case where the privacy measure satisfies concurrent composition.
     Lines \ref{metric-check} and \ref{measure-check} are necessary to guarantee that the constructed odometer queryable

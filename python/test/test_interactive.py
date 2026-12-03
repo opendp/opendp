@@ -243,9 +243,12 @@ def test_fully_adaptive_failed_postprocessing_counts_privacy_loss():
     assert qbl.privacy_loss(1) > rr.map(1)
 
 
-def test_filter_failed_postprocessing_counts_privacy_loss():
+@pytest.mark.parametrize("fixed_d_in", [None, 1])
+def test_filter_failed_postprocessing_counts_privacy_loss(fixed_d_in):
     rr = dp.m.make_randomized_response_bool(prob=0.75)
-    odometer = dp.c.make_fully_adaptive_composition(*rr.input_space, rr.output_measure)
+    odometer = dp.c.make_fully_adaptive_composition(
+        *rr.input_space, rr.output_measure, d_in=fixed_d_in
+    )
     qbl = dp.c.make_privacy_filter(odometer, d_in=1, d_out=3.0)(True)
     with pytest.raises(dp.OpenDPException):
         qbl(rr >> _failing_constructor_after_release)
@@ -254,9 +257,12 @@ def test_filter_failed_postprocessing_counts_privacy_loss():
     assert qbl.privacy_loss(1) > rr.map(1)
 
 
-def test_filter_exhaustion_withholds_postprocessing_error():
+@pytest.mark.parametrize("fixed_d_in", [None, 1])
+def test_filter_exhaustion_withholds_postprocessing_error(fixed_d_in):
     rr = dp.m.make_randomized_response_bool(prob=0.75)
-    odometer = dp.c.make_fully_adaptive_composition(*rr.input_space, rr.output_measure)
+    odometer = dp.c.make_fully_adaptive_composition(
+        *rr.input_space, rr.output_measure, d_in=fixed_d_in
+    )
     qbl = dp.c.make_privacy_filter(odometer, d_in=1, d_out=0.0)(True)
     with pytest.raises(dp.OpenDPException, match="filter is now exhausted"):
         qbl(rr >> _failing_constructor_after_release)
@@ -264,9 +270,12 @@ def test_filter_exhaustion_withholds_postprocessing_error():
         qbl(rr)
 
 
-def test_filter_failed_postprocessing_cannot_refund_budget():
+@pytest.mark.parametrize("fixed_d_in", [None, 1])
+def test_filter_failed_postprocessing_cannot_refund_budget(fixed_d_in):
     rr = dp.m.make_randomized_response_bool(prob=0.75)
-    odometer = dp.c.make_fully_adaptive_composition(*rr.input_space, rr.output_measure)
+    odometer = dp.c.make_fully_adaptive_composition(
+        *rr.input_space, rr.output_measure, d_in=fixed_d_in
+    )
     qbl = dp.c.make_privacy_filter(odometer, d_in=1, d_out=rr.map(1))(True)
     with pytest.raises(dp.OpenDPException):
         qbl(rr >> _failing_constructor_after_release)

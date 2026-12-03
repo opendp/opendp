@@ -40,8 +40,12 @@ mod ffi;
 ///
 /// # Runtime
 /// Constructing the odometer is `O(1)`.
-/// Each invocation adds `O(1)` bookkeeping beyond the cost of the queried measurement,
-/// while a privacy-loss query over `m` prior invocations costs `O(m)`.
+/// Without `d_in`, each invocation adds `O(1)` bookkeeping and a privacy-loss
+/// query over `m` prior invocations evaluates `m` privacy maps.
+/// With `d_in`, each invocation evaluates its privacy map once and accumulates
+/// the result before invocation. Privacy-loss queries do not revisit prior maps.
+/// Incremental RDP accounting evaluates a fixed set of orders and returns a
+/// conservative curve independent of the number of invocations.
 ///
 /// # Arguments
 /// * `input_domain` - indicates the space of valid input datasets
@@ -108,6 +112,11 @@ where
     );
 
     let mut privacy_maps: Vec<PrivacyMap<MI, MO>> = vec![];
+    let mut accumulator = d_in
+        .as_ref()
+        .map(|_| output_measure.new_accumulator())
+        .transpose()?;
+    let mut query_count = 0;
 
     Queryable::new(
         move |self_: &OdometerQueryable<
@@ -132,7 +141,7 @@ where
 
                     let seq_wrapper = require_sequentiality.then(|| {
                         // Wrap any spawned queryables with a check that no new queries have been asked.
-                        let child_id = privacy_maps.len();
+                        let child_id = query_count;
                         let mut self_ = self_.clone();
 
                         Wrapper::new_recursive_pre_hook(enclose!(
@@ -149,7 +158,13 @@ where
 
                     // Account before accessing the data. A failed invocation may
                     // already have produced a private release during postprocessing.
-                    privacy_maps.push(meas.privacy_map.clone());
+                    if let Some(d_in) = &d_in {
+                        let distance = meas.privacy_map.eval(d_in)?;
+                        output_measure.accumulate(accumulator.as_mut().unwrap(), distance)?;
+                    } else {
+                        privacy_maps.push(meas.privacy_map.clone());
+                    }
+                    query_count += 1;
 
                     // Retain the result until sequentiality is enforced, even on error.
                     let answer = meas.invoke_wrap(&data, seq_wrapper);
@@ -170,18 +185,22 @@ where
                             );
                         }
                     }
-                    let d_mids = (privacy_maps.iter())
-                        .map(|m| m.eval(d_in_q))
-                        .collect::<Fallible<_>>()?;
-
-                    let d_out = output_measure.compose(d_mids)?;
+                    let d_out = if let Some(accumulator) = &accumulator {
+                        output_measure.accumulated(accumulator)?
+                    } else {
+                        let d_mids = privacy_maps
+                            .iter()
+                            .map(|m| m.eval(d_in_q))
+                            .collect::<Fallible<_>>()?;
+                        output_measure.compose(d_mids)?
+                    };
                     Answer::External(OdometerAnswer::PrivacyLoss(d_out))
                 }
                 Query::Internal(query) => {
                     // check if the query is from a child queryable who is asking for permission to execute
                     if let Some(AskPermission(id)) = query.downcast_ref() {
                         // deny permission if the sequential odometer has moved on
-                        if *id + 1 != privacy_maps.len() {
+                        if *id + 1 != query_count {
                             return fallible!(
                                 FailedFunction,
                                 "sequential odometer has received a new query"

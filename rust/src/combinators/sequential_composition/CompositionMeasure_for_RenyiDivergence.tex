@@ -30,6 +30,7 @@ None
   \texttt{composability} returns \texttt{Ok(out)} if the composition of a vector of privacy parameters \texttt{d\_mids}
   is bounded above by \texttt{self.compose(d\_mids)} under \texttt{adaptivity} adaptivity and \texttt{out}-composability.
   Otherwise returns an error.
+  The incremental accumulator satisfies the same composition guarantee, although its bound may be looser.
 \end{theorem}
 
 \begin{proof}
@@ -47,6 +48,14 @@ None
 
     This table is reflected in the implementation of \texttt{composability} on line~\ref{line:composability}.
   \end{center}
+
+  For incremental composition, at each preset order $a_j>1$, initialize the sum to zero and add the child's bound at $a_j$ with directed addition.
+  By induction, after every successful update, the sum upper-bounds the total Rényi divergence at $a_j$ under the same composition theorem.
+  If any evaluation or addition fails, the new vector is discarded and the old state is unchanged.
+  At a query order $1<\alpha\le a_j$, monotonicity of Rényi divergence in its order implies that the sum at $a_j$ is also a valid upper bound at $\alpha$.
+  The snapshot returns the sum at the smallest preset order at least $\alpha$, or the vacuous bound $\infty$ beyond the grid.
+  The empty accumulator represents zero privacy loss at every valid order.
+  Snapshots own their sums and do not evaluate historical privacy maps.
 
 \end{proof}
 

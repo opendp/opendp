@@ -132,21 +132,23 @@ fn test_fully_adaptive_failed_postprocessing_counts_privacy_loss() -> Fallible<(
             make_randomized_response_bool(-1.0, false)?;
             Ok(false)
         }))?;
-    let mut qbl = make_fully_adaptive_composition(
-        AtomDomain::<bool>::default(),
-        DiscreteDistance,
-        MaxDivergence,
-        None,
-    )?
-    .invoke(&true)?;
+    for d_in in [None, Some(1)] {
+        let mut qbl = make_fully_adaptive_composition(
+            AtomDomain::<bool>::default(),
+            DiscreteDistance,
+            MaxDivergence,
+            d_in,
+        )?
+        .invoke(&true)?;
 
-    assert!(qbl.invoke(failing).is_err());
-    assert_eq!(qbl.privacy_loss(1)?, budget);
-    assert!(qbl.invoke(rr).is_ok());
-    assert_eq!(
-        qbl.privacy_loss(1)?,
-        MaxDivergence.compose(vec![budget; 2])?
-    );
+        assert!(qbl.invoke(failing.clone()).is_err());
+        assert_eq!(qbl.privacy_loss(1)?, budget);
+        assert!(qbl.invoke(rr.clone()).is_ok());
+        assert_eq!(
+            qbl.privacy_loss(1)?,
+            MaxDivergence.compose(vec![budget; 2])?
+        );
+    }
     Ok(())
 }
 
@@ -191,22 +193,24 @@ fn test_fully_adaptive_failure_retires_previous_sequential_child() -> Fallible<(
         >> Function::new_fallible(|_: &Queryable<(), bool>| {
             fallible!(FailedFunction, "postprocessing failed") as Fallible<Queryable<(), bool>>
         }))?;
-    let mut qbl = make_fully_adaptive_composition::<_, _, _, Box<dyn Any>>(
-        AtomDomain::<bool>::default(),
-        DiscreteDistance,
-        Approximate(ZeroConcentratedDivergence),
-        None,
-    )?
-    .invoke(&true)?;
+    for d_in in [None, Some(1)] {
+        let mut qbl = make_fully_adaptive_composition::<_, _, _, Box<dyn Any>>(
+            AtomDomain::<bool>::default(),
+            DiscreteDistance,
+            Approximate(ZeroConcentratedDivergence),
+            d_in,
+        )?
+        .invoke(&true)?;
 
-    let mut previous: Queryable<(), bool> = qbl.invoke_poly(child.into_poly())?;
-    assert!(previous.eval(&())?);
-    assert!(qbl.invoke(failing.into_poly()).is_err());
-    assert!(previous.eval(&()).is_err());
-    assert_eq!(
-        qbl.privacy_loss(1)?,
-        Approximate(ZeroConcentratedDivergence).compose(vec![(1.0, 1e-7); 2])?
-    );
+        let mut previous: Queryable<(), bool> = qbl.invoke_poly(child.clone().into_poly())?;
+        assert!(previous.eval(&())?);
+        assert!(qbl.invoke(failing.clone().into_poly()).is_err());
+        assert!(previous.eval(&()).is_err());
+        assert_eq!(
+            qbl.privacy_loss(1)?,
+            Approximate(ZeroConcentratedDivergence).compose(vec![(1.0, 1e-7); 2])?
+        );
+    }
     Ok(())
 }
 
@@ -257,5 +261,96 @@ fn test_fully_adaptive_sequential_child_accepts_queries() -> Fallible<()> {
     )?
     .invoke(&true)?;
     assert!(qbl.invoke(child)?.eval(&())?);
+    Ok(())
+}
+
+#[test]
+fn test_fixed_distance_accumulates_once() -> Fallible<()> {
+    use std::cell::Cell;
+
+    let calls = Rc::new(Cell::new(0));
+    let measurement = Measurement::new(
+        AtomDomain::<bool>::default(),
+        DiscreteDistance,
+        MaxDivergence,
+        Function::new(|_: &bool| true),
+        PrivacyMap::new(enclose!(calls, move |_: &u32| {
+            calls.set(calls.get() + 1);
+            0.5
+        })),
+    )?;
+    let mut qbl = make_fully_adaptive_composition(
+        AtomDomain::<bool>::default(),
+        DiscreteDistance,
+        MaxDivergence,
+        Some(1),
+    )?
+    .invoke(&true)?;
+    assert_eq!(qbl.privacy_loss(1)?, 0.0);
+    for i in 1..=3 {
+        qbl.invoke(measurement.clone())?;
+        assert_eq!(qbl.privacy_loss(1)?, 0.5 * f64::from(i));
+        assert_eq!(qbl.privacy_loss(1)?, 0.5 * f64::from(i));
+        assert_eq!(calls.get(), i);
+    }
+    Ok(())
+}
+
+#[test]
+fn test_fixed_distance_rdp_snapshot() -> Fallible<()> {
+    use crate::measures::RenyiDivergence;
+    use std::cell::Cell;
+
+    let calls = Rc::new(Cell::new(0));
+    let curve = Function::new(enclose!(calls, move |alpha: &f64| {
+        calls.set(calls.get() + 1);
+        *alpha
+    }));
+    let measurement = Measurement::new(
+        AtomDomain::<bool>::default(),
+        DiscreteDistance,
+        RenyiDivergence,
+        Function::new(|_: &bool| true),
+        PrivacyMap::new(move |_| curve.clone()),
+    )?;
+    let mut qbl = make_fully_adaptive_composition(
+        AtomDomain::<bool>::default(),
+        DiscreteDistance,
+        RenyiDivergence,
+        Some(1),
+    )?
+    .invoke(&true)?;
+    assert_eq!(qbl.privacy_loss(1)?.eval(&2048.0)?, 0.0);
+    qbl.invoke(measurement.clone())?;
+    let snapshot = qbl.privacy_loss(1)?;
+    let per_step = calls.get();
+    assert!(per_step > 0);
+    qbl.invoke(measurement)?;
+    assert_eq!(calls.get(), 2 * per_step);
+    let current = qbl.privacy_loss(1)?;
+    assert_eq!(snapshot.eval(&2.0)?, 2.0);
+    assert_eq!(current.eval(&2.0)?, 4.0);
+    assert_eq!(current.eval(&2.5)?, 6.0);
+    assert_eq!(current.eval(&2048.0)?, f64::INFINITY);
+    assert_eq!(calls.get(), 2 * per_step);
+
+    // An error after some orders have been evaluated must not partially update
+    // the accumulator or invoke the measurement.
+    let failing = Measurement::new(
+        AtomDomain::<bool>::default(),
+        DiscreteDistance,
+        RenyiDivergence,
+        Function::new(|_: &bool| panic!("accounting must precede invocation")),
+        PrivacyMap::new(|_| {
+            Function::new_fallible(|alpha: &f64| {
+                if *alpha >= 4.0 {
+                    return fallible!(FailedMap, "unevaluable order");
+                }
+                Ok(*alpha)
+            })
+        }),
+    )?;
+    assert!(qbl.invoke(failing).is_err());
+    assert_eq!(qbl.privacy_loss(1)?.eval(&2.0)?, 4.0);
     Ok(())
 }
