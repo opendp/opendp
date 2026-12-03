@@ -43,14 +43,15 @@ def MaxDivF64 {TI TO T : Type} (U : opendp.core.certified.UniformTape T)
 
 /-! ## Generic measurement validity
 
-OpenDP's privacy guarantee for a measurement `(D, f, M_in, M_out, map)` (`\\validMeasurement`
-in `lib.sty`), as partial correctness: for all members `x, y` of `D` with
+OpenDP's privacy guarantee for a measurement `(D, f, M_in, M_out, map)`: the second clause of
+`\validMeasurement` (`lib.sty`), as partial correctness. For all members `x, y` of `D` with
 `d_{M_in}(x, y) ≤ d_in`, *if* the map returns `Ok d_out` then `D_{M_out}(f(x), f(y)) ≤ d_out`.
 
 * A map that returns `Err`, panics or diverges certifies nothing, which is sound.
 * Errors, panics and divergence of the *function* are outcomes of `f(x)` like any other, and
-  `bounded` ranges over all outcomes: an error that depends on the data is a privacy leak and
-  falsifies the bound. This replaces OpenDP's separate data-independent-errors clause.
+  `bounded` ranges over all outcomes. This does not encode `\validMeasurement`'s first clause
+  (errors are data-independent): that is proved per mechanism (for randomized response,
+  `rr_distribution` shows the function never errs on a tape).
 * Membership and closeness that fail, panic or diverge count as "not a member" / "not close". -/
 def MeasurementValid {C Din Dout E : Type}
     (member : C → RustM (CoreModels.core.result.Result Bool E))

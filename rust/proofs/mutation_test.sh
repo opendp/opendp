@@ -44,8 +44,9 @@ run zero_privacy_map reject $RR '{ zero } else { privacy_constant }' '{ zero } e
 # the threshold is off by one
 run threshold_plus_one reject $BERN 'u128::from(significand) << (exponent_field - 1011)' \
   '(u128::from(significand) << (exponent_field - 1011)) + 1'
-# the privacy constant is rounded the wrong way
-run lower_endpoint reject $RR '.ln()?.upper_f64()' '.ln()?.lower_f64()'
+# the privacy constant is computed from the inverted ratio (1 - prob) / prob: under-reported
+run inverted_ratio reject $RR '(prob.clone() / (one - prob)?)?.ln()?.upper_f64()' \
+  '((one - prob.clone())? / prob)?.ln()?.upper_f64()'
 # the generic obligation of `CertifiedMeasurement::new` is dropped
 run drop_generic_requires reject $CERT \
   '    #[hax_lib::requires(measurement_valid(&input_domain, &input_metric, &output_measure, &function, &privacy_map))]

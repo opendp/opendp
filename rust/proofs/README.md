@@ -31,9 +31,11 @@ each advertised theorem depends on exactly `propext`, `Classical.choice` and `Qu
 `proofs/llbc/`) is generated and untracked.
 
 `proofs/mutation_test.sh` (about 5 minutes) introduces representative bugs into the Rust code (a
-leak, an under-reporting map, an off-by-one threshold, wrong rounding, a dropped `requires`, a
+leak, an under-reporting map, an off-by-one threshold, an inverted ratio, a dropped `requires`, a
 wrapper that ignores `prob`) and requires `verify.sh` to fail; a control (an equivalent map) must
-pass.
+pass. Some rejections happen at a lemma that pins down the code (the installed map, the threshold
+computation) rather than at the privacy inequality; `finite_eps_at_one_invalid` and
+`threshold_off_by_one_invalid` show in Lean that such bugs do break privacy.
 
 ## Layout
 
@@ -70,10 +72,12 @@ they describe what the constructor returns, not that it returns.
 * `rr_public`: the public constructor returns only `into_measurement` of such an `m`.
 * `finite_eps_at_one_invalid`, `threshold_off_by_one_invalid`: the obligation is not vacuous.
 
-The obligation (`MeasurementValid`, `Privacy.lean`) is OpenDP's `\validMeasurement` as partial
-correctness: for members `x, y` that are close at `d_in`, *if* the map returns `d_out`, the
-function's output distributions on `x` and `y` are within `d_out`. A map that refuses certifies
-nothing. Errors of the function are outcomes, so a data-dependent error falsifies the bound.
+The obligation (`MeasurementValid`, `Privacy.lean`) is the privacy clause of OpenDP's
+`\validMeasurement` as partial correctness: for members `x, y` that are close at `d_in`, *if* the
+map returns `d_out`, the function's output distributions on `x` and `y` (errors, panics and
+divergence included) are within `d_out`. A map that refuses certifies nothing. The other clause,
+that errors do not depend on the data, is not part of the generic obligation; for randomized
+response it follows from `rr_distribution` (no tape gives an error) and the entropy assumption.
 
 ## Trusted
 

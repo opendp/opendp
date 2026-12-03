@@ -59,8 +59,10 @@ None
         \item \texttt{into\_measurement} (line \ref{line:erase}): the released function passes a fresh tape to
               \texttt{function}, and the privacy map is \texttt{privacy\_map}, unchanged.
     \end{itemize}
-    An entropy error is an outcome that does not depend on the input, with the same probability for $x$
-    and $x'$; since $d_{out} \ge 0$ (\texttt{MaxDivLe.nonneg}), mixing it in preserves the bound.
+    Runtime errors are data-independent: on every tape \texttt{function} returns $x$ or $\lnot x$ and never
+    an error (\texttt{rr\_distribution}), so the only error of the released function is an entropy error,
+    which does not depend on the input. It has the same probability for $x$ and $x'$, and since
+    $d_{out} \ge 0$ (\texttt{MaxDivLe.nonneg}), mixing it in preserves the privacy bound.
 \end{proof}
 
 
