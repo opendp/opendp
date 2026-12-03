@@ -56,6 +56,9 @@ for c in $LEAN_CALLERS; do
   echo "$COVERED" | tr ' ' '\n' | grep -q "^${c##*.}=" \
     || { echo "FAIL: extracted $c calls CertifiedMeasurement::new but has no certified theorem"; exit 1; }
 done
+# (e) the public constructor is exactly the certified constructor, erased (trusted wrapper, not extracted)
+grep -qF 'make_randomized_response_bool_certified(prob)?.into_measurement()' src/measurements/randomized_response/mod.rs \
+  || { echo "FAIL: make_randomized_response_bool no longer wraps the certified constructor"; exit 1; }
 echo "coverage: users of CertifiedMeasurement = $(echo $SRC_USERS); extracted callers of new = $(echo $LEAN_CALLERS)"
 
 # 3. Build and audit.

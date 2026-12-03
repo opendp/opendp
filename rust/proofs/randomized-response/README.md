@@ -13,7 +13,7 @@ make_randomized_response_bool(prob)
 
 ## What is proved
 
-The proofs live in `lean/RandomizedResponse/Verification/`. Every theorem assumes one hypothesis,
+The proofs live in `lean/RandomizedResponse/Verification/`. The end-to-end theorems assume one hypothesis,
 `C : DirectedContract SFT val`: the directed-rounding contract of the `SoftFloat` scalar (see
 "Trusted" below). Write `p` for the binary64 value of `prob`.
 
@@ -37,7 +37,9 @@ The results are partial correctness: they are statements about what the construc
 The constructor calls opaque `SoftFloat` operations and formatting code, and those could in
 principle panic or diverge. That would not release data. The proofs also do not show that the
 constructor returns `Ok` for every supported `prob`. When a `SoftFloat` operation errs, the
-constructor refuses, and in OpenDP a refusal is sound.
+constructor refuses, and in OpenDP a refusal is sound. So if the opaque `SoftFloat` always
+erred, the end-to-end theorems would hold vacuously. Only the runtime tests (for example
+`ln 3` at `prob = 0.75`) show that the constructor does return measurements.
 
 ## Layout
 
@@ -122,10 +124,13 @@ extracted.
    `test_bool_erased_frequency` rejects it, and `test_bool_erased_map_matches_certified_map`
    compares the erased map with the certified one. Neither the erasure nor entropy depends on
    the mechanism, so one argument covers every certified constructor.
-4. **Ghost semantics** (`Semantics.lean`, `Assumptions/FunsExternal.lean`). These definitions are
+4. **The public wrapper.** `make_randomized_response_bool(prob)` is one unextracted line:
+   `make_randomized_response_bool_certified(prob)?.into_measurement()`. `check.sh` checks that
+   this line is present verbatim.
+5. **Ghost semantics** (`Semantics.lean`, `Assumptions/FunsExternal.lean`). These definitions are
    *what privacy means*, and they need review: `MeasurementValid`, `MaxDivF64`/`MaxDivLe` (pure
    DP over all outcomes of `RustM`, including panics), and `f64Val`.
-5. **Models.**
+6. **Models.**
    * `f64` is modelled as `U64` bits, with `to_bits` and `from_bits` as the identity. Rust's
      `to_bits` and `from_bits` are bit transmutes, and the verified code does no float
      arithmetic.
@@ -133,7 +138,7 @@ extracted.
      and `PartialEq` impls of the domains are opaque. They appear only on refusal paths, or not
      at all in the guarantee. Membership uses `Option::clone` on `None`, which CoreModels defines.
    * The CoreModels and Aeneas library models are trusted (for example, `From<u64> for u128`).
-6. **Toolchain.** hax 0.5.0, Charon nightly-2026.10.31, Aeneas build-2b9e3ea, Lean v4.35.0 and
+7. **Toolchain.** hax 0.5.0, Charon nightly-2026.10.31, Aeneas build-2b9e3ea, Lean v4.35.0 and
    Mathlib.
 
 There are no mechanism-specific correspondence axioms, and no generated function body was patched.
@@ -187,5 +192,8 @@ syntactic: one rewrites the branch, and the other also changes the closure's cap
   * keep spec decorations under selection;
   * match `Debug` impls outside the crate root.
 * **`dyn Fn`:** there is no Aeneas model, so erasure stays trusted.
+* **Cost:** `hax-lib` (`=0.5.0`) is now a normal dependency of `opendp`. The ghost functions
+  return `hax_lib::Prop`, and the attributes are compiled away. Making it optional behind a
+  feature would need `cfg_attr` on every spec attribute.
 * **Not done:** a proof that `sample_from_uniform_bytes` (`from_be_bytes` over 8 uniform bytes)
   is uniform on `u64`. This would shrink the entropy assumption to "the bytes are uniform".
