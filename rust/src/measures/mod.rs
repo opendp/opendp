@@ -195,6 +195,8 @@ pub enum AccountingPreference {
 /// At $s=0$ this is ordinary RDP; at $s=1$ the representation is vacuous.
 /// A zCDP representation with parameter $\rho$ and delta $s$ has
 /// the same semantics as RDP with $r(a)=a\rho$.
+/// A Gaussian-DP representation with parameter $\\mu$ bounds the tradeoff
+/// function below by the Gaussian tradeoff with parameter $\\mu$.
 /// An empty guarantee is vacuous.
 #[derive(Clone, Debug, Default)]
 pub struct MultiDP {

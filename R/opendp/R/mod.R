@@ -560,6 +560,14 @@ with_zCDP <- function(this, rho, delta = 0.) {
   `_privacy_guarantee_with_zCDP`(this, rho, delta)
 }
 
+#' Attach a Gaussian-DP bound with parameter mu (idealized numerics).
+#' @param this A privacy guarantee.
+#' @param mu Nonnegative Gaussian-DP parameter.
+#' @export
+with_gaussianDP <- function(this, mu) {
+  `_privacy_guarantee_with_gaussianDP`(this, mu)
+}
+
 #' new queryable
 #'
 #' @concept mod
