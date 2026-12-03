@@ -580,3 +580,13 @@ def test_erfc():
     from opendp._data import erfc
 
     assert erfc(0.5) == 0.4795001222363462
+
+
+def test_privacy_guarantee_zcdp_representation():
+    from opendp.mod import PrivacyGuarantee
+
+    guarantee = PrivacyGuarantee().with_zCDP(0.5)
+    assert guarantee.epsilon(delta=0.1) > 0.0
+    assert guarantee.delta(epsilon=1.0) < 1.0
+    approximate = guarantee.with_zCDP(0.0, 0.2)
+    assert approximate.delta(epsilon=float("inf")) == 0.2

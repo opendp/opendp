@@ -82,6 +82,6 @@ It fixes the delta parameter in the curve, so that the resulting measurement can
         ... )
         >>> # FixedSmoothedMaxDivergence distances are (ε, δ) tuples
         >>> meas_fixed_approxDP.map(d_in=1.0)
-        (13.3861046488579, 1e-08)
+        (13.386104648857899, 1e-08)
 
 These last two combinators allow you to convert output distances in terms of ρ-zCDP to ε(δ)-approxDP, and then to (ε, δ)-approxDP.

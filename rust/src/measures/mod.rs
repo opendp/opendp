@@ -193,6 +193,8 @@ pub enum AccountingPreference {
 /// such that their conditioned distributions have Rényi divergence at most
 /// $r(a)$ in both directions for every finite order $a>1$.
 /// At $s=0$ this is ordinary RDP; at $s=1$ the representation is vacuous.
+/// A zCDP representation with parameter $\rho$ and delta $s$ has
+/// the same semantics as RDP with $r(a)=a\rho$.
 /// An empty guarantee is vacuous.
 #[derive(Clone, Debug, Default)]
 pub struct MultiDP {
