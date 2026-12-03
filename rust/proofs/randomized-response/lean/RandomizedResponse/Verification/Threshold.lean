@@ -40,9 +40,20 @@ theorem threshold_from_bits_spec (bits : Std.U64) (h : bits.val ≤ 0x3FF0000000
     subst i1_post
     simp at magnitude_post1 i_post1
     rw [magnitude_post1, i_post1]
-    have hb' : bits.bv ≤ 0x3FF0000000000000#64 := by
-      rw [BitVec.le_def]; simpa using hb
-    bv_decide
+    -- bit 63 of `bits` is clear, so masking it out changes nothing
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    simp only [BitVec.getLsbD_and, BitVec.getLsbD_not, hi, decide_true, Bool.true_and]
+    by_cases h63 : i = 63
+    · subst h63
+      have : bits.bv.getLsbD 63 = false := by
+        rw [BitVec.getLsbD, Nat.testBit_lt_two_pow (by omega)]
+      simpa [BitVec.getLsbD_eq_getElem] using this
+    · have : (9223372036854775808#64).getLsbD i = false := by
+        rw [BitVec.getLsbD, BitVec.toNat_ofNat]
+        rw [show 9223372036854775808 % 2 ^ 64 = 2 ^ 63 by norm_num, Nat.testBit_two_pow]
+        simpa using Ne.symm h63
+      simp [this]
   have hmagv : magnitude.val = bits.val := by
     simp only [UScalar.val, hmag]
   have hi3 : i3.val = 2 ^ 52 := by simp at i3_post; simpa [U64.size, U64.numBits] using i3_post

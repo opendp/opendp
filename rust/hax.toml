@@ -14,6 +14,9 @@ no-default-features = true
 features = ["contrib"]
 charon-args = [
     "--start-from-if-exists=opendp::measurements::randomized_response::make_randomized_response_bool_certified",
+    # the certified measurement's API, which the end-to-end theorems are stated over
+    "--start-from-if-exists=opendp::core::certified::_::invoke_with_tape",
+    "--start-from-if-exists=opendp::core::certified::_::map",
     # hax specification items (`requires` decorations) are not referenced from code:
     # root them explicitly, or the precondition is silently dropped
     "--start-from-attribute=_hax::json",

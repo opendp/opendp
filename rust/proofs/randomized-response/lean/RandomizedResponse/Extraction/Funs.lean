@@ -111,6 +111,56 @@ def core.certified.CertifiedMeasurement.new
       tape := ()
     }
 
+/-- [opendp::core::certified::{opendp::core::certified::CertifiedMeasurement<DI, MI, MO, T, F, P>}::invoke_with_tape]:
+    Source: 'src/core/certified.rs', lines 154:4-156:5
+    Visibility: public -/
+def core.certified.CertifiedMeasurement.invoke_with_tape
+  {DI : Type _} {MI : Type _} {MO : Type _} {TO : Type _} {T : Type _} {F :
+  Type _} {P : Type _} {Clause0_Carrier : Type _} {Clause2_Clause0_Distance :
+  Type _} {Clause3_Clause0_Distance : Type _} (DomainInst : core.Domain DI
+  Clause0_Carrier) (corecmpPartialEqInst : core.cmp.PartialEq Clause0_Carrier
+  Clause0_Carrier) (CertifiedMetricInst : core.certified.CertifiedMetric MI
+  Clause2_Clause0_Distance) (CertifiedMeasureInst :
+  core.certified.CertifiedMeasure MO Clause3_Clause0_Distance) (UniformTapeInst
+  : core.certified.UniformTape T)
+  (coreopsfunctionFnFPairShared0Clause0_CarrierTResultTOErrorInst :
+  core.ops.function.Fn F (Clause0_Carrier × T) (core.result.Result TO
+  error.Error))
+  (coreopsfunctionFnPTupleShared0Clause2_Clause0_DistanceResultClause3_Clause0_DistanceErrorInst
+  : core.ops.function.Fn P Clause2_Clause0_Distance (core.result.Result
+  Clause3_Clause0_Distance error.Error))
+  (self : core.certified.CertifiedMeasurement DI MI MO T F P)
+  (arg : Clause0_Carrier) (tape : T) :
+  RustM (core.result.Result TO error.Error)
+  := do
+  coreopsfunctionFnFPairShared0Clause0_CarrierTResultTOErrorInst.call
+    self.function (arg, tape)
+
+/-- [opendp::core::certified::{opendp::core::certified::CertifiedMeasurement<DI, MI, MO, T, F, P>}::map]:
+    Source: 'src/core/certified.rs', lines 158:4-160:5
+    Visibility: public -/
+def core.certified.CertifiedMeasurement.map
+  {DI : Type _} {MI : Type _} {MO : Type _} {TO : Type _} {T : Type _} {F :
+  Type _} {P : Type _} {Clause0_Carrier : Type _} {Clause2_Clause0_Distance :
+  Type _} {Clause3_Clause0_Distance : Type _} (DomainInst : core.Domain DI
+  Clause0_Carrier) (corecmpPartialEqInst : core.cmp.PartialEq Clause0_Carrier
+  Clause0_Carrier) (CertifiedMetricInst : core.certified.CertifiedMetric MI
+  Clause2_Clause0_Distance) (CertifiedMeasureInst :
+  core.certified.CertifiedMeasure MO Clause3_Clause0_Distance) (UniformTapeInst
+  : core.certified.UniformTape T)
+  (coreopsfunctionFnFPairShared0Clause0_CarrierTResultTOErrorInst :
+  core.ops.function.Fn F (Clause0_Carrier × T) (core.result.Result TO
+  error.Error))
+  (coreopsfunctionFnPTupleShared0Clause2_Clause0_DistanceResultClause3_Clause0_DistanceErrorInst
+  : core.ops.function.Fn P Clause2_Clause0_Distance (core.result.Result
+  Clause3_Clause0_Distance error.Error))
+  (self : core.certified.CertifiedMeasurement DI MI MO T F P)
+  (d_in : Clause2_Clause0_Distance) :
+  RustM (core.result.Result Clause3_Clause0_Distance error.Error)
+  := do
+  coreopsfunctionFnPTupleShared0Clause2_Clause0_DistanceResultClause3_Clause0_DistanceErrorInst.call
+    self.privacy_map d_in
+
 /-- Trait implementation: [opendp::metrics::{impl core::fmt::Debug for opendp::metrics::DiscreteDistance}]
     Source: 'src/metrics/mod.rs', lines 550:0-554:1 -/
 @[reducible]
