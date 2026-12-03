@@ -40,7 +40,8 @@ echo "coverage: callers of CertifiedMeasurement::new = $(echo $CALLERS)"
 if grep -E "declaration uses .sorry." $L/.lake/build.log; then echo "FAIL: sorry"; exit 1; fi
 EXPECTED_THEOREMS="$EXPECTED_THEOREMS OpenDPHax.rr_measurement_valid OpenDPHax.rr_private
   OpenDPHax.rr_distribution OpenDPHax.leak_invalid OpenDPHax.zero_map_invalid
-  OpenDPHax.fail_map_invalid OpenDPHax.div_map_invalid"
+  OpenDPHax.fail_map_invalid OpenDPHax.div_map_invalid
+  OpenDPHax.measurement_valid_iff_RRValidFor OpenDPHax.refusing_map_violates_rr_post"
 for t in $EXPECTED_THEOREMS; do
   grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" $L/.lake/build.log \
     || { echo "FAIL: missing or non-standard axiom audit for $t"; grep -F "'$t'" $L/.lake/build.log; exit 1; }

@@ -13,14 +13,14 @@ A generic certified constructor carries a Rust `requires` that names the concret
 
 What remains:
 
-1. **The erasure step itself is trusted.** Aeneas rejects `dyn Fn`, so the roughly 20 lines that wrap a verified closure into `Arc<dyn Fn>` and feed it a random tape are not seen by Lean. Their contract is generic and holds no mechanism-specific knowledge (see *Trusted boundaries*).
+1. **The erasure step itself is trusted.** Aeneas rejects `dyn Fn`, so all of `src/erasure.rs` (115 lines) is unseen by Lean. About 20 of those lines are `erase` and `sample_tape`; the rest are OpenDP's `Function`, `PrivacyMap` and `Measurement` types and their `invoke` and `map` methods. Their contract is generic and holds no mechanism-specific knowledge (see *Trusted boundaries*).
 2. **The randomized-response constructor's contract is a Lean theorem, not a Rust `ensures`.** Any `ensures` on a function returning `impl Fn` crashes Aeneas (reproducer in `probes/ensures_impl_trait`). The generic constructor's `requires` is still in Rust, and it is still discharged.
 
 ## Commands
 
 ```
 scripts/check.sh          # cargo test → extract → gates → lake build → axiom audit
-scripts/mutation_test.sh  # 9 mutations Lean must reject + 1 inside the trusted boundary
+scripts/mutation_test.sh  # 9 mutations Lean must reject, 2 equivalent controls it must accept, 1 inside the trusted boundary
 scripts/probe.sh          # higher-order extraction probes (Task 1)
 ```
 
@@ -98,48 +98,112 @@ def MeasurementValid (member : C → RustM Bool) (close : C → C → Din → Ru
 
 This gives coverage within the extracted crate. Code that is not extracted is outside it: callers in other crates, or code marked `exclude`.
 
-## Final theorems (`OpendpHaxPoc/Verification/`)
+## Final theorems (`proofs/lean/OpendpHaxPoc/Verification/`)
+
+These are the exact statements, copied from the source and namespaced in `OpenDPHax` unless noted. The abbreviations are defined in `RandomizedResponse.lean` and `Theorems.lean`:
+- `rrF` and `rrP` are the Aeneas-generated `Fn` instances of the two closures.
+- `DomI`, `MetI` and `MeaI` are the `AtomDomainBool`, `DiscreteDistance` and `MaxDivergence` instances.
+- `RRCertified` is the returned `CertifiedMeasurement` type.
+
+`core.CertifiedMeasurement.new.spec` is hax's generated statement. It unfolds to `(new.pre …).holds → ⦃⌜True⌝⦄ new … ⦃⇓ m => ⌜(new.post … m).holds⌝⦄`, where `pre` is `measurement_valid` of the arguments and `post` is `m.valid()`.
 
 ```lean
--- Core.lean: the generic constructor, for all DI MI MO TO F P (hax-generated statement)
-theorem core.CertifiedMeasurement.new.spec.proof … :
-  core.CertifiedMeasurement.new.spec DomainInst MetricInst MeasureInst FInst PInst
-    input_domain input_metric output_measure function privacy_map
-  -- unfolds to:  (new.pre …).holds → ⦃⌜True⌝⦄ new … ⦃⇓ m => ⌜(m.valid …).holds⌝⦄
+-- Core.lean:14
+theorem core.CertifiedMeasurement.new.spec.proof {DI MI MO TO F P : Type _}
+    {Clause0_Carrier : Type} {Clause1_Distance Clause2_Distance : Type _}
+    (DomainInst : core.Domain DI Clause0_Carrier)
+    (MetricInst : core.Metric MI Clause1_Distance)
+    (MeasureInst : core.Measure MO Clause2_Distance)
+    (FInst : core.ops.function.Fn F (Clause0_Carrier × Std.U8) (core.result.Result TO core.Error))
+    (PInst : core.ops.function.Fn P Clause1_Distance (core.result.Result Clause2_Distance core.Error))
+    (input_domain : DI) (input_metric : MI) (output_measure : MO) (function : F)
+    (privacy_map : P) :
+    core.CertifiedMeasurement.new.spec DomainInst MetricInst MeasureInst FInst PInst
+      input_domain input_metric output_measure function privacy_map
 
--- RandomizedResponse.lean: the obligation, discharged for the installed closures
-theorem rr_measurement_valid (n : U8) (hn : 128 ≤ n.val) (e : U32)
+-- RandomizedResponse.lean:138
+theorem rr_measurement_valid (n : Std.U8) (hn : 128 ≤ n.val) (e : Std.U32)
     (he : n.val ≤ 2 ^ e.val * (256 - n.val)) :
-  (core.measurement_valid DomI MetI MeaI rrF rrP () () () n e).holds
+    (core.measurement_valid core.AtomDomainBool.Insts.Opendp_hax_pocCoreDomainBool
+      core.DiscreteDistance.Insts.Opendp_hax_pocCoreMetricU32
+      core.MaxDivergence.Insts.Opendp_hax_pocCoreMeasureU32 rrF rrP () () () n e).holds
 
--- Theorems.lean: the constructor's contract, for every runtime numerator
-theorem rr_certified_spec (n : U8) :
-  ⦃⌜True⌝⦄ make_randomized_response_bool_certified n ⦃⇓ r => ⌜RRPost n r⌝⦄
-  -- RRPost n (Ok m)  := (m.valid …).holds ∧ ∀ d, ∃ d', m.map d = ok (Ok d')
-  -- RRPost n (Err _) := n.val < 128
+-- Theorems.lean:22
+def RRPost (n : Std.U8) : core.result.Result RRCertified core.Error → Prop
+  | .Ok m =>
+      (core.CertifiedMeasurement.valid DomI MetI MeaI rrF rrP m).holds ∧
+      ∀ d, ∃ d', core.CertifiedMeasurement.map DomI MetI MeaI rrF rrP m d = .ok (.Ok d')
+  | .Err _ => n.val < 128
 
-theorem rr_private (n : U8) (hn : 128 ≤ n.val) :      -- derived from the contract only
-  ∃ m, make_randomized_response_bool_certified n = .ok (.Ok m) ∧
-    ∀ x y d_in d_out, (x = y ∨ 1 ≤ d_in.val) → m.map d_in = .ok (.Ok d_out) →
-      MaxDivLe (fun t => m.invoke_with_tape x t) (fun t => m.invoke_with_tape y t) d_out.val
+-- Theorems.lean:36
+theorem rr_certified_spec (n : Std.U8) :
+    ⦃ ⌜ True ⌝ ⦄ make_randomized_response_bool_certified n ⦃ ⇓ r => ⌜ RRPost n r ⌝ ⦄
 
-theorem rr_distribution (n : U8) (hn : 128 ≤ n.val) :
-  ∃ m, make_randomized_response_bool_certified n = .ok (.Ok m) ∧ ∀ x,
-    tapeProb (m.invoke_with_tape x ·) (.ok (.Ok x))  = n.val / 256 ∧
-    tapeProb (m.invoke_with_tape x ·) (.ok (.Ok !x)) = (256 - n.val) / 256
+-- Theorems.lean:60
+theorem rr_private (n : Std.U8) (hn : 128 ≤ n.val) :
+    ∃ m, make_randomized_response_bool_certified n = .ok (.Ok m) ∧
+      ∀ (x y : Bool) (d_in d_out : Std.U32), (x = y ∨ 1 ≤ d_in.val) →
+        core.CertifiedMeasurement.map DomI MetI MeaI rrF rrP m d_in = .ok (.Ok d_out) →
+        MaxDivLe (fun t => core.CertifiedMeasurement.invoke_with_tape DomI MetI MeaI rrF rrP m x t)
+          (fun t => core.CertifiedMeasurement.invoke_with_tape DomI MetI MeaI rrF rrP m y t)
+          d_out.val
 
--- Negative.lean: the mutated obligations are false, not merely unproved
-theorem leak_invalid     : map 1 = ok (Ok d) → ¬ RRValidFor (fun x _ => ok (Ok x)) map
-theorem zero_map_invalid : 128 < n.val → ¬ RRValidFor (rrF.call n ·) (fun _ => ok (Ok 0))
-theorem fail_map_invalid : map d = fail err → ¬ MeasurementValid member close bounded map
-theorem div_map_invalid  : map d = div      → ¬ MeasurementValid member close bounded map
+-- Theorems.lean:87
+theorem rr_distribution (n : Std.U8) (hn : 128 ≤ n.val) :
+    ∃ m, make_randomized_response_bool_certified n = .ok (.Ok m) ∧ ∀ x : Bool,
+      tapeProb (fun t => core.CertifiedMeasurement.invoke_with_tape DomI MetI MeaI rrF rrP m x t)
+          (.ok (.Ok x)) = n.val / 256 ∧
+      tapeProb (fun t => core.CertifiedMeasurement.invoke_with_tape DomI MetI MeaI rrF rrP m x t)
+          (.ok (.Ok (!x))) = (256 - n.val : ℕ) / 256
+
+-- Negative.lean:14
+abbrev RRValidFor (f : Bool → Std.U8 → RustM (core.result.Result Bool core.Error))
+    (map : Std.U32 → RustM (core.result.Result Std.U32 core.Error)) : Prop :=
+  MeasurementValid (DomI.member ())
+    (fun x y d => MetI.close core.Bool.Insts.CoreCmpPartialEqBool () x y d)
+    (fun x y d => .ok (MaxDivLe (f x) (f y) d.val)) map
+
+-- Negative.lean:23
+theorem measurement_valid_iff_RRValidFor {F P : Type}
+    (FInst : core.ops.function.Fn F (Bool × Std.U8) (core.result.Result Bool core.Error))
+    (PInst : core.ops.function.Fn P Std.U32 (core.result.Result Std.U32 core.Error))
+    (f : F) (p : P) :
+    (core.measurement_valid DomI MetI MeaI FInst PInst () () () f p).holds ↔
+      RRValidFor (fun x t => FInst.call f (x, t)) (PInst.call p)
+
+-- Negative.lean:34
+theorem refusing_map_violates_rr_post (n : Std.U8) (m : RRCertified) (d : Std.U32)
+    (err : core.Error)
+    (hmap : core.CertifiedMeasurement.map DomI MetI MeaI rrF rrP m d = .ok (.Err err)) :
+    ¬ RRPost n (.Ok m)
+
+-- Negative.lean:49
+theorem leak_invalid (map : Std.U32 → RustM (core.result.Result Std.U32 core.Error)) (d : Std.U32)
+    (hmap : map 1#u32 = .ok (.Ok d)) :
+    ¬ RRValidFor (fun x _ => .ok (.Ok x)) map
+
+-- Negative.lean:63
+theorem zero_map_invalid (n : Std.U8) (hn : 128 < n.val) :
+    ¬ RRValidFor (fun x t => rrF.call n (x, t)) (fun _ => .ok (.Ok 0#u32))
+
+-- Negative.lean:78
+theorem fail_map_invalid {C Din Dout E : Type _} (member : C → RustM Bool)
+    (close : C → C → Din → RustM Bool) (bounded : C → C → Dout → RustM Prop)
+    (map : Din → RustM (core.result.Result Dout E)) (d : Din) (err : Error)
+    (hmap : map d = .fail err) : ¬ MeasurementValid member close bounded map
+
+-- Negative.lean:88
+theorem div_map_invalid {C Din Dout E : Type _} (member : C → RustM Bool)
+    (close : C → C → Din → RustM Bool) (bounded : C → C → Dout → RustM Prop)
+    (map : Din → RustM (core.result.Result Dout E)) (d : Din)
+    (hmap : map d = .div) : ¬ MeasurementValid member close bounded map
 ```
 
 ε is the smallest `k` with `n ≤ 2^k (256 − n)`, computed by an if-ladder in Rust. It is sound because `2 ≤ e`. It is conservative, at most about 0.7 nats above `ln(n/(256−n))`. Aeneas's `step*` proves that `rr_epsilon` meets its bound and that none of its checked `u32` operations overflow.
 
 ## Axiom audit
 
-`OpendpHaxPoc/Verification/Axioms.lean` runs `#print axioms` on the 9 theorems above. `check.sh` requires each of them to print exactly
+`OpendpHaxPoc/Verification/Axioms.lean` runs `#print axioms` on the 11 theorems above. `check.sh` requires each of them to print exactly
 
 ```
 depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -166,13 +230,22 @@ The Lean cases run with the Rust tests switched off, so the rejection must come 
 | 5b | `map_diverges`: the map loops forever for `d > 0` | rejected | `rr_map_call` |
 | 5c | `map_refuses`: the map returns `Err` for `d > 0` | rejected | `rr_map_call` |
 | 6 | `drop_rr_contract`: `rr_certified_spec` removed | rejected | `Theorems.lean`: unknown identifier `rr_certified_spec` (and the audit line would be missing) |
+| C1 | `control_equivalent`: function rewritten as `tape >= numerator`, branches swapped | **accepted**, as required | none |
+| C2 | `control_equivalent_map`: map rewritten as `*d_in != 0`, branches swapped | **accepted**, as required | none |
 | 7 | `uncovered_caller`: a new function calls `CertifiedMeasurement::new` without a theorem | rejected | `check.sh` coverage gate |
-| – | baseline (all mutations reverted) | verifies | `OK: verified; 9 theorems audited, axioms limited to propext, Classical.choice, Quot.sound` |
+| – | baseline (all mutations reverted) | verifies | `OK: verified; 11 theorems audited, axioms limited to propext, Classical.choice, Quot.sound` |
 
 Notes on the cases:
-- **Leak and zero-map.** The first error lands in the lemma that computes what the installed closure does. Because Lean sees the closure body itself, any change to it breaks that lemma first. `leak_invalid` and `zero_map_invalid` show the obligation is then false, not merely unproved.
+- **Where Lean rejects the closure mutations (1–3, 5a–5c).** The first error is always in `rr_call` or `rr_map_call`, the lemmas that state exactly what each installed closure computes. Lean sees the closure body itself, so a change in behaviour breaks those lemmas before any privacy reasoning runs.
+- **The controls show the rejections are semantic, not syntactic.**
+  - `control_equivalent` rewrites the function as `if tape >= numerator { !*arg } else { *arg }`.
+  - `control_equivalent_map` rewrites the map as `if *d_in != 0 { epsilon } else { 0 }`.
+  - Both are accepted, so the proofs depend on what the closures compute, not on how they are written.
+- **Each mutation's obligation is false, not merely unproved.**
+  - `leak_invalid`, `zero_map_invalid`, `fail_map_invalid` and `div_map_invalid` show this for the leak, zero-map, panic and divergence mutations.
+  - `measurement_valid_iff_RRValidFor` ties these to the extracted obligation `core.measurement_valid` itself.
 - **Constructor mutation 4.** No other mutation is possible here: inside the generic `CertifiedMeasurement::new`, the only values of type `F` and `P` are the arguments. Parametricity rules out installing a different callable, so the closest real mutation is dropping its `requires` (`drop_generic_requires`).
-- **`map_refuses`.** Returning `Err` is allowed by `MeasurementValid` and caught by the randomized-response contract's success clause.
+- **`map_refuses`.** `MeasurementValid` allows a map that returns `Err`, because in OpenDP that is a refusal. In the test, `rr_map_call` rejects the mutation first. `refusing_map_violates_rr_post` shows the randomized-response contract's success clause would reject it too.
 
 ## Line counts
 
@@ -190,7 +263,7 @@ The handwritten Lean grew from the legacy version's roughly 350 lines. The growt
 
 1. **Erasure (`src/erasure.rs`)** is not extracted, because Aeneas rejects `dyn Fn`. Its contract is generic and mechanism-independent. For `m = erase(c)`:
    - `m.map(d)` returns `c.map(d)`.
-   - `m.invoke(x)` returns `c.invoke_with_tape(x, t)` for one fresh `t` drawn uniformly by `sample_tape`, independently on each call.
+   - `m.invoke(x)` returns `c.invoke_with_tape(x, t)` for one fresh `t` drawn uniformly by `sample_tape`, independently on each call. If the OS randomness source fails, it returns `Err` without calling the closure. That `Err` does not depend on `x`, so it reveals nothing about the input.
    - Domain, metric and measure are moved unchanged.
 
    It assumes `F` and `P` are immutable `Fn` values without interior mutability, and it covers single, sequential invocations. Concurrency and stateful closures are not covered. The contract makes no claim about privacy and contains nothing specific to randomized response. It is checked only by runtime tests (`erased_*` in `tests/`), and the `erasure_fixed_tape` mutation shows Lean accepts a broken erasure. **So the privacy of the public `Measurement::invoke` is not fully mechanized.** What is mechanized is the privacy of the concrete callable installed in the certified measurement, for every parameter.
