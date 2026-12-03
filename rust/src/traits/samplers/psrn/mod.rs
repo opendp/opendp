@@ -14,9 +14,6 @@ use crate::{
 #[cfg(all(feature = "contrib", test))]
 mod test;
 
-mod canonical;
-pub use canonical::CanonicalRV;
-
 pub trait InverseCDF: Sized {
     /// Type of lower or upper bound on the true random sample.
     type Edge: PartialOrd + Debug;
