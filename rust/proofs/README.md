@@ -39,7 +39,7 @@ All versions are pinned. `rust/hax.toml` pins the hax tools, and `rust/lakefile.
 git clone https://github.com/opendp/opendp && cd opendp/rust
 cargo hax tools install
 lake exe cache get          # prebuilt Mathlib; the first `lake build` otherwise takes hours
-proofs/verify.sh
+proofs/verify.sh            # the first run also compiles the Aeneas and hax-lean Lean libraries
 ```
 
 `verify.sh` regenerates everything that is not committed (`proofs/Opendp/Extraction/`,
@@ -247,7 +247,13 @@ written. The ghost functions (`measurement_valid`, `bounded`, `valid`) remain, r
   which OpenDP already builds; it additionally enables `syn`'s `visit` and `visit-mut` features.
   `num-bigint`/`num-traits` are `cfg(hax)` only.
 * MSRV: no `rust-version` declared; it builds with Rust 1.88 (OpenDP's MSRV).
-* Compile time: about 3 s single-threaded for `hax-lib` and `hax-lib-macros` together.
+* Compile time: a clean single-threaded build of `hax-lib` with all its dependencies (including
+  `syn`, `quote` and `proc-macro2`, which OpenDP builds anyway) takes about 3 s; the increment
+  over OpenDP's own build is smaller.
+* Vendoring: `cargo vendor` (used by `tools/r_stage.sh` for the R package) copies every lockfile
+  package regardless of features, so the R source bundle gains `hax-lib`, `hax-lib-macros` and
+  `hax-lib-macros-types` (small; their other dependencies are already vendored).
+  `tools/r_stage.sh` excludes `rust/proofs`, `rust/.lake` and `*.lean` from the bundled sources.
 * The exact pin (`=0.5.0`) must match cargo-hax; bump both together.
 * Disabling it: build without `contrib`. Making it independent of `contrib` would need a
   dedicated feature and a `cfg_attr` on every specification attribute.
