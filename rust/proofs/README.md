@@ -207,16 +207,31 @@ code.
 
 ## Mutation suite
 
-`proofs/mutation_test.sh` (about an hour) mutates the production sources, reruns `verify.sh`
+`proofs/mutation_test.sh` (about 8 minutes once built) mutates the production sources, reruns `verify.sh`
 (without the Rust tests) and requires the named rejection; controls must be accepted.
 
 | Mutation | Result |
 |---|---|
-MUTATION_RESULTS
+| `leak_input`: the function returns `x` on every tape | rejected: `rrF_call` (`make_randomized_response_bool.lean`) |
+| `zero_privacy_map`: the map returns `+0.0` for `d_in ≥ 1` | rejected: the installed map no longer meets `MapSpec` (`rr_certified`) |
+| `map_refuses`: the map returns `Err` for `d_in ≥ 1` | rejected: `MapSpec` (`rr_certified`) |
+| `substitute_function`: another callable is installed (threshold `\| 1`) | rejected: `rrF_call` |
+| `threshold_plus_one`: threshold `+ 1` on the exact branch | rejected: `threshold_from_bits_spec` (`bernoulli.lean`) |
+| `lower_endpoint`: `lower_f64` instead of `upper_f64` | rejected: `upper_f64` is no longer extracted, so `upper_f64_ok` fails (`interval.lean`) |
+| `finite_eps_at_one`: `f64::MAX` instead of `+∞` at `prob = 1` | rejected: `INFINITY_BITS` is no longer extracted, so `rr_epsilon_bound` fails |
+| `range_relaxed`: accept `prob ≥ 0.4` | rejected: `HALF_BITS` is no longer extracted, so the range facts in `rr_certified` fail |
+| `drop_generic_requires`: remove `requires` from `new` | rejected: `verify.sh` finds no `new.pre` |
+| `drop_rr_theorem`: rename `rr_certified` | rejected: its dependents (`rr_private`) and the audit |
+| `uncovered_caller`: a new fn calls `CertifiedMeasurement::<…>::new` with a leaking closure | rejected: coverage (Charon and source) |
+| `uncovered_caller_plain`: a helper fn returning a leaking `CertifiedMeasurement` | rejected: coverage |
+| `wrapper_substitutes_callable`: the public wrapper returns a leaking `Measurement` on one branch, keeping the certified line | rejected: wrapper gate (the body must be the certified line alone) |
+| `control_equivalent_function`: `if !b { !x } else { x }` | **accepted**, as required |
+| `control_equivalent_map`: `if d != 0 { eps } else { 0 }` (also reorders the closure's captures) | **accepted**, as required |
+| `erasure_fixed_tape`: `into_measurement` passes `from_index(0)` instead of a sample | Lean **accepts** (erasure is trusted); the runtime test `test_bool_erased_frequency` rejects it |
 
 Several rejections occur at a lemma that pins down a closure's behaviour (`rrF_call`, `MapSpec`,
 `upper_f64_ok`) rather than at the privacy inequality. The semantic controls in `test.lean` show
-that the same behaviours are genuinely invalid, and the accepted controls show that the lemmas
+that the same behaviours are genuinely invalid (three rejections, marked above, are dead-code effects: the mutated code no longer reaches a constant or function the proof names), and the accepted controls show that the lemmas
 are not syntactic (one rewrites a branch, one also reorders a closure's captures).
 
 ## Upstream limitations

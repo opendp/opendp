@@ -3,7 +3,7 @@
 # each semantics-preserving control must be accepted. Sources are restored afterwards, and the
 # baseline is re-verified.
 set -uo pipefail
-# Usage: rust/proofs/mutation_test.sh   (ONLY="name ..." runs a subset). Takes about an hour.
+# Usage: rust/proofs/mutation_test.sh   (ONLY="name ..." runs a subset). Takes about 8 minutes once built.
 RUST="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$RUST"
 VERIFY=proofs/verify.sh
