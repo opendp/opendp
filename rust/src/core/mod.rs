@@ -20,6 +20,9 @@
 // Ordering of generic arguments
 // DI, DO, MI, MO, TI, TO, QI, QO
 
+mod certified;
+pub use certified::*;
+
 #[cfg(feature = "ffi")]
 mod ffi;
 #[cfg(feature = "ffi")]

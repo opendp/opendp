@@ -5,15 +5,16 @@ use std::collections::HashSet;
 
 use opendp_derive::bootstrap;
 
-use crate::core::{Function, Measurement, PrivacyMap};
+use crate::core::{CertifiedMeasurement, Function, Measurement, PrivacyMap};
 use crate::domains::AtomDomain;
 use crate::error::Fallible;
 use crate::measures::MaxDivergence;
-use crate::metrics::DiscreteDistance;
+use crate::metrics::{DiscreteDistance, IntDistance};
 use crate::traits::samplers::{
-    bernoulli_u64_probability, bernoulli_u64_threshold, sample_bernoulli_u64,
+    bernoulli_u64_from_tape, bernoulli_u64_probability, bernoulli_u64_threshold,
+    bernoulli_u64_threshold_from_bits, sample_bernoulli_u64,
 };
-use crate::traits::{ExactIntCast, Hashable, InfDiv, InfLn, InfLn1P, InfMul, InfSub};
+use crate::traits::{ExactIntCast, Hashable, InfDiv, InfLn1P, InfMul, InfSub, SInterval};
 
 #[bootstrap(features("contrib"))]
 /// Make a Measurement that implements randomized response on a boolean value.
@@ -33,25 +34,74 @@ use crate::traits::{ExactIntCast, Hashable, InfDiv, InfLn, InfLn1P, InfMul, InfS
 pub fn make_randomized_response_bool(
     prob: f64,
 ) -> Fallible<Measurement<AtomDomain<bool>, DiscreteDistance, MaxDivergence, bool>> {
-    if !(0.5f64..=1.0).contains(&prob) {
+    make_randomized_response_bool_certified(prob)?.into_measurement()
+}
+
+/// Bit pattern of `0.5_f64`.
+const HALF_BITS: u64 = 0x3FE0_0000_0000_0000;
+/// Bit pattern of `1.0_f64`.
+const ONE_BITS: u64 = 0x3FF0_0000_0000_0000;
+/// Bit pattern of `f64::INFINITY`.
+const INFINITY_BITS: u64 = 0x7FF0_0000_0000_0000;
+
+/// Randomized response on a boolean, before erasure.
+///
+/// The function and privacy map are the concrete closures of the released measurement.
+/// The Hax precondition of `CertifiedMeasurement::new` (the privacy guarantee of these closures)
+/// is proved in Lean for every `prob` that passes the range check.
+///
+/// Float values are handled through their bit patterns,
+/// so that the verified code performs no floating-point arithmetic or comparison:
+/// for binary64 values, `bits` in `[HALF_BITS, ONE_BITS]` holds exactly when `prob` is in `[0.5, 1]`.
+pub(crate) fn make_randomized_response_bool_certified(
+    prob: f64,
+) -> Fallible<
+    CertifiedMeasurement<
+        AtomDomain<bool>,
+        DiscreteDistance,
+        MaxDivergence,
+        u64,
+        impl Fn(&bool, u64) -> Fallible<bool>,
+        impl Fn(&IntDistance) -> Fallible<f64>,
+    >,
+> {
+    let prob_bits = prob.to_bits();
+    if prob_bits < HALF_BITS || prob_bits > ONE_BITS {
         return fallible!(MakeMeasurement, "probability must be within [0.5, 1]");
     }
 
-    let threshold = bernoulli_u64_threshold(prob);
+    // exact: for prob in [0.5, 1], prob * 2^64 is an integer
+    let threshold = bernoulli_u64_threshold_from_bits(prob_bits);
+    let privacy_constant = randomized_response_bool_epsilon(prob)?;
+    let zero = f64::from_bits(0);
 
-    let privacy_constant = if prob == 1.0 {
-        f64::INFINITY
-    } else {
-        prob.inf_div(&(1.0).neg_inf_sub(&prob)?)?.inf_ln()?
-    };
-
-    Measurement::new(
+    Ok(CertifiedMeasurement::new(
         AtomDomain::default(),
         DiscreteDistance,
         MaxDivergence,
-        Function::new_fallible(move |arg: &bool| Ok(arg ^ !sample_bernoulli_u64(threshold)?)),
-        PrivacyMap::new(move |d_in| if *d_in == 0 { 0.0 } else { privacy_constant }),
-    )
+        move |arg: &bool, tape: u64| {
+            // truthful with probability threshold / 2^64 = prob
+            Ok(if bernoulli_u64_from_tape(tape, threshold) {
+                *arg
+            } else {
+                !*arg
+            })
+        },
+        move |d_in: &IntDistance| Ok(if *d_in == 0 { zero } else { privacy_constant }),
+    ))
+}
+
+/// `ln(prob / (1 - prob))`, rounded up, or `+∞` when `prob` is 1.
+///
+/// # Proof Definition
+/// For `prob` in `[0.5, 1]`, returns `Ok(eps)` with `eps >= ln(prob / (1 - prob))`, or an error.
+fn randomized_response_bool_epsilon(prob: f64) -> Fallible<f64> {
+    if prob.to_bits() == ONE_BITS {
+        return Ok(f64::from_bits(INFINITY_BITS));
+    }
+    let prob = SInterval::point(prob)?;
+    let one = SInterval::point(f64::from_bits(ONE_BITS))?;
+    (prob.clone() / (one - prob)?)?.ln()?.upper_f64()
 }
 
 #[bootstrap(

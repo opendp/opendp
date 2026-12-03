@@ -45,6 +45,7 @@ openssl = { version = "0.10.71", features = ["vendored"], optional = true }
 
 opendp_tooling = { path = "opendp_tooling", optional = true, version = "0.16.0-dev" }
 readonly = "0.2"
+hax-lib = "=0.5.0"
 bitvec = "1.0"
 
 # A strict version requirement is necessary to keep the serialization format of LazyFrames stable.

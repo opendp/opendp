@@ -1,0 +1,33 @@
+# Hax verification scenarios. Run with `cargo hax extract <name>`.
+
+# Boolean randomized response, verified before erasure.
+#
+# Selection: hax always passes `--start-from crate` unless `include` is set, and `include`
+# (a strict `--start-from`) fails in the `opendp_tooling` workspace member, which Charon also drives.
+# So start leniently from the certified constructor, and make the crate root opaque
+# while every item in it stays transparent when reached (Charon's most-precise-pattern rule).
+# Only items reachable from the constructor are translated.
+[scenario.randomized-response]
+backend = "lean"
+package = "opendp"
+no-default-features = true
+features = ["contrib"]
+charon-args = [
+    "--start-from-if-exists=opendp::measurements::randomized_response::make_randomized_response_bool_certified",
+    # hax specification items (`requires` decorations) are not referenced from code:
+    # root them explicitly, or the precondition is silently dropped
+    "--start-from-attribute=_hax::json",
+    "--opaque=crate",
+    "--include=crate::_",
+    # trusted scalar: SoftFloat's directed rounding is a premise of the Lean theorem
+    "--opaque=opendp::traits::directed::soft_float",
+    # trusted entropy: a uniform draw of the tape
+    "--opaque={impl opendp::core::certified::UniformTape for u64}::sample",
+    # formatting: hax's default `{impl core::fmt::Debug for _}` only matches impls at the crate root
+    "--opaque=opendp::domains::{impl core::fmt::Debug for _}",
+    "--opaque=opendp::metrics::{impl core::fmt::Debug for _}",
+    "--opaque=opendp::measures::{impl core::fmt::Debug for _}",
+    # domain equality and cloning (supertraits of `Domain`) play no part in the guarantee
+    "--opaque=opendp::domains::{impl core::clone::Clone for _}",
+    "--opaque=opendp::domains::{impl core::cmp::PartialEq<_> for _}",
+]
