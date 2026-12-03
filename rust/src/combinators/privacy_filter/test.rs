@@ -1,6 +1,6 @@
 use crate::core::Function;
 use crate::{
-    combinators::{CompositionMeasure, make_fully_adaptive_composition},
+    combinators::{Composability, CompositionMeasure, make_fully_adaptive_composition},
     domains::AtomDomain,
     error::Fallible,
     measurements::make_randomized_response_bool,
@@ -115,7 +115,7 @@ fn test_privacy_filter_failed_postprocessing_counts_privacy_loss() -> Fallible<(
     assert!(qbl.invoke(rr).is_ok());
     assert_eq!(
         qbl.privacy_loss(1)?,
-        MaxDivergence.compose(vec![budget; 2])?
+        MaxDivergence.compose(vec![budget; 2], Composability::Concurrent)?
     );
     Ok(())
 }

@@ -451,6 +451,15 @@ FfiSlice scalar_to_slice(SEXP value, SEXP type_name)
             objects[i] = sexp_to_extrinsicobject(VECTOR_ELT(value, i));
         result.ptr = objects;
     }
+    else if (str_equal(c_origin, "PrivacyBudget"))
+    {
+        if (TYPEOF(value) != VECSXP)
+            error("expected a list of privacy budgets");
+        AnyObject **p = (AnyObject **)R_alloc(LENGTH(value), sizeof(AnyObject *));
+        for (int i = 0; i < LENGTH(value); i++)
+            p[i] = sexp_to_opaque_ptr(VECTOR_ELT(value, i), "privacy_budget");
+        result.ptr = p;
+    }
     else if (str_equal(c_origin, "AnyMeasurementPtr"))
     {
         // Rust only borrows this array for the duration of the FFI call.
@@ -772,9 +781,9 @@ AnyObject *sexp_to_anyobjectptr(SEXP data, SEXP type_name)
         c_origin = sexp_to_charptr(get_origin(type_name));
     }
 
-    if (str_equal(c_origin, "PrivacyGuarantee"))
+    if (str_equal(c_origin, "PrivacyGuarantee") || str_equal(c_origin, "PrivacyBudget"))
     {
-        AnyObject *borrowed = sexp_to_opaque_ptr(data, "privacy_guarantee");
+        AnyObject *borrowed = sexp_to_opaque_ptr(data, str_equal(c_origin, "PrivacyBudget") ? "privacy_budget" : "privacy_guarantee");
         FfiResult_____AnyObject cloned = opendp_data__clone_opaque_object(borrowed);
         UNPROTECT(2);
         if (cloned.tag == Err_____AnyObject)
@@ -847,6 +856,8 @@ static SEXP anyobjectptr_to_sexp_impl(AnyObject *obj, int owned)
         constructor = "new_privacy_profile_internal";
     else if (str_equal(c_origin, "PrivacyGuarantee"))
         constructor = "new_privacy_guarantee_internal";
+    else if (str_equal(c_origin, "PrivacyBudget"))
+        constructor = "new_privacy_budget_internal";
     else if (str_equal(c_origin, "AnyOdometerQueryable"))
         constructor = "new_odometer_queryable_internal";
     else if (str_equal(c_origin, "AnyQueryable"))

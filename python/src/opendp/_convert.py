@@ -20,6 +20,7 @@ from opendp.mod import (
     Transformation,
     Measurement,
     PrivacyProfile,
+    PrivacyBudget,
     PrivacyGuarantee,
     Queryable,
     OdometerQueryable,
@@ -171,6 +172,8 @@ def py_to_c(value: Any, c_type, type_name: RuntimeTypeDescriptor = None) -> Any:
         raise UnknownTypeException(rust_type)  # pragma: no cover
 
     if c_type == AnyObjectPtr:
+        if isinstance(value, PrivacyBudget):
+            return _clone_opaque_object(value.budget)
         if isinstance(value, PrivacyGuarantee):
             return _clone_opaque_object(value.guarantee)
         if isinstance(value, ctypes.POINTER(AnyObject)):
@@ -222,6 +225,7 @@ def c_to_py(value: Any) -> Any:
         if obj_type in {
             "PrivacyProfile",
             "PrivacyGuarantee",
+            "PrivacyBudget",
             "AnyOdometerQueryable",
             "AnyQueryable",
         }:
@@ -232,6 +236,9 @@ def c_to_py(value: Any) -> Any:
 
         if obj_type == PrivacyProfile.__name__:
             return PrivacyProfile(value)
+
+        if obj_type == PrivacyBudget.__name__:
+            return PrivacyBudget(_ptr=value)
 
         if obj_type == PrivacyGuarantee.__name__:
             return PrivacyGuarantee(_ptr=value)
@@ -565,6 +572,7 @@ def _vector_to_slice(val: Sequence[Any], type_name: RuntimeType) -> FfiSlicePtr:
         "Expr",
         "Bound",
         "BitVector",
+        "PrivacyBudget",
     }:
         c_repr = [
             py_to_c(v, c_type=AnyObjectPtr, type_name=inner_type_name) for v in val

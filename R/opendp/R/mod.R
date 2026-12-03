@@ -568,6 +568,27 @@ with_gaussianDP <- function(this, mu) {
   `_privacy_guarantee_with_gaussianDP`(this, mu)
 }
 
+new_privacy_budget_internal <- function(ptr) {
+  force(ptr)
+  budget <- function(attr) {
+    if (identical(attr, "ptr")) return(ptr)
+    stop("unrecognized attribute", call. = FALSE)
+  }
+  class(budget) <- "privacy_budget"
+  budget
+}
+
+#' Construct a fixed privacy budget.
+#' @param approx_dp Epsilon and delta.
+#' @param zCDP Rho and delta.
+#' @param renyiDP Order, epsilon and delta.
+#' @export
+privacy_budget <- function(approx_dp = NULL, zCDP = NULL, renyiDP = NULL) {
+  choices <- Filter(Negate(is.null), list(approx_dp = approx_dp, zCDP = zCDP, renyiDP = renyiDP))
+  if (length(choices) != 1L) stop("expected exactly one privacy budget", call. = FALSE)
+  `_new_privacy_budget`(names(choices)[[1]], as.double(choices[[1]]))
+}
+
 #' new queryable
 #'
 #' @concept mod

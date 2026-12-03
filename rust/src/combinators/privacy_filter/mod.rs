@@ -1,7 +1,7 @@
 use opendp_derive::{bootstrap, proven};
 
 use crate::{
-    combinators::CompositionMeasure,
+    combinators::{Composability, CompositionMeasure},
     core::{
         Domain, Function, Measurement, Metric, MetricSpace, Odometer, OdometerAnswer,
         OdometerQuery, OdometerQueryable, PrivacyMap,
@@ -72,7 +72,9 @@ where
     (DI, MI): MetricSpace,
 {
     // Negative or NaN budgets can cancel privacy loss in a parent composition.
-    let zero = odometer.output_measure.compose(vec![])?;
+    let zero = odometer
+        .output_measure
+        .compose(vec![], Composability::Concurrent)?;
     if !d_out.total_ge(&zero)? {
         return fallible!(MakeMeasurement, "d_out must be nonnegative: {:?}", d_out);
     }
