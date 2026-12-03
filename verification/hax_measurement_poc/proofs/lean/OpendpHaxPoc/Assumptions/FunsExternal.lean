@@ -1,6 +1,6 @@
 -- [opendp_hax_poc]: external functions.
 -- Seeded by hax from Extraction/FunsExternal_Template.lean, then edited by hand:
--- the two opaque Rust ghost items get *definitions* here (no `axiom`), which
+-- the two opaque Rust ghost items get *definitions* here (nothing is postulated), which
 -- give them their mathematical meaning (see OpendpHaxPoc/Semantics.lean).
 -- hax never modifies this file; after re-extraction, compare it against the
 -- regenerated template to see whether a signature changed.

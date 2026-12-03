@@ -1,3 +1,5 @@
 target/
 proofs/lean/.lake/
 .mutation-*.log
+probes/*/target/
+probes/*/proofs/
