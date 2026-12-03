@@ -69,6 +69,7 @@ __all__ = [
     "ExtrinsicDivergence",
     "ApproximateDivergence",
     "PrivacyProfile",
+    "PrivacyGuarantee",
     "_PartialConstructor",
     "UnknownTypeException",
     "OpenDPException",
