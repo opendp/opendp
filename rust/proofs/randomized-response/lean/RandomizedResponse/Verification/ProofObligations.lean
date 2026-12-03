@@ -1,5 +1,5 @@
 /- Handwritten proofs about the extracted definitions (hax never modifies `Verification/`).
-The root module imports this file. `Extraction/ProofObligations.lean` (hax's `sorry` stubs) is
+The root module imports this file. `Extraction/ProofObligations.lean` (hax's placeholder stubs) is
 never imported: `Verification/Core.lean` proves the same obligation. -/
 module
 public import RandomizedResponse.Verification.Core

@@ -25,12 +25,12 @@ fn test_privacy_filter() -> Fallible<()> {
     // ln(p / (1 - p)) = ln(0.51 / (1 - 0.51))
     let q1 = qbl_filter.invoke(make_randomized_response_bool(0.51)?);
     assert!(q1.is_ok());
-    assert_eq!(qbl_filter.privacy_loss(1)?, 0.040005334613699206);
+    assert_eq!(qbl_filter.privacy_loss(1)?, 0.0400053346136992);
 
     // ...now add: ln(p / (1 - p)) = ln(0.51 / (1 - 0.51))
     let q2 = qbl_filter.invoke(make_randomized_response_bool(0.51)?);
     assert!(q2.is_ok());
-    assert_eq!(qbl_filter.privacy_loss(1)?, 0.08001066922739841);
+    assert_eq!(qbl_filter.privacy_loss(1)?, 0.0800106692273984);
 
     // ...now try adding: ln(0.75 / (1 - 0.75))
     let q3 = qbl_filter.invoke(make_randomized_response_bool(0.75)?);

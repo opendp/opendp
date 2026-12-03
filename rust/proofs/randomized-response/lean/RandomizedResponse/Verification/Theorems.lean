@@ -119,16 +119,23 @@ theorem rr_certified {val : traits.directed.soft_float.SoftFloat → EReal}
   obtain ⟨cm, hcm, h⟩ := bind_eq_ok h
   rw [RustM.ok.injEq, CoreModels.core.result.Result.Ok.injEq] at h
   subst h
-  -- `new`'s contract, with its precondition discharged for these closures
-  have hnew := core.certified.CertifiedMeasurement.new.spec.proof DomI EqI MetI MeaI TapeU64
-    rrF rrP { bounds := .None, nan := Bool.Insts.OpendpTraitsOperationsCheckNull.NULLABLE } () () th ((0#u64, eps) : make_randomized_response_bool_certified.closure_1)
-    (rr_new_pre C prob hlo hhi th hth eps hr _)
-  obtain ⟨m', hm', hpost⟩ := triple_iff_exists_ok.1 hnew
-  simp only [core.certified.CertifiedMeasurement.new, RustM.ok.injEq] at hcm hm'
-  subst hcm; subst hm'
-  refine ⟨⟨hlo, hhi⟩, hpost, ?_, fun x => ?_, fun d => ⟨_, rrP_call _ _ d⟩⟩
-  · rw [hth]; exact_mod_cast thresholdNat_exact prob.val hlo hhi
-  · exact rr_member x
+  -- `new`'s contract, with its precondition discharged for these closures; the map's closure
+  -- state `S` is whatever the constructor captured
+  have key : ∀ S : make_randomized_response_bool_certified.closure_1, MapSpec S eps →
+      core.certified.CertifiedMeasurement.new DomI EqI MetI MeaI TapeU64 rrF rrP
+        { bounds := .None, nan := Bool.Insts.OpendpTraitsOperationsCheckNull.NULLABLE } () () th S =
+        .ok cm → RRPost prob (.Ok cm) := by
+    intro S hS hcm
+    have hnew := core.certified.CertifiedMeasurement.new.spec.proof DomI EqI MetI MeaI TapeU64
+      rrF rrP { bounds := .None, nan := Bool.Insts.OpendpTraitsOperationsCheckNull.NULLABLE } () () th S
+      (rr_new_pre C prob hlo hhi th hth eps hr _ S hS)
+    obtain ⟨m', hm', hpost⟩ := triple_iff_exists_ok.1 hnew
+    simp only [core.certified.CertifiedMeasurement.new, RustM.ok.injEq] at hcm hm'
+    subst hcm; subst hm'
+    refine ⟨⟨hlo, hhi⟩, hpost, ?_, fun x => ?_, fun d => ⟨_, hS d⟩⟩
+    · rw [hth]; exact_mod_cast thresholdNat_exact prob.val hlo hhi
+    · exact rr_member x
+  exact key _ (by map_spec) hcm
 
 /-- **Privacy, through the measurement's API.** For every runtime `prob`, if the constructor returns
 a measurement `m`, then for neighbouring booleans (`x = y`, or `d_in ≥ 1`) and every `d_out` that

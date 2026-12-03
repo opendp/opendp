@@ -17,3 +17,6 @@ public import RandomizedResponse.Verification.Negative
 #print axioms OpenDP.rr_distribution
 #print axioms OpenDP.finite_eps_at_one_invalid
 #print axioms OpenDP.threshold_off_by_one_invalid
+#print axioms OpenDP.zero_map_invalid
+#print axioms OpenDP.leak_invalid
+#print axioms OpenDP.refusing_map_violates_rr_post

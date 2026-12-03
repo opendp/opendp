@@ -165,13 +165,18 @@ theorem rrF_call (th : Std.U128) (x : Bool) (t : Std.U64) :
   · have : (UScalar.cast .U128 t < th) = False := by simp [UScalar.lt_equiv, hv, hlt]
     simp [this, hlt]
 
-/-- The installed privacy map: `0` for `d_in = 0`, the privacy constant otherwise. -/
-theorem rrP_call (zero eps : F64) (d : Std.U32) :
-    make_randomized_response_bool_certified.closure_1.Insts.CoreOpsFunctionFnTupleShared0U32ResultF64Error.call
-      ((zero, eps) : make_randomized_response_bool_certified.closure_1) d =
-      .ok (.Ok (if d = 0#u32 then zero else eps)) := by
+/-- The privacy map with closure state `c` reports `+0.0` for `d_in = 0` and `eps` otherwise.
+Stated over the state rather than a fixed layout: the layout of a closure's captures is not
+part of its meaning (it follows the order of first use). -/
+def MapSpec (c : make_randomized_response_bool_certified.closure_1) (eps : F64) : Prop :=
+  ∀ d, make_randomized_response_bool_certified.closure_1.Insts.CoreOpsFunctionFnTupleShared0U32ResultF64Error.call
+    c d = .ok (.Ok (if d = 0#u32 then 0#u64 else eps))
+
+/-- Discharge `MapSpec` for a concrete closure state, whatever the order of its captures. -/
+macro "map_spec" : tactic => `(tactic| (
+  intro d
   simp only [make_randomized_response_bool_certified.closure_1.Insts.CoreOpsFunctionFnTupleShared0U32ResultF64Error.call]
-  split <;> simp_all
+  by_cases hd : d = 0#u32 <;> simp [hd]))
 
 /-- `DiscreteDistance::close` on booleans. -/
 theorem rr_close (x y : Bool) (d : Std.U32) :
@@ -287,18 +292,19 @@ theorem rr_new_pre {val : traits.directed.soft_float.SoftFloat → EReal}
     (hlo : 0x3FE0000000000000 ≤ prob.val) (hhi : prob.val ≤ 0x3FF0000000000000)
     (th : Std.U128) (hth : th.val = thresholdNat prob.val)
     (eps : F64) (heps : randomized_response_bool_epsilon prob = .ok (.Ok eps))
-    (ad : domains.AtomDomain Bool) :
+    (ad : domains.AtomDomain Bool) (c : make_randomized_response_bool_certified.closure_1)
+    (hc : MapSpec c eps) :
     (core.certified.measurement_valid
       (domains.AtomDomain.Insts.OpendpCoreDomain Bool.Insts.OpendpTraitsOperationsCheckAtom)
       core.Bool.Insts.CoreCmpPartialEqBool
       metrics.DiscreteDistance.Insts.OpendpCoreCertifiedCertifiedMetricU32
       measures.MaxDivergence.Insts.OpendpCoreCertifiedCertifiedMeasureF64
-      TapeU64 rrF rrP ad () () th ((0#u64 : Std.U64), eps)).holds := by
+      TapeU64 rrF rrP ad () () th c).holds := by
   simp only [core.certified.measurement_valid, holds_ok]
-  refine ⟨fun d => ⟨_, rrP_call _ _ d⟩, fun x y d_in d_out _ _ hclose hmap => ?_⟩
+  refine ⟨fun d => ⟨_, hc d⟩, fun x y d_in d_out _ _ hclose hmap => ?_⟩
   beta_reduce at hclose hmap
   rw [rr_close, RustM.ok.injEq, decide_eq_true_eq] at hclose
-  rw [rrP_call, RustM.ok.injEq, CoreModels.core.result.Result.Ok.injEq] at hmap
+  rw [hc, RustM.ok.injEq, CoreModels.core.result.Result.Ok.injEq] at hmap
   simp only [measures.MaxDivergence.Insts.OpendpCoreCertifiedCertifiedMeasureF64.bounded, holds_ok]
   refine ⟨64#u32, tapeBits_u64, by simp, ?_⟩
   -- exact threshold
