@@ -8,7 +8,9 @@
 //! 1. `m.map(d)` returns what `c.map(d)` returns, for every `d`.
 //! 2. For each `x`, `m.invoke(x)` returns `c.invoke_with_tape(x, t)` for a
 //!    single fresh tape `t` drawn uniformly by `sample_tape`. A call to
-//!    `invoke` is independent of all other calls.
+//!    `invoke` is independent of all other calls. If the OS randomness source
+//!    fails, `invoke` returns `Err` without calling `c`; that `Err` does not
+//!    depend on `x`.
 //! 3. The domain, metric and measure are moved unchanged.
 //!
 //! It assumes `F` and `P` are immutable (`Fn`, no interior mutability) and that

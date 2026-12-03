@@ -69,6 +69,24 @@ case_ uncovered_caller 'has no certified theorem' $RR \
 
 /// Public OpenDP-style constructor'
 
+# Control: a semantics-preserving rewrite of the installed function must be
+# ACCEPTED, so the rejections above are semantic, not syntactic.
+restore
+mutate $RR 'Ok(if tape < numerator { *arg } else { !*arg })' 'Ok(if tape >= numerator { !*arg } else { *arg })'
+if SKIP_CARGO_TEST=1 ./scripts/check.sh > .mutation-control_equivalent.log 2>&1; then
+  echo "[control_equivalent] accepted, as required"
+else
+  echo "[control_equivalent] REJECTED: $(grep -m1 -E 'error|FAIL' .mutation-control_equivalent.log)"; status=1
+fi
+
+restore
+mutate $RR 'Ok(if *d_in == 0 { 0 } else { epsilon })' 'Ok(if *d_in != 0 { epsilon } else { 0 })'
+if SKIP_CARGO_TEST=1 ./scripts/check.sh > .mutation-control_equivalent_map.log 2>&1; then
+  echo "[control_equivalent_map] accepted, as required"
+else
+  echo "[control_equivalent_map] REJECTED: $(grep -m1 -E 'error|FAIL' .mutation-control_equivalent_map.log)"; status=1
+fi
+
 # Erasure lies inside the trusted boundary: Lean cannot see it.
 restore
 mutate src/erasure.rs 'function(arg, sample_tape()?)' 'function(arg, 0)'

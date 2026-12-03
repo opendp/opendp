@@ -11,3 +11,5 @@ import OpendpHaxPoc.Verification.Negative
 #print axioms OpenDPHax.zero_map_invalid
 #print axioms OpenDPHax.fail_map_invalid
 #print axioms OpenDPHax.div_map_invalid
+#print axioms OpenDPHax.measurement_valid_iff_RRValidFor
+#print axioms OpenDPHax.refusing_map_violates_rr_post

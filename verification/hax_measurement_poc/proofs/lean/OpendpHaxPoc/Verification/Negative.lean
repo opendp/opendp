@@ -17,6 +17,29 @@ abbrev RRValidFor (f : Bool → Std.U8 → RustM (core.result.Result Bool core.E
     (fun x y d => MetI.close core.Bool.Insts.CoreCmpPartialEqBool () x y d)
     (fun x y d => .ok (MaxDivLe (f x) (f y) d.val)) map
 
+/-- `RRValidFor` is exactly the extracted obligation `core.measurement_valid`
+for the RR domain, metric and measure, on any function and map. So the
+theorems below say the mutated programs' actual obligations are false. -/
+theorem measurement_valid_iff_RRValidFor {F P : Type}
+    (FInst : core.ops.function.Fn F (Bool × Std.U8) (core.result.Result Bool core.Error))
+    (PInst : core.ops.function.Fn P Std.U32 (core.result.Result Std.U32 core.Error))
+    (f : F) (p : P) :
+    (core.measurement_valid DomI MetI MeaI FInst PInst () () () f p).holds ↔
+      RRValidFor (fun x t => FInst.call f (x, t)) (PInst.call p) := by
+  simp [core.measurement_valid, holds_ok, RRValidFor,
+    core.MaxDivergence.Insts.Opendp_hax_pocCoreMeasureU32.bounded]
+
+/-- Mutation "the map refuses (`Err`) on some distance": `MeasurementValid`
+allows refusals (OpenDP semantics), but the RR contract does not. -/
+theorem refusing_map_violates_rr_post (n : Std.U8) (m : RRCertified) (d : Std.U32)
+    (err : core.Error)
+    (hmap : core.CertifiedMeasurement.map DomI MetI MeaI rrF rrP m d = .ok (.Err err)) :
+    ¬ RRPost n (.Ok m) := by
+  rintro ⟨-, hsucc⟩
+  obtain ⟨d', hd'⟩ := hsucc d
+  rw [hmap, RustM.ok.injEq] at hd'
+  cases hd'
+
 theorem close_true_false : MetI.close core.Bool.Insts.CoreCmpPartialEqBool () true false 1#u32 = .ok true := by
   simp [core.DiscreteDistance.Insts.Opendp_hax_pocCoreMetricU32.close,
     core.Shared1A.Insts.CoreCmpPartialEqShared0B.eq, core.Bool.Insts.CoreCmpPartialEqBool]
