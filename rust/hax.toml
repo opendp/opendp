@@ -27,6 +27,7 @@ charon-args = [
     # trusted erasure into the public `Measurement` (`Arc<dyn Fn>`, which Aeneas does not model)
     "--opaque=opendp::core::certified::_::into_measurement",
     "--opaque=opendp::core::Measurement",
+    "--start-from-if-exists=opendp::traits::samplers::uniform::sample_uniform_ubig_below_from",
     # the certified measurement's API, which the end-to-end theorems are stated over
     "--start-from-if-exists=opendp::core::certified::_::invoke_with_tape",
     "--start-from-if-exists=opendp::core::certified::_::map",

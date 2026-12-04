@@ -36,7 +36,7 @@ lake_rev() { awk -v n="\"$1\"" '/^\[\[require\]\]/ { r = "" } /^name/ { r = $3 }
 # --- 2. Rust tests of the verified code ---------------------------------------------------------
 if [ -z "${SKIP_CARGO_TEST:-}" ]; then
   cargo test -q --features contrib --lib -- measurements::randomized_response \
-    traits::samplers::bernoulli >"$OUT/cargo-test.log" 2>&1 \
+    traits::samplers::bernoulli traits::samplers::uniform >"$OUT/cargo-test.log" 2>&1 \
     || { tail -20 "$OUT/cargo-test.log"; fail "cargo test"; }
 fi
 

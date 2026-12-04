@@ -310,3 +310,46 @@ opaque core.certified.CertifiedMeasurement.into_measurement
   core.certified.CertifiedMeasurement DI MI MO T F P → RustM
     (core.result.Result (core.Measurement DI MI MO TO Clause0_Carrier
     Clause2_Clause0_Distance Clause3_Clause0_Distance) error.Error)
+
+/-! ## Dashu `UBig` as `ℕ`
+
+Each operation is its exact mathematical counterpart. Where Lean's `ℕ` is total and Rust panics
+(division by zero, subtraction underflow), the model fails instead. -/
+
+/-- The big-endian value of a byte string. -/
+def OpenDP.beValue (bytes : List Std.U8) : Nat := bytes.foldl (fun acc b => acc * 256 + b.val) 0
+
+/-- [dashu_int::convert::{UBig}::from_be_bytes]. -/
+def dashu_int.convert.UBig.from_be_bytes (bytes : Slice Std.U8) : RustM dashu_int.ubig.UBig :=
+  ok (OpenDP.beValue bytes.val)
+
+/-- [dashu_base::bit::BitTest::bit_len for UBig]: the number of bits, `0` for `0`. -/
+def dashu_int.ubig.UBig.Insts.Dashu_baseBitBitTest.bit_len (n : dashu_int.ubig.UBig) :
+    RustM Std.Usize :=
+  if h : Nat.size n < 2 ^ UScalarTy.Usize.numBits then ok (UScalar.ofNatCore (Nat.size n) h)
+  else fail .panic
+
+/-- `UBig % UBig`: panics on division by zero. -/
+def OpenDP.ubigRem (n m : dashu_int.ubig.UBig) : RustM dashu_int.ubig.UBig :=
+  if m = 0 then fail .panic else ok (n % m)
+
+/-- `UBig - UBig`: panics on underflow. -/
+def OpenDP.ubigSub (n m : dashu_int.ubig.UBig) : RustM dashu_int.ubig.UBig :=
+  if m ≤ n then ok (n - m) else fail .panic
+
+/-- [`impl Rem<&UBig> for UBig`]. -/
+def dashu_int.ubig.UBig.Insts.CoreOpsArithRemSharedRUBigUBig.rem := OpenDP.ubigRem
+/-- [`impl Rem<&UBig> for &UBig`]. -/
+def dashu_int.SharedLUBig.Insts.CoreOpsArithRemSharedRUBigUBig.rem := OpenDP.ubigRem
+/-- [`impl Sub<&UBig> for &UBig`]. -/
+def dashu_int.SharedLUBig.Insts.CoreOpsArithSubUBigUBig.sub := OpenDP.ubigSub
+
+/-- [`impl PartialOrd for UBig`]: the order of `ℕ`. -/
+def dashu_int.ubig.UBig.Insts.CoreCmpPartialOrdUBig :
+    core.cmp.PartialOrd dashu_int.ubig.UBig dashu_int.ubig.UBig where
+  PartialEqInst := { eq := fun a b => ok (decide (a = b)), ne := fun a b => ok (decide (a ≠ b)) }
+  partial_cmp := fun a b => ok (.Some (if a < b then .Less else if a = b then .Equal else .Greater))
+  lt := fun a b => ok (decide (a < b))
+  le := fun a b => ok (decide (a ≤ b))
+  gt := fun a b => ok (decide (b < a))
+  ge := fun a b => ok (decide (b ≤ a))

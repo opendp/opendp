@@ -2,9 +2,9 @@
 standard axioms: a `sorry` (`sorryAx`), a postulated model (`axiom`), or native evaluation
 (`Lean.ofReduceBool`, from `native_decide`/`bv_decide`) anywhere in its proof changes the message.
 Lemmas need no entry: they are audited through the theorems that use them. -/
-module
-public import core.certified
-public import measurements.randomized_response.make_randomized_response_bool
+import core.certified
+import measurements.randomized_response.make_randomized_response_bool
+import traits.samplers.uniform.uniform
 
 /-- info: 'opendp.core.certified.CertifiedMeasurement.new.spec.proof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms opendp.core.certified.CertifiedMeasurement.new.spec.proof
@@ -33,3 +33,23 @@ public import measurements.randomized_response.make_randomized_response_bool
 
 /-- info: 'OpenDP.threshold_off_by_one_invalid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.threshold_off_by_one_invalid
+
+-- probability semantics of extracted samplers (Sampling.lean)
+/-- info: 'OpenDP.law_bindS' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.law_bindS
+
+/-- info: 'OpenDP.law_loopS' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.law_loopS
+
+/-- info: 'OpenDP.law_loopS_rejection' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.law_loopS_rejection
+
+-- sample_uniform_ubig_below
+/-- info: 'OpenDP.ubig_uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.ubig_uniform
+
+/-- info: 'OpenDP.ubig_no_err' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.ubig_no_err
+
+/-- info: 'OpenDP.ubig_total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.ubig_total

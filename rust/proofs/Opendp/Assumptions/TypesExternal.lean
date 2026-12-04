@@ -43,3 +43,7 @@ opaque traits.directed.soft_float.SoftFloat : Type
 not model; certified constructors are verified before erasure into it (`into_measurement`). -/
 opaque core.Measurement (DI : Type _) (MI : Type _) (MO : Type _) (TO : Type _)
   (Clause0_Carrier : Type _) (Clause1_Distance : Type _) (Clause2_Distance : Type _) : Type
+
+/-- [dashu_int::ubig::UBig]: an arbitrary-precision unsigned integer is a natural number.
+Its operations are modelled exactly in `FunsExternal.lean` (Dashu itself is trusted). -/
+@[reducible] def dashu_int.ubig.UBig : Type := Nat

@@ -53,6 +53,26 @@ pub fn fill_bytes(buffer: &mut [u8]) -> Fallible<()> {
     }
 }
 
+/// A source of random bytes.
+///
+/// Samplers that are generic over the source are written once: production code passes
+/// [`SystemEntropy`], and the Lean proofs instantiate the source with a model of ideal entropy.
+pub(crate) trait Entropy {
+    /// # Proof Definition
+    /// Fill `buffer` with random bits, each an iid draw from Bernoulli(p=0.5),
+    /// or return `Err(e)` if there is insufficient entropy.
+    fn fill_bytes(&mut self, buffer: &mut [u8]) -> Fallible<()>;
+}
+
+/// The system entropy source: [`fill_bytes`].
+pub(crate) struct SystemEntropy;
+
+impl Entropy for SystemEntropy {
+    fn fill_bytes(&mut self, buffer: &mut [u8]) -> Fallible<()> {
+        fill_bytes(buffer)
+    }
+}
+
 /// An OpenDP random number generator that implements [`rand::RngCore`].
 pub(crate) struct GeneratorOpenDP {
     /// If an error happens while sampling, it is packed into this struct and thrown later.

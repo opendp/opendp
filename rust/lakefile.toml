@@ -30,3 +30,11 @@ subDir = "backends/lean"
 name = "hax"
 git = "https://github.com/cryspen/hax-lean"
 rev = "v0.3.41"
+
+# Probability semantics (SLang) and privacy results. Its doc-gen4 requirement pins older
+# Batteries/Aesop/...; lake-manifest.json keeps the Mathlib-compatible revisions, so do not run a
+# blanket `lake update`.
+[[require]]
+name = "sampcert"
+git = "https://github.com/leanprover/SampCert"
+rev = "a2c53bb5ff790e729e252958060699b7eff898b9"
