@@ -87,7 +87,7 @@ import measurements.randomized_response.rr_law
 /-- info: 'OpenDP.bernRat_public' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.bernRat_public
 
--- sample_bernoulli_exp1 (CKS20): upper bounds only; the matching lower bound is not yet proved
+-- sample_bernoulli_exp1 (CKS20): exact up to x^K/K! when draws up to counter K+1 fit
 /-- info: 'OpenDP.exp1_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.exp1_le
 
@@ -96,6 +96,18 @@ import measurements.randomized_response.rr_law
 
 /-- info: 'OpenDP.exp1_false_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.exp1_false_le
+
+/-- info: 'OpenDP.exp1_ge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.exp1_ge
+
+/-- info: 'OpenDP.exp1_true_ge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.exp1_true_ge
+
+/-- info: 'OpenDP.exp1_false_ge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.exp1_false_ge
+
+/-- info: 'OpenDP.exp1_fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.exp1_fits
 
 -- controls: each must hold, or a semantics or sampler that should be rejected is accepted
 /-- info: 'OpenDP.const_not_uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/

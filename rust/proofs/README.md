@@ -55,8 +55,8 @@ shared foundations live in `proofs/Opendp/`. One Lake package, `rust/lakefile.to
 | `src/traits/samplers/uniform/uniform.lean` | `sample_uniform_ubig_below` is uniform and terminates almost surely |
 | `proofs/Opendp/Sampling.lean` | **the probability semantics** of extracted samplers: `law`, `failMass`, bind and loop laws |
 | `proofs/Opendp/SamplingBytes.lean` | big-endian byte strings, `vec!` buffers, the bridge to tape counts |
-| `src/traits/samplers/cks20/cks20.lean` | `sample_bernoulli_exp1`: upper bounds against SampCert (no lower bound yet) |
-| `proofs/Opendp/SamplingSim.lean` | sub-simulation of a loop by a SampCert `probWhile` |
+| `src/traits/samplers/cks20/cks20.lean` | `sample_bernoulli_exp1` is `Bernoulli(exp(-x))` up to a capacity-failure mass `x^K/K!` |
+| `proofs/Opendp/SamplingSim.lean` | comparing a loop with a SampCert `probWhile`, from above and (below a rank) from below |
 | `proofs/Opendp/SamplingControls.lean` | one and two draws, a reused draw, biased entropy, a loop that never accepts |
 | `proofs/Opendp/RustM.lean` | error propagation (`?`, binds) in extracted code |
 | `proofs/Opendp/Assumptions/` | Lean meanings of the ghost items; uninterpreted (`opaque`) external items |
@@ -143,17 +143,22 @@ they are verified differently, against the production code itself:
   * `bernRat_law`: `Ok false` has probability `1 - prob`;
   * `bernRat_total`: the two outcomes have total mass 1;
   * `bernRat_out_of_range`: outside `[0, 1]` it never returns `Ok`.
-* **`sample_bernoulli_exp1`** (`src/traits/samplers/cks20/cks20.lean`): **upper bounds only, not
-  yet verified.** The loop is compared with SampCert's `BernoulliExpNegSampleUnit` by a
-  sub-simulation (`probWhile_le_map`, `Opendp/SamplingSim.lean`). For `0 ≤ x ≤ 1`:
-  * `exp1_le`: `Ok b` has probability at most SampCert's mass for `b`;
-  * `exp1_true_le`, `exp1_false_le`: at most `exp(-x)` and `1 - exp(-x)`.
+* **`sample_bernoulli_exp1`** (`src/traits/samplers/cks20/cks20.lean`): exact up to a
+  capacity-failure mass. The loop is compared with SampCert's `BernoulliExpNegSampleUnit` in both
+  directions (`Opendp/SamplingSim.lean`). For `0 ≤ x ≤ 1`:
+  * `exp1_le`, `exp1_true_le`, `exp1_false_le`: `Ok true` has probability at most `exp(-x)` and
+    `Ok false` at most `1 - exp(-x)`, with no capacity hypothesis (`probWhile_le_map`);
+  * `exp1_ge`, `exp1_true_ge`, `exp1_false_ge`: if every draw up to counter `K + 1` fits
+    (`Fits`), each is at least its ideal value minus `x^K / K!`, SampCert's probability that the
+    loop runs more than `K` rounds (`probWhileCut_ge_map`, SampCert's truncation and tail lemmas);
+  * `exp1_fits`: `Fits` holds up to `K + 1` when `(K + 1) · den(x)` fits. An `example` checks the
+    hypothesis for `x = 1/2`, `K = 999`, so the bound is not vacuous.
 
-  Equality cannot hold unconditionally. The loop draws `Bernoulli(x/k)` for `k = 1, 2, …`, and the
-  `bit_len` model panics once `k·den(x)` exceeds `usize` bit capacity, as production would fail to
-  allocate such a `UBig`. Those failures only remove mass, which is why the upper bound needs no
-  hypothesis. The intended statement is exact up to a capacity-failure mass ε (a lower bound
-  through a cap on `k`), which is not yet proved.
+  Exact equality is false in both the model and the binary. The loop draws `Bernoulli(x/k)` for
+  `k = 1, 2, …`, and `bit_len` panics once `den(x/k)` exceeds `usize` bit capacity, where
+  production could not allocate the `UBig`. The missing mass is panics (or allocation failure),
+  never a wrong `Ok`, and it is reported, not renormalized: at most `x^K / K!` for any `K` that
+  fits, e.g. below `1/999!` on 32-bit targets for `den(x) ≤ 2`.
 * **Dashu.** `UBig` is `Nat`, `IBig` is `Int`, `RBig` is `Rat` (`into_parts` gives the reduced
   numerator and positive denominator; zero is positive). The operations the samplers use are
   definitions (`Assumptions/FunsExternal.lean`) that panic on remainder by zero and on subtraction underflow.
@@ -164,7 +169,7 @@ they are verified differently, against the production code itself:
     * a loop that never accepts has neither outcomes nor failures.
   * `uniform.lean`: a constant sampler is not uniform. `off_by_one_not_uniform` shows that
     `sample <= threshold` would favour one residue.
-  * `mutation_test.sh`: four ubig mutations are rejected, and a buffer-initialisation control is
+  * `mutation_test.sh`: four ubig, two rational-Bernoulli and two exp1 mutations are rejected, and a buffer-initialisation control is
     accepted.
 
 Assumptions and limitations:

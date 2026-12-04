@@ -10,7 +10,8 @@ RR=src/measurements/randomized_response/mod.rs
 BERN=src/traits/samplers/bernoulli/mod.rs
 CERT=src/core/certified.rs
 UNI=src/traits/samplers/uniform/mod.rs
-FILES="$RR $BERN $CERT $UNI"
+CKS=src/traits/samplers/cks20/mod.rs
+FILES="$RR $BERN $CERT $UNI $CKS"
 BK=$(mktemp -d)
 for f in $FILES; do mkdir -p "$BK/$(dirname $f)"; cp "$f" "$BK/$f"; done
 restore() { for f in $FILES; do cp "$BK/$f" "$f"; done; }
@@ -77,6 +78,11 @@ run bernrat_off_by_one reject $BERN 'sample_uniform_ubig_below_from(denom, rng).
   'sample_uniform_ubig_below_from(denom, rng).map(|s| numer >= s)'
 # refuses prob = 1
 run bernrat_refuses_one reject $BERN 'if numer > denom {' 'if numer >= denom {'
+
+# exp1 returns the wrong parity, or draws Bernoulli(x) instead of Bernoulli(x / k)
+run exp1_parity_flip reject $CKS 'return Ok(k % 2u8 == 1);' 'return Ok(k % 2u8 == 0);'
+run exp1_no_div reject $CKS 'sample_bernoulli_rational_from(x.clone() / &k, rng)?' \
+  'sample_bernoulli_rational_from(x.clone(), rng)?'
 # control: the buffer's initial bytes are overwritten before they are read
 run ubig_buffer_init accept $UNI 'let mut buffer = vec![0; byte_len];' 'let mut buffer = vec![1; byte_len];'
 exit $status

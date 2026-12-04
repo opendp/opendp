@@ -31,7 +31,7 @@ theorem exp1_step (x : ℚ) (k : ℕ) (hk : k ≠ 0) :
   funext t
   simp only [stepS, exp1Body, traits.samplers.cks20.sample_bernoulli_exp1_from_loop.body,
     dashu_ratio.rbig.RBig.Insts.CoreCloneClone.clone,
-    dashu_ratio.rbig.RBig.Insts.CoreOpsArithDivSharedRUBigRBig.div, hk, if_false, bind_ok,
+    dashu_ratio.rbig.RBig.Insts.CoreOpsArithDivSharedRUBigRBig.div, hk, ite_false, bind_ok,
     bindS, liftS, bernRatSampler]
   cases traits.samplers.bernoulli.sample_bernoulli_rational_from entropy (x / ↑k) t using RustM.cases with
   | ret r =>
@@ -77,7 +77,7 @@ theorem div_mem (x : ℚ) (h0 : 0 ≤ x) (h1 : x ≤ 1) {k : ℕ} (hk : k ≠ 0)
 theorem exp1_step_zero (x : ℚ) (t : Trace) : stepS (exp1Body x) 0 t = .fail .panic := by
   simp only [stepS, exp1Body, traits.samplers.cks20.sample_bernoulli_exp1_from_loop.body,
     dashu_ratio.rbig.RBig.Insts.CoreCloneClone.clone,
-    dashu_ratio.rbig.RBig.Insts.CoreOpsArithDivSharedRUBigRBig.div, if_true, bind_ok, bind_fail, bind_tc_fail]
+    dashu_ratio.rbig.RBig.Insts.CoreOpsArithDivSharedRUBigRBig.div, ite_true, bind_ok, bind_fail, bind_tc_fail]
 
 theorem exp1_hstep (x : ℚ) (h0 : 0 ≤ x) (h1 : x ≤ 1) (k : ℕ) : Sequential (stepS (exp1Body x) k) := by
   by_cases hk : k = 0
@@ -177,8 +177,8 @@ theorem exp1_kernel_le (x : ℚ) (h0 : 0 ≤ x) (h1 : x ≤ 1) (n : ℕ+) (y) :
       refine le_trans (bernRat_law_le _ a b A) (le_of_eq ?_)
       rw [SLang.BernoulliSample_apply, sampcert_frac x h0 n]
       cases A
-      · simp only [Bool.false_eq_true, if_false]; exact ofReal_frac_compl _ a b
-      · simp only [if_true]; exact ofReal_frac _ a
+      · simp only [Bool.false_eq_true, ite_false]; exact ofReal_frac_compl _ a b
+      · simp only [ite_true]; exact ofReal_frac _ a
     · simp [hy]
   · intro r hr
     cases r with
@@ -203,7 +203,7 @@ theorem sampcert_unit_eq (num : ℕ) (den : ℕ+) (wf : num ≤ den) (b : Bool) 
   rw [ENNReal.tsum_comm]
   refine tsum_congr (fun r => ?_)
   rw [tsum_eq_single (r.2 : ℕ) (fun K hK => by simp [hK])]
-  simp only [if_true, mul_one]
+  simp only [ite_true, mul_one]
   congr 1
   by_cases h : (r.2 : ℕ) % 2 = 0 <;> cases b <;> simp [h]
 
@@ -247,5 +247,220 @@ theorem exp1_false_le (x : ℚ) (h0 : 0 ≤ x) (h1 : x ≤ 1) :
   have h : (expNum x : ℝ≥0∞) / ((expDen x : ℕ) : ℝ≥0∞) = ENNReal.ofReal x := by
     rw [div_eq_mul_inv]; exact ofReal_frac x h0
   rw [h, ENNReal.toReal_ofReal (by exact_mod_cast h0)]
+
+/-! ## Lower bound below a capacity limit
+
+`bit_len` panics once a denominator outgrows `usize` bit capacity, so the loop is exact only while
+its counter `k` keeps `den(x / k)` within capacity. Below a cap on `k` the kernels agree with
+SampCert's (`exp1_kernel_ge`); SampCert's truncations that stay below the cap already carry the
+exact mass of each final counter (`BernoulliExpNegSampleUnitAux_characterization`); the rest is
+SampCert's own tail, `x^K / K!`. -/
+
+/-- The capacity hypothesis of `bernRat_law` for the draw at counter `k`. -/
+def Fits (x : ℚ) (k : ℕ) : Prop := Nat.size (x / k).den < 2 ^ UScalarTy.Usize.numBits
+
+/-- The kernel of `exp1_kernel_le` is exact when the draw fits. -/
+theorem exp1_kernel_ge (x : ℚ) (h0 : 0 ≤ x) (h1 : x ≤ 1) (n : ℕ+) (hs : Fits x n) (y) :
+    pushforward exp1Phi (SLang.BernoulliExpNegSampleUnitLoop (expNum x) (expDen x)
+        (exp_wf x h0 h1) (true, n)) y
+      ≤ loopKernel (exp1Body x) uniformByte (exp1Phi (true, n)) y := by
+  have hn : (n : ℕ) ≠ 0 := n.ne_zero
+  obtain ⟨a, b⟩ := div_mem x h0 h1 hn
+  simp only [exp1Phi, loopKernel]
+  rw [exp1_step x n hn, law_bindS _ (bernRat_sequential _ a b) (fun _ => Sequential.liftS _)]
+  simp only [SLang.probBind, law_liftS, RustM.ok.injEq]
+  rw [← Function.Injective.tsum_eq (g := fun A : Bool => (core.result.Result.Ok A : core.result.Result Bool opendp.error.Error))
+    (fun _ _ h => by simpa using h)]
+  · simp only [SLang.BernoulliExpNegSampleUnitLoop, Bind.bind, Pure.pure, exp1Next_phi]
+    unfold SLang.probBind SLang.probPure
+    rw [pushforward_bind_pure]
+    refine ENNReal.tsum_le_tsum (fun A => ?_)
+    by_cases hy : exp1Phi (A, n + 1) = y
+    · simp only [hy, ite_true, mul_one]
+      refine le_trans (le_of_eq ?_) (bernRat_law _ a b hs A).ge
+      rw [SLang.BernoulliSample_apply, sampcert_frac x h0 n]
+      cases A
+      · simp only [Bool.false_eq_true, ite_false]; exact (ofReal_frac_compl _ a b).symm
+      · simp only [ite_true]; exact (ofReal_frac _ a).symm
+    · simp [hy]
+  · intro r hr
+    cases r with
+    | Ok A => exact ⟨A, rfl⟩
+    | Err e => exact absurd (by simp [bernRat_no_err _ a b]) hr
+
+/-- Each step of SampCert's loop raises the counter by one. -/
+theorem sampcert_step_rank (num : ℕ) (den : ℕ+) (wf : num ≤ den) (s s' : Bool × ℕ+)
+    (h : SLang.BernoulliExpNegSampleUnitLoop num den wf s s' ≠ 0) : (s'.2 : ℕ) = s.2 + 1 := by
+  by_contra hne
+  apply h
+  simp only [SLang.BernoulliExpNegSampleUnitLoop, Bind.bind, Pure.pure]
+  unfold SLang.probBind SLang.probPure
+  refine ENNReal.tsum_eq_zero.2 (fun A => ?_)
+  have : s' ≠ (A, s.2 + 1) := fun he => hne (by rw [he]; simp)
+  simp [this]
+
+/-- **Lower bound over truncations.** If every draw at counter `k ≤ K + 1` fits, the sampler
+returns `Ok b` with at least SampCert's probability that the final counter is at most `K + 1`
+with the right parity. -/
+theorem exp1_ge_partial (x : ℚ) (h0 : 0 ≤ x) (h1 : x ≤ 1) (K : ℕ)
+    (hcap : ∀ k : ℕ+, (k : ℕ) ≤ K + 1 → Fits x k) (b : Bool) :
+    ∑ n ∈ Finset.range K, (if decide ((n + 2) % 2 = 0) = b
+        then SLang.BernoulliExpNegSampleUnitAux (expNum x) (expDen x) (exp_wf x h0 h1) (n + 2) else 0)
+      ≤ law uniformByte (exp1Sampler x) (.Ok b) := by
+  have hc : ∀ s, isCont (exp1Phi s) = s.1 := by rintro ⟨_ | _, n⟩ <;> rfl
+  have hb : ∀ s : Bool × ℕ+, s.1 = true → (s.2 : ℕ) ≤ K + 1 → ∀ y,
+      pushforward exp1Phi (SLang.BernoulliExpNegSampleUnitLoop (expNum x) (expDen x) (exp_wf x h0 h1) s) y
+        ≤ loopKernel (exp1Body x) uniformByte (exp1Phi s) y := by
+    rintro ⟨c, n⟩ hc' hn y
+    cases c
+    · cases hc'
+    · exact exp1_kernel_ge x h0 h1 n (hcap n hn) y
+  have hr : ∀ s : Bool × ℕ+, s.1 = true → ∀ s', SLang.BernoulliExpNegSampleUnitLoop (expNum x) (expDen x)
+      (exp_wf x h0 h1) s s' ≠ 0 → (s'.2 : ℕ) = s.2 + 1 :=
+    fun s _ s' h => sampcert_step_rank _ _ _ s s' h
+  have key := probWhileCut_ge_map _ _ _ _ exp1Phi (fun s => (s.2 : ℕ)) (K + 1) hc hb hr (K + 1) (true, 1)
+    (by simp; omega) (.done (.Ok b))
+  rw [exp1_law_loop x h0 h1]
+  refine le_trans ?_ (le_trans key (probWhileCut_le_probWhile _ _ _ _ _))
+  let g : ℕ → Bool × ℕ+ := fun n => (false, ⟨n + 2, by omega⟩)
+  have hg : Function.Injective g := fun a b h => by
+    have := congrArg (fun p : Bool × ℕ+ => (p.2 : ℕ)) h
+    simpa [g] using this
+  refine le_trans (Finset.sum_le_sum (fun n hn => ?_))
+    (le_trans (ENNReal.sum_le_tsum _) (ENNReal.tsum_comp_le_tsum_of_injective hg _))
+  have hn : n < K := Finset.mem_range.1 hn
+  by_cases hp : decide ((n + 2) % 2 = 0) = b
+  · have hphi : exp1Phi (g n) = .done (.Ok b) := by simp [g, exp1Phi, ← hp]
+    rw [if_pos hp, if_pos hphi]
+    have hch := SLang.BernoulliExpNegSampleUnitAux_characterization (expNum x) (expDen x) (n + 2)
+      (K - 1 - n) (exp_wf x h0 h1) (by omega)
+    rw [show K - 1 - n + (n + 2) = K + 1 by omega] at hch
+    have ha := SLang.BernoulliExpNegSampleUnitAux_apply (expNum x) (expDen x) ⟨n + 2, by omega⟩ (exp_wf x h0 h1)
+    have hne : (⟨n + 2, by omega⟩ : ℕ+) ≠ 1 := fun h => by
+      have : n + 2 = 1 := congrArg PNat.val h
+      omega
+    refine le_of_eq (ha.trans ?_)
+    simp only [g]
+    rw [hch]
+    split_ifs with h
+    · exact absurd h hne
+    · rfl
+  · rw [if_neg hp]; exact bot_le
+
+theorem tsum_split (f : ℕ → ℝ≥0∞) (k : ℕ) :
+    ∑' i, f i = (∑ i ∈ Finset.range k, f i) + ∑' i, f (i + k) :=
+  (ENNReal.summable.sum_add_tsum_nat_add' (f := f) (k := k)).symm
+
+section Tail
+variable (num : ℕ) (den : ℕ+) (wf : num ≤ den)
+
+theorem aux_shift (n : ℕ) :
+    SLang.BernoulliExpNegSampleUnitAux num den wf (n + 2)
+      = SLang.mass' n ((num : ℝ≥0∞) / den) - SLang.mass' (n + 1) ((num : ℝ≥0∞) / den) := by
+  rw [SLang.BernoulliExpNegSampleUnitAux_apply' num den (n + 2) wf (by omega) _ rfl,
+    SLang.mass_simpl _ _ (by omega)]
+  rfl
+
+include wf in
+theorem mass'_le_one (n : ℕ) : SLang.mass' n ((num : ℝ≥0∞) / den) ≤ 1 := by
+  induction n with
+  | zero => simp [SLang.mass']
+  | succ n ih => exact le_trans (SLang.mass'_antitone n _ (SLang.γ_le_1 num den wf rfl)) ih
+
+theorem aux_partial (K : ℕ) :
+    ∑ n ∈ Finset.range K, SLang.BernoulliExpNegSampleUnitAux num den wf (n + 2)
+      = 1 - SLang.mass' K ((num : ℝ≥0∞) / den) := by
+  induction K with
+  | zero => simp [SLang.mass']
+  | succ K ih =>
+    rw [Finset.sum_range_succ, ih, aux_shift]
+    exact tsub_add_tsub_cancel (mass'_le_one num den wf K)
+      (SLang.mass'_antitone K _ (SLang.γ_le_1 num den wf rfl))
+
+theorem aux_total : ∑' n, SLang.BernoulliExpNegSampleUnitAux num den wf (n + 2) = 1 := by
+  have h := SLang.BernoulliExpNegSampleUnitAux_normalizes num den wf (γ := (num : ℝ≥0∞) / den) rfl
+  rw [tsum_split _ 2] at h
+  simpa [Finset.sum_range_succ] using h
+
+/-- SampCert's probability that the final counter exceeds `K + 1`, i.e. that the loop runs more
+than `K` rounds: `γ^K / K!`. -/
+theorem aux_tail (K : ℕ) :
+    ∑' i, SLang.BernoulliExpNegSampleUnitAux num den wf (i + K + 2) = SLang.mass' K ((num : ℝ≥0∞) / den) := by
+  have h := aux_total num den wf
+  rw [tsum_split _ K, aux_partial] at h
+  have hm := mass'_le_one num den wf K
+  have h' : ∑' i, SLang.BernoulliExpNegSampleUnitAux num den wf (i + K + 2)
+      + (1 - SLang.mass' K ((num : ℝ≥0∞) / den)) = 1 := by
+    rw [add_comm]; simpa [add_assoc] using h
+  rw [ENNReal.eq_sub_of_add_eq (by simp) h', ENNReal.sub_sub_cancel ENNReal.one_ne_top hm]
+
+theorem unit_eq_sum (b : Bool) :
+    SLang.BernoulliExpNegSampleUnit num den wf b
+      = ∑' n, if decide (n % 2 = 0) = b then SLang.BernoulliExpNegSampleUnitAux num den wf n else 0 := by
+  simp only [SLang.BernoulliExpNegSampleUnit, Bind.bind, Pure.pure]
+  unfold SLang.probBind
+  refine tsum_congr (fun n => ?_)
+  by_cases h : n % 2 = 0 <;> cases b <;> simp [h, SLang.probPure]
+
+end Tail
+
+theorem expGamma (x : ℚ) (h0 : 0 ≤ x) : (expNum x : ℝ≥0∞) / ((expDen x : ℕ) : ℝ≥0∞) = ENNReal.ofReal x := by
+  rw [div_eq_mul_inv]; exact ofReal_frac x h0
+
+/-- **Lower bound.** If every draw at counter `k ≤ K + 1` fits, `Ok b` has at least SampCert's
+probability less `x^K / K!`, SampCert's own probability of running more than `K` rounds. -/
+theorem exp1_ge (x : ℚ) (h0 : 0 ≤ x) (h1 : x ≤ 1) (K : ℕ)
+    (hcap : ∀ k : ℕ+, (k : ℕ) ≤ K + 1 → Fits x k) (b : Bool) :
+    SLang.BernoulliExpNegSampleUnit (expNum x) (expDen x) (exp_wf x h0 h1) b
+      ≤ law uniformByte (exp1Sampler x) (.Ok b) + ENNReal.ofReal x ^ K * (K.factorial : ℝ≥0∞)⁻¹ := by
+  rw [unit_eq_sum, tsum_split _ 2]
+  have h01 : ∑ n ∈ Finset.range 2, (if decide (n % 2 = 0) = b
+      then SLang.BernoulliExpNegSampleUnitAux (expNum x) (expDen x) (exp_wf x h0 h1) n else 0) = 0 := by
+    simp [Finset.sum_range_succ, SLang.BernoulliExpNegSampleUnitAux_at_zero]
+  rw [h01, zero_add, tsum_split _ K]
+  gcongr
+  · exact exp1_ge_partial x h0 h1 K hcap b
+  · have ht := aux_tail (expNum x) (expDen x) (exp_wf x h0 h1) K
+    rw [expGamma x h0, SLang.mass'] at ht
+    rw [← ht]
+    refine ENNReal.tsum_le_tsum (fun i => ?_)
+    split_ifs <;> simp [add_assoc]
+
+/-- **`sample_bernoulli_exp1`, two-sided.** For `0 ≤ x ≤ 1`, if every draw up to counter `K + 1`
+fits, `Ok true` has probability in `[exp(-x) - x^K/K!, exp(-x)]`. -/
+theorem exp1_true_ge (x : ℚ) (h0 : 0 ≤ x) (h1 : x ≤ 1) (K : ℕ)
+    (hcap : ∀ k : ℕ+, (k : ℕ) ≤ K + 1 → Fits x k) :
+    ENNReal.ofReal (Real.exp (-(x : ℝ)))
+      ≤ law uniformByte (exp1Sampler x) (.Ok true) + ENNReal.ofReal x ^ K * (K.factorial : ℝ≥0∞)⁻¹ := by
+  refine le_trans (le_of_eq ?_) (exp1_ge x h0 h1 K hcap true)
+  rw [SLang.BernoulliExpNegSampleUnit_apply_true _ _ _ _ rfl, expGamma x h0,
+    ENNReal.toReal_ofReal (by exact_mod_cast h0)]
+
+/-- ... and `Ok false` has probability in `[1 - exp(-x) - x^K/K!, 1 - exp(-x)]`. -/
+theorem exp1_false_ge (x : ℚ) (h0 : 0 ≤ x) (h1 : x ≤ 1) (K : ℕ)
+    (hcap : ∀ k : ℕ+, (k : ℕ) ≤ K + 1 → Fits x k) :
+    1 - ENNReal.ofReal (Real.exp (-(x : ℝ)))
+      ≤ law uniformByte (exp1Sampler x) (.Ok false) + ENNReal.ofReal x ^ K * (K.factorial : ℝ≥0∞)⁻¹ := by
+  refine le_trans (le_of_eq ?_) (exp1_ge x h0 h1 K hcap false)
+  rw [SLang.BernoulliExpNegSampleUnit_apply_false _ _ _ _ rfl, expGamma x h0,
+    ENNReal.toReal_ofReal (by exact_mod_cast h0)]
+
+/-- `exp1_ge` with a cap that is easy to check: `(K + 1) · den(x)` fits. -/
+theorem exp1_fits (x : ℚ) (K : ℕ) (h : Nat.size ((K + 1) * x.den) < 2 ^ UScalarTy.Usize.numBits) :
+    ∀ k : ℕ+, (k : ℕ) ≤ K + 1 → Fits x k := by
+  intro k hk
+  refine lt_of_le_of_lt (Nat.size_le_size ?_) h
+  have hd : (x / (k : ℕ)).den ∣ x.den * k := by
+    have := Rat.mul_den_dvd x ((k : ℕ) : ℚ)⁻¹
+    rwa [Rat.inv_natCast_den, if_neg k.ne_zero, ← div_eq_mul_inv] at this
+  calc (x / (k : ℕ)).den ≤ x.den * k := Nat.le_of_dvd (by positivity) hd
+    _ ≤ (K + 1) * x.den := by rw [mul_comm]; gcongr
+
+/-- The cap is satisfiable: for `x = 1/2`, every draw up to `k = 1000` fits. -/
+example : ∀ k : ℕ+, (k : ℕ) ≤ 1000 → Fits (1 / 2) k := by
+  refine exp1_fits _ 999 (lt_of_lt_of_le ?_ (Nat.pow_le_pow_right (by norm_num)
+    (show 32 ≤ UScalarTy.Usize.numBits by
+      simp only [UScalarTy.numBits]; rcases System.Platform.numBits_eq with h | h <;> simp [h])))
+  exact lt_of_le_of_lt (Nat.size_le.2 (by norm_num : (999 + 1) * (1 / 2 : ℚ).den < 2 ^ 11)) (by norm_num)
 
 end OpenDP
