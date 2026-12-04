@@ -5,6 +5,7 @@ Lemmas need no entry: they are audited through the theorems that use them. -/
 import core.certified
 import measurements.randomized_response.make_randomized_response_bool
 import traits.samplers.uniform.uniform
+import Opendp.SamplingControls
 
 /-- info: 'opendp.core.certified.CertifiedMeasurement.new.spec.proof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms opendp.core.certified.CertifiedMeasurement.new.spec.proof
@@ -44,6 +45,9 @@ import traits.samplers.uniform.uniform
 /-- info: 'OpenDP.law_loopS_rejection' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.law_loopS_rejection
 
+/-- info: 'OpenDP.failMass_of_fail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.failMass_of_fail
+
 -- sample_uniform_ubig_below
 /-- info: 'OpenDP.ubig_uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.ubig_uniform
@@ -53,3 +57,31 @@ import traits.samplers.uniform.uniform
 
 /-- info: 'OpenDP.ubig_total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.ubig_total
+
+/-- info: 'OpenDP.ubig_zero_failMass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.ubig_zero_failMass
+
+-- controls: each must hold, or a semantics or sampler that should be rejected is accepted
+/-- info: 'OpenDP.const_not_uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.const_not_uniform
+
+/-- info: 'OpenDP.off_by_one_not_uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.off_by_one_not_uniform
+
+/-- info: 'OpenDP.Controls.law_drawByte' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.Controls.law_drawByte
+
+/-- info: 'OpenDP.Controls.biased_not_uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.Controls.biased_not_uniform
+
+/-- info: 'OpenDP.Controls.law_drawTwo' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.Controls.law_drawTwo
+
+/-- info: 'OpenDP.Controls.dup_not_independent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.Controls.dup_not_independent
+
+/-- info: 'OpenDP.Controls.never_law' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.Controls.never_law
+
+/-- info: 'OpenDP.Controls.never_failMass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.Controls.never_failMass

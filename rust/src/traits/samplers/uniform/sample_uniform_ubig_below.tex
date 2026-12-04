@@ -35,7 +35,8 @@ None
 
 \subsection*{Postcondition}
 \begin{theorem}
-For any setting of the input parameter \texttt{upper},
+For any positive setting of the input parameter \texttt{upper}
+(with $\texttt{upper} = 0$ the function panics, on $0 \bmod 0$),
 \texttt{sample\_uniform\_ubig\_below} either
 \begin{itemize}
     \item raises an exception if there is a lack of system entropy,

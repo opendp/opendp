@@ -2,14 +2,15 @@
 # Mutations of the verified Rust code: each must fail `proofs/verify.sh`; each control (a change
 # that keeps the code correct) must pass. Sources are restored afterwards.
 #
-#     rust/proofs/mutation_test.sh        (ONLY="name ..." runs a subset; about 5 minutes)
+#     rust/proofs/mutation_test.sh        (ONLY="name ..." runs a subset; about 7 minutes)
 set -uo pipefail
 RUST="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$RUST"
 RR=src/measurements/randomized_response/mod.rs
 BERN=src/traits/samplers/bernoulli/mod.rs
 CERT=src/core/certified.rs
-FILES="$RR $BERN $CERT"
+UNI=src/traits/samplers/uniform/mod.rs
+FILES="$RR $BERN $CERT $UNI"
 BK=$(mktemp -d)
 for f in $FILES; do mkdir -p "$BK/$(dirname $f)"; cp "$f" "$BK/$f"; done
 restore() { for f in $FILES; do cp "$BK/$f" "$f"; done; }
@@ -57,4 +58,20 @@ run wrapper_ignores_prob reject $RR 'make_randomized_response_bool_certified(pro
 # control: an equivalent map (also reorders the closure's captures)
 run equivalent_map accept $RR 'Ok(if *d_in == 0 { zero } else { privacy_constant })' \
   'Ok(if *d_in != 0 { privacy_constant } else { zero })'
+# sample_uniform_ubig_below: accepts the threshold itself (biased: see off_by_one_not_uniform)
+run ubig_off_by_one reject $UNI 'if sample < threshold {
+            break sample % &upper;' 'if sample <= threshold {
+            break sample % &upper;'
+# returns the raw sample, not its residue
+run ubig_no_mod reject $UNI 'break sample % &upper;' 'break sample;'
+# the threshold is max, so the residues of max - max % upper ..= max are favoured
+run ubig_threshold_max reject $UNI 'let threshold = &max - &max % &upper;' 'let threshold = &max - &max % &max;'
+# entropy is drawn once, before the loop: a rejected sample is retried forever
+run ubig_fill_once reject $UNI '    Ok(loop {
+        rng.fill_bytes(&mut buffer)?;
+' '    rng.fill_bytes(&mut buffer)?;
+    Ok(loop {
+'
+# control: the buffer's initial bytes are overwritten before they are read
+run ubig_buffer_init accept $UNI 'let mut buffer = vec![0; byte_len];' 'let mut buffer = vec![1; byte_len];'
 exit $status

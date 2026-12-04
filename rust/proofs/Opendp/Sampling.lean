@@ -475,4 +475,33 @@ theorem weight_uniform (l : Trace) : weight uniformByte l = 256⁻¹ ^ l.length 
   | nil => simp
   | cons b l ih => simp [ih, pow_succ, mul_comm, uniformByte]
 
+
+/-! ## Failures
+
+`law` counts only runs that return. The rest of the mass is split into Rust failures (a panic, or
+undefined behaviour), counted by `failMass`, and divergence, which includes exhausted entropy and
+is what remains. Neither is renormalized. -/
+
+/-- `f` fails with `e` once it has seen `l`, whatever follows. -/
+def FailsAfter (f : Sampler α) (l : Trace) (e : Error) : Prop := ∀ m, f (l ++ m) = .fail e
+
+/-- The mass of the runs of `f` that fail with `e`: the weight of the shortest traces after which
+`f` fails whatever follows. -/
+noncomputable def failMass (μ : Std.U8 → ℝ≥0∞) (f : Sampler α) (e : Error) : ℝ≥0∞ :=
+  ∑' l, if FailsAfter f l e ∧ (l = [] ∨ ¬ FailsAfter f l.dropLast e) then weight μ l else 0
+
+/-- A computation that fails before drawing anything has failure mass `1`. -/
+theorem failMass_of_fail (μ : Std.U8 → ℝ≥0∞) {f : Sampler α} {e : Error} (h : ∀ t, f t = .fail e) :
+    failMass μ f e = 1 := by
+  rw [failMass, tsum_eq_single []]
+  · simp [FailsAfter, h]
+  · intro l hl; simp [FailsAfter, h, hl]
+
+/-- ... and returns nothing. -/
+theorem law_of_fail (μ : Std.U8 → ℝ≥0∞) {f : Sampler α} {e : Error} (h : ∀ t, f t = .fail e) (a : α) :
+    law μ f a = 0 := by
+  refine ENNReal.tsum_eq_zero.2 (fun l => ?_)
+  have : ¬ Consumes f l a := fun hc => fail_not_ok ((h _).symm.trans (hc []))
+  simp [this]
+
 end OpenDP

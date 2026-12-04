@@ -247,6 +247,13 @@ theorem from_elem_u8 (x : Std.U8) (n : Std.Usize) :
     simp only [vecSlice, Slice.from_val, ← List.replicate_succ']
     congr 1; omega
 
+theorem from_elem_u8_eq (x : Std.U8) (n : Std.Usize) :
+    alloc.vec.from_elem core.U8.Insts.CoreCloneClone x n
+      = .ok (sliceVec (Slice.from (List.replicate n.val x) (by simp; scalar_tac))) := by
+  obtain ⟨v, hv, hval⟩ := from_elem_u8 x n
+  rw [hv]; congr 1
+  exact Slice.ext (vecSlice v) _ (by simpa using hval)
+
 theorem beValue_replicate_max (n : ℕ) : beValue (List.replicate n core.num.U8.MAX) = 256 ^ n - 1 := by
   induction n with
   | zero => rfl
@@ -275,24 +282,25 @@ theorem ubig_setup (upper : ℕ) (hu : 0 < upper) (hs : Nat.size upper < 2 ^ USc
       ubigSampler upper = loopS (ubigBody upper (ubigThreshold upper)) buf := by
   obtain ⟨d, hd, hdv⟩ := div_ceil_8 (UScalar.ofNatCore (Nat.size upper) hs)
   obtain ⟨vmax, hvmax, hvmaxv⟩ := from_elem_u8 core.num.U8.MAX d
-  obtain ⟨buf, hbuf, hbufv⟩ := from_elem_u8 0#u8 d
   simp only [UScalar.ofNatCore_val_eq] at hdv
-  refine ⟨buf, by simp [hbufv, hdv, ubigLen], ?_⟩
-  funext t
-  simp only [ubigSampler, traits.samplers.uniform.sample_uniform_ubig_below_from,
-    dashu_int.ubig.UBig.Insts.Dashu_baseBitBitTest.bit_len, dif_pos hs,
-    deref_eq, dashu_int.convert.UBig.from_be_bytes,
-    dashu_int.SharedLUBig.Insts.CoreOpsArithRemSharedRUBigUBig.rem, ubigRem, hu.ne', if_false,
-    dashu_int.SharedLUBig.Insts.CoreOpsArithSubUBigUBig.sub, ubigSub, Nat.mod_le, if_true,
-    traits.samplers.uniform.sample_uniform_ubig_below_from_loop, loopS]
-  rw [bind_ok, hd, bind_ok, hvmax, bind_ok, bind_ok, bind_ok, bind_ok,
-    if_pos (Nat.mod_le _ _), bind_ok, hbuf, bind_ok]
-  have hm : beValue (vecSlice vmax).val = ubigMax upper := by
-    rw [hvmaxv, beValue_replicate_max, hdv]; rfl
-  change loop (fun x => traits.samplers.uniform.sample_uniform_ubig_below_from_loop.body entropy upper
-    (beValue (vecSlice vmax).val - beValue (vecSlice vmax).val % upper) x.1 x.2) (t, buf) = _
-  rw [hm]
-  rfl
+  -- The buffer is left for the extracted code to determine: its initial bytes are never read.
+  refine ⟨?buf, ?len, funext fun t => ?eq⟩
+  case eq =>
+    simp only [ubigSampler, traits.samplers.uniform.sample_uniform_ubig_below_from,
+      dashu_int.ubig.UBig.Insts.Dashu_baseBitBitTest.bit_len, dif_pos hs,
+      deref_eq, dashu_int.convert.UBig.from_be_bytes,
+      dashu_int.SharedLUBig.Insts.CoreOpsArithRemSharedRUBigUBig.rem, ubigRem, hu.ne', if_false,
+      dashu_int.SharedLUBig.Insts.CoreOpsArithSubUBigUBig.sub, ubigSub, Nat.mod_le, if_true,
+      traits.samplers.uniform.sample_uniform_ubig_below_from_loop, loopS]
+    rw [bind_ok, hd, bind_ok, hvmax, bind_ok, bind_ok, bind_ok, bind_ok,
+      if_pos (Nat.mod_le _ _), bind_ok, from_elem_u8_eq _ d, bind_ok]
+    have hm : beValue (vecSlice vmax).val = ubigMax upper := by
+      rw [hvmaxv, beValue_replicate_max, hdv]; rfl
+    change loop (fun x => traits.samplers.uniform.sample_uniform_ubig_below_from_loop.body entropy upper
+      (beValue (vecSlice vmax).val - beValue (vecSlice vmax).val % upper) x.1 x.2) (t, _) = _
+    rw [hm]
+    rfl
+  case len => simp [vecSlice, sliceVec, hdv, ubigLen]
 
 /-! ## Arithmetic facts about the threshold -/
 
@@ -415,5 +423,61 @@ theorem ubig_total {upper : ℕ} (hu : 0 < upper) (hs : Nat.size upper < 2 ^ USc
     | Ok k => exact ⟨⟨k, by simpa [Function.mem_support, ubig_uniform hu hs] using hb⟩, rfl⟩
     | Err e => exact absurd (ubig_no_err hu hs e) hb
   · rintro ⟨k, _⟩; exact ubig_uniform hu hs k
+
+/-! ## `upper = 0` -/
+
+/-- With `upper = 0` the sampler panics (on `0 % 0`) before drawing anything, although the Rust
+documentation promised a sample "for any non-negative setting of `upper`". -/
+theorem ubig_zero_panics (t : Trace) : ubigSampler 0 t = .fail .panic := by
+  have hs : Nat.size 0 < 2 ^ UScalarTy.Usize.numBits := by simp
+  obtain ⟨d, hd, -⟩ := div_ceil_8 (UScalar.ofNatCore (Nat.size 0) hs)
+  obtain ⟨vmax, hvmax, -⟩ := from_elem_u8 core.num.U8.MAX d
+  simp only [ubigSampler, traits.samplers.uniform.sample_uniform_ubig_below_from,
+    dashu_int.ubig.UBig.Insts.Dashu_baseBitBitTest.bit_len, dif_pos hs, deref_eq,
+    dashu_int.convert.UBig.from_be_bytes, dashu_int.SharedLUBig.Insts.CoreOpsArithRemSharedRUBigUBig.rem,
+    ubigRem, if_true]
+  rw [bind_ok, hd, bind_ok, hvmax, bind_ok, bind_ok, bind_ok, bind_fail]
+
+/-- Its whole mass is a panic: no outcome, and no divergence. -/
+theorem ubig_zero_failMass (μ : Std.U8 → ℝ≥0∞) :
+    failMass μ (ubigSampler 0) .panic = 1 ∧ ∀ b, law μ (ubigSampler 0) b = 0 :=
+  ⟨failMass_of_fail μ ubig_zero_panics, law_of_fail μ ubig_zero_panics⟩
+
+/-! ## Controls -/
+
+/-- A sampler that always returns `Ok 0`. -/
+def constSampler : Sampler (core.result.Result Nat opendp.error.Error) := liftS (.ok (.Ok 0))
+
+/-- The statement of `ubig_uniform` fails for a constant sampler, for every `upper ≥ 2`. -/
+theorem const_not_uniform {upper : ℕ} (h2 : 2 ≤ upper) :
+    ¬ ∀ k, law uniformByte constSampler (.Ok k) = if k < upper then (upper : ℝ≥0∞)⁻¹ else 0 := by
+  intro h
+  have h0 := h 0
+  rw [constSampler, law_liftS, if_pos rfl, if_pos (by omega)] at h0
+  have : (upper : ℝ≥0∞) = 1 := ENNReal.inv_eq_one.1 h0.symm
+  norm_cast at this; omega
+
+/-- **Off-by-one control.** With `sample <= threshold` in place of `sample < threshold`, an attempt
+for `upper = 3` (one byte, threshold `255`) accepts residue `0` from 86 byte values and residue `1`
+from 85, so the acceptance masses differ. By `law_loopS_rejection` the law of the loop is the
+acceptance mass times a factor that does not depend on the outcome, so the mutated sampler is not
+uniform. The real comparison accepts 85 values of each residue (`card_accept`). -/
+theorem off_by_one_not_uniform :
+    (∑' l : Trace, if l.length = 1 ∧ (beValue l ≤ 255 ∧ beValue l % 3 = 0) then (256⁻¹ : ℝ≥0∞) ^ 1 else 0)
+      ≠ ∑' l : Trace, if l.length = 1 ∧ (beValue l ≤ 255 ∧ beValue l % 3 = 1) then (256⁻¹ : ℝ≥0∞) ^ 1 else 0 := by
+  have e : ∀ k, (∑' l : Trace, if l.length = 1 ∧ (beValue l ≤ 255 ∧ beValue l % 3 = k)
+      then (256⁻¹ : ℝ≥0∞) ^ 1 else 0)
+      = ((Finset.range (256 ^ 1)).filter (fun v => v ≤ 255 ∧ v % 3 = k)).card * 256⁻¹ ^ 1 := by
+    intro k; convert tsum_bytes 1 (fun v => v ≤ 255 ∧ v % 3 = k) _
+  have h0 : ((Finset.range (256 ^ 1)).filter (fun v => v ≤ 255 ∧ v % 3 = 0)).card = 86 := by decide
+  have h1 : ((Finset.range (256 ^ 1)).filter (fun v => v ≤ 255 ∧ v % 3 = 1)).card = 85 := by decide
+  rw [e, e, h0, h1]
+  intro h
+  have := (ENNReal.mul_left_inj (w_ne_zero 1) (w_ne_top 1)).1 h
+  norm_num at this
+
+theorem exact_threshold_balanced (k : ℕ) (hk : k < 3) :
+    ((Finset.range (256 ^ 1)).filter (fun v => v < 255 ∧ v % 3 = k)).card = 85 := by
+  rw [card_accept _ _ _ _ (by norm_num) (by norm_num) (by norm_num), if_pos hk]
 
 end OpenDP
