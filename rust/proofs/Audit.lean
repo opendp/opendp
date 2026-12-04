@@ -109,6 +109,12 @@ import measurements.randomized_response.rr_law
 /-- info: 'OpenDP.exp1_fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.exp1_fits
 
+/-- info: 'OpenDP.exp1_total_ge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.exp1_total_ge
+
+/-- info: 'OpenDP.exp1_no_err' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.exp1_no_err
+
 -- controls: each must hold, or a semantics or sampler that should be rejected is accepted
 /-- info: 'OpenDP.const_not_uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.const_not_uniform

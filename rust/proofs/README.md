@@ -151,14 +151,18 @@ they are verified differently, against the production code itself:
   * `exp1_ge`, `exp1_true_ge`, `exp1_false_ge`: if every draw up to counter `K + 1` fits
     (`Fits`), each is at least its ideal value minus `x^K / K!`, SampCert's probability that the
     loop runs more than `K` rounds (`probWhileCut_ge_map`, SampCert's truncation and tail lemmas);
+  * `exp1_total_ge`: under the same hypothesis, `Ok` has total mass at least `1 - x^K / K!`;
+  * `exp1_no_err`: it returns no `Err` of its own;
   * `exp1_fits`: `Fits` holds up to `K + 1` when `(K + 1) · den(x)` fits. An `example` checks the
     hypothesis for `x = 1/2`, `K = 999`, so the bound is not vacuous.
 
-  Exact equality is false in both the model and the binary. The loop draws `Bernoulli(x/k)` for
-  `k = 1, 2, …`, and `bit_len` panics once `den(x/k)` exceeds `usize` bit capacity, where
-  production could not allocate the `UBig`. The missing mass is panics (or allocation failure),
-  never a wrong `Ok`, and it is reported, not renormalized: at most `x^K / K!` for any `K` that
-  fits, e.g. below `1/999!` on 32-bit targets for `den(x) ≤ 2`.
+  Equality is not provable without a capacity hypothesis. The loop draws `Bernoulli(x/k)` for
+  `k = 1, 2, …`, and for `x > 0` the model's `bit_len` panics with positive probability once
+  `den(x/k)` exceeds `usize` bit capacity. (Whether production fails there too, by allocation
+  failure, is not modelled.) The mass missing from `Ok` (panic or nontermination; `Err` is
+  excluded) is reported, not renormalized: at most `x^K / K!` for any `K` that fits, e.g. below
+  `1/999!` on 32-bit targets when `den(x) ≤ 2`. Later samplers should compose the pair "pointwise
+  at most ideal, total at least `1 - ε`", whose deficits add.
 * **Dashu.** `UBig` is `Nat`, `IBig` is `Int`, `RBig` is `Rat` (`into_parts` gives the reduced
   numerator and positive denominator; zero is positive). The operations the samplers use are
   definitions (`Assumptions/FunsExternal.lean`) that panic on remainder by zero and on subtraction underflow.

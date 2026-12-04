@@ -445,6 +445,37 @@ theorem exp1_false_ge (x : ℚ) (h0 : 0 ≤ x) (h1 : x ≤ 1) (K : ℕ)
   rw [SLang.BernoulliExpNegSampleUnit_apply_false _ _ _ _ rfl, expGamma x h0,
     ENNReal.toReal_ofReal (by exact_mod_cast h0)]
 
+/-- The sampler never returns `Err` of its own: SampCert's image under `exp1Phi` has no `Err`. -/
+theorem exp1_no_err (x : ℚ) (h0 : 0 ≤ x) (h1 : x ≤ 1) (e) :
+    law uniformByte (exp1Sampler x) (.Err e) = 0 := by
+  rw [exp1_law_loop x h0 h1]
+  have hc : ∀ s, isCont (exp1Phi s) = s.1 := by rintro ⟨_ | _, n⟩ <;> rfl
+  have hb : ∀ s : Bool × ℕ+, s.1 = true → ∀ y, loopKernel (exp1Body x) uniformByte (exp1Phi s) y
+      ≤ pushforward exp1Phi (SLang.BernoulliExpNegSampleUnitLoop (expNum x) (expDen x) (exp_wf x h0 h1) s) y := by
+    rintro ⟨c, n⟩ hc y
+    cases c
+    · cases hc
+    · exact exp1_kernel_le x h0 h1 n y
+  refine le_antisymm (le_trans (probWhile_le_map _ _ _ _ exp1Phi hc hb (true, 1) _) (le_of_eq ?_)) bot_le
+  refine ENNReal.tsum_eq_zero.2 (fun r => ?_)
+  obtain ⟨_ | _, n⟩ := r <;> simp [exp1Phi]
+
+/-- **Total mass.** If every draw up to counter `K + 1` fits, the sampler returns `Ok` with
+probability at least `1 - x^K / K!`: panics, `Err` and nontermination together have at most that
+mass. With `exp1_true_le`, `exp1_false_le` this is the form that composes. -/
+theorem exp1_total_ge (x : ℚ) (h0 : 0 ≤ x) (h1 : x ≤ 1) (K : ℕ)
+    (hcap : ∀ k : ℕ+, (k : ℕ) ≤ K + 1 → Fits x k) :
+    1 - ENNReal.ofReal x ^ K * (K.factorial : ℝ≥0∞)⁻¹
+      ≤ law uniformByte (exp1Sampler x) (.Ok true) + law uniformByte (exp1Sampler x) (.Ok false) := by
+  have hp := aux_partial (expNum x) (expDen x) (exp_wf x h0 h1) K
+  rw [expGamma x h0] at hp
+  rw [← SLang.mass', ← hp]
+  refine le_trans (le_of_eq ?_) (add_le_add (exp1_ge_partial x h0 h1 K hcap true)
+    (exp1_ge_partial x h0 h1 K hcap false))
+  rw [← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl (fun n _ => ?_)
+  rcases Nat.mod_two_eq_zero_or_one n with h | h <;> simp [h, Nat.add_mod]
+
 /-- `exp1_ge` with a cap that is easy to check: `(K + 1) · den(x)` fits. -/
 theorem exp1_fits (x : ℚ) (K : ℕ) (h : Nat.size ((K + 1) * x.den) < 2 ^ UScalarTy.Usize.numBits) :
     ∀ k : ℕ+, (k : ℕ) ≤ K + 1 → Fits x k := by
