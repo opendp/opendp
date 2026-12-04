@@ -246,7 +246,8 @@ theorem ubig_uniform {upper : ℕ} (hu : 0 < upper) (hs : Nat.size upper < 2 ^ U
     exact ennreal_ratio _ _ _ hu.ne' (ubigMax_div_pos hu).ne' (w_ne_zero _) (w_ne_top _)
   · simp
 
-/-- The sampler never returns an error under ideal entropy (it can only fail by exhausting it). -/
+/-- The algorithm itself returns no `Err`: under the (infallible) entropy model, no trace leads to one.
+In production an `Err` can still come from `SystemEntropy`, i.e. from the entropy assumption. -/
 theorem ubig_no_err {upper : ℕ} (hu : 0 < upper) (hs : Nat.size upper < 2 ^ UScalarTy.Usize.numBits) (e) :
     law uniformByte (ubigSampler upper) (.Err e) = 0 := by
   rw [ubig_law_eq hu hs, ubig_accept_err _ _ _ (ubigLen_le_max hu hs), zero_mul]

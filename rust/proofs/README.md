@@ -102,7 +102,19 @@ they are verified differently, against the production code itself:
   * panics are counted by `failMass`;
   * divergence, including exhausted entropy, is the remaining mass.
 
-  Nothing is renormalized.
+  Nothing is renormalized. The five kinds of run are kept apart:
+
+  | Run | Measured by |
+  |---|---|
+  | success | `law` at `Ok _` (or any non-error value) |
+  | Rust `Err` | `law` at `Err _` |
+  | panic | `failMass f .panic` |
+  | divergence | the rest, `1 - Σ law - Σ failMass` |
+  | exhausted replay | not an outcome: a finite trace that runs out has not finished |
+
+  On an infinite stream of independent bytes nothing is ever exhausted, so the rest is exactly
+  the mass of runs that never finish. In `never_law`/`never_failMass` all of the mass is this rest;
+  for `upper = 0` all of it is `failMass`.
 * **Compositional laws.**
   * `law_bindS`: sequencing is SampCert's `probBind`. The independence this expresses is proved
     from the code (`Sequential`), not assumed: Lean cannot prove parametricity, so each extracted
@@ -113,7 +125,8 @@ they are verified differently, against the production code itself:
     by one minus its rejection mass.
 * **`sample_uniform_ubig_below`** (`uniform.lean`). For every `upper > 0`, under ideal entropy:
   * `ubig_uniform`: the sampler returns `Ok k` with probability exactly `1/upper` for `k < upper`;
-  * `ubig_no_err`: it never returns `Err`;
+  * `ubig_no_err`: the algorithm returns no `Err` of its own (in production, `Err` can only come
+    from the entropy source, which the model treats as infallible);
   * `ubig_total`: its outcomes have total mass 1, so it terminates almost surely;
   * `ubig_zero_failMass`: for `upper = 0` it panics on `0 % 0`, contradicting the old documentation
     ("any non-negative `upper`"), which now says positive. Callers pass RBig denominators, which
@@ -145,7 +158,9 @@ Assumptions and limitations:
   data-independent by assumption.
 * Randomized response still uses its tape foundation (`UniformTape.lean`). `law_readS_tape` shows
   that its tape counts are exactly the laws of a sampler that reads 8 bytes from the provider and
-  indexes the tape. Moving RR onto `Entropy` means changing `CertifiedMeasurement`'s function from
+  indexes the tape, and `rr_law` (`src/measurements/randomized_response/rr_law.lean`) uses it to
+  restate `rr_distribution` as a law: `x` with probability `prob`, `!x` with `1 - prob`, nothing
+  else. Moving RR onto `Entropy` means changing `CertifiedMeasurement`'s function from
   `(input, tape)` to an entropy-generic function, which is left for a follow-up. Until then there
   are two foundations, related by that lemma.
 * `SampCert` is a Lake dependency. Its `doc-gen4` requirement pins older Batteries/Aesop, so

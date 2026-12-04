@@ -6,6 +6,7 @@ import core.certified
 import measurements.randomized_response.make_randomized_response_bool
 import traits.samplers.uniform.uniform
 import Opendp.SamplingControls
+import measurements.randomized_response.rr_law
 
 /-- info: 'opendp.core.certified.CertifiedMeasurement.new.spec.proof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms opendp.core.certified.CertifiedMeasurement.new.spec.proof
@@ -67,6 +68,9 @@ import Opendp.SamplingControls
 -- the bridge to the tape counts of randomized response
 /-- info: 'OpenDP.law_readS_tape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.law_readS_tape
+
+/-- info: 'OpenDP.rr_law' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.rr_law
 
 -- controls: each must hold, or a semantics or sampler that should be rejected is accepted
 /-- info: 'OpenDP.const_not_uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
