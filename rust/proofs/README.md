@@ -156,13 +156,14 @@ Assumptions and limitations:
   measure. No theorem connects this to a measure on infinite byte streams.
 * The entropy model is infallible, so an entropy `Err` is not analysed. Such an error is
   data-independent by assumption.
-* Randomized response still uses its tape foundation (`UniformTape.lean`). `law_readS_tape` shows
-  that its tape counts are exactly the laws of a sampler that reads 8 bytes from the provider and
-  indexes the tape, and `rr_law` (`src/measurements/randomized_response/rr_law.lean`) uses it to
-  restate `rr_distribution` as a law: `x` with probability `prob`, `!x` with `1 - prob`, nothing
-  else. Moving RR onto `Entropy` means changing `CertifiedMeasurement`'s function from
-  `(input, tape)` to an entropy-generic function, which is left for a follow-up. Until then there
-  are two foundations, related by that lemma.
+* Randomized response makes one fixed-width draw (a `u64` tape for `sample_bernoulli_u64`), for
+  which counting tapes (`UniformTape.lean`) is sound. `law_readS_tape` shows that tape counts are
+  exactly the laws of a sampler that reads 8 bytes from the provider and indexes the tape, and
+  `rr_law` (`src/measurements/randomized_response/rr_law.lean`) uses it to restate
+  `rr_distribution` as a law: `x` with probability `prob`, `!x` with `1 - prob`, nothing else. The
+  two foundations agree by that lemma; the `law` semantics is for samplers that draw unbounded
+  randomness, such as `sample_uniform_ubig_below` and, through it, `sample_bernoulli_rational`
+  and the CKS20 discrete Laplace and Gaussian samplers.
 * `SampCert` is a Lake dependency. Its `doc-gen4` requirement pins older Batteries/Aesop, so
   `lake-manifest.json` keeps Mathlib's revisions; do not run a blanket `lake update`.
 
