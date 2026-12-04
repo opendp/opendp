@@ -8,7 +8,8 @@ use crate::{
 };
 
 use super::{
-    fill_bytes, sample_from_uniform_bytes, sample_geometric_buffer, sample_uniform_ubig_below,
+    Entropy, SystemEntropy, fill_bytes, sample_from_uniform_bytes, sample_geometric_buffer,
+    uniform::sample_uniform_ubig_below_from,
 };
 
 #[cfg(test)]
@@ -209,6 +210,11 @@ where
 /// returns `Err(e)` if there is a lack of system entropy,
 /// or `Ok(out)` where `out` is `true` with probability `prob`, otherwise `false`.
 pub fn sample_bernoulli_rational(prob: RBig) -> Fallible<bool> {
+    sample_bernoulli_rational_from(prob, &mut SystemEntropy)
+}
+
+/// [`sample_bernoulli_rational`], drawing from `rng`.
+pub(crate) fn sample_bernoulli_rational_from<R: Entropy>(prob: RBig, rng: &mut R) -> Fallible<bool> {
     let (numer, denom) = prob.into_parts();
     let (Sign::Positive, numer) = numer.into_parts() else {
         return fallible!(FailedFunction, "numerator must not be negative");
@@ -216,5 +222,5 @@ pub fn sample_bernoulli_rational(prob: RBig) -> Fallible<bool> {
     if numer > denom {
         return fallible!(FailedFunction, "prob must not be greater than one");
     }
-    sample_uniform_ubig_below(denom).map(|s| numer > s)
+    sample_uniform_ubig_below_from(denom, rng).map(|s| numer > s)
 }

@@ -47,3 +47,15 @@ opaque core.Measurement (DI : Type _) (MI : Type _) (MO : Type _) (TO : Type _)
 /-- [dashu_int::ubig::UBig]: an arbitrary-precision unsigned integer is a natural number.
 Its operations are modelled exactly in `FunsExternal.lean` (Dashu itself is trusted). -/
 @[reducible] def dashu_int.ubig.UBig : Type := Nat
+
+/-- [dashu_int::ibig::IBig]: an arbitrary-precision integer is an integer. -/
+@[reducible] def dashu_int.ibig.IBig : Type := Int
+
+/-- [dashu_ratio::rbig::RBig]: an arbitrary-precision rational is a rational. Like Lean's `Rat`,
+Dashu keeps it reduced with a positive denominator. -/
+@[reducible] def dashu_ratio.rbig.RBig : Type := Rat
+
+/-- [dashu_base::sign::Sign]. -/
+inductive dashu_base.sign.Sign where
+  | Positive
+  | Negative

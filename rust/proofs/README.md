@@ -51,6 +51,7 @@ shared foundations live in `proofs/Opendp/`. One Lake package, `rust/lakefile.to
 | `src/traits/samplers/bernoulli/bernoulli.lean` | the threshold is exactly `⌈p · 2^64⌉` |
 | `src/measurements/randomized_response/make_randomized_response_bool.lean` | the end-to-end theorems |
 | `proofs/Opendp/Privacy.lean`, `UniformTape.lean`, `Binary64.lean` | **the specification**: what privacy, a tape and an `f64` mean |
+| `src/traits/samplers/bernoulli/rational.lean` | `sample_bernoulli_rational` has the exact Bernoulli law |
 | `src/traits/samplers/uniform/uniform.lean` | `sample_uniform_ubig_below` is uniform and terminates almost surely |
 | `proofs/Opendp/Sampling.lean` | **the probability semantics** of extracted samplers: `law`, `failMass`, bind and loop laws |
 | `proofs/Opendp/SamplingBytes.lean` | big-endian byte strings, `vec!` buffers, the bridge to tape counts |
@@ -134,8 +135,15 @@ they are verified differently, against the production code itself:
   * `ubig_public`: the public function is the generic one applied to `SystemEntropy`.
   * The theorems also assume `bit_len(upper)` fits a `usize`. This is an artefact of the `bit_len`
     model: every real `UBig` satisfies it.
-* **Dashu.** `UBig` is `Nat`. The operations the sampler uses are definitions
-  (`Assumptions/FunsExternal.lean`) that panic on remainder by zero and on subtraction underflow.
+* **`sample_bernoulli_rational`** (`src/traits/samplers/bernoulli/rational.lean`), composed from
+  ubig by `law_bindS`. For `0 ≤ prob ≤ 1` (rational, reduced):
+  * `bernRat_true`: `Ok true` has probability exactly `prob`;
+  * `bernRat_law`: `Ok false` has probability `1 - prob`;
+  * `bernRat_total`: the two outcomes have total mass 1;
+  * `bernRat_out_of_range`: outside `[0, 1]` it never returns `Ok`.
+* **Dashu.** `UBig` is `Nat`, `IBig` is `Int`, `RBig` is `Rat` (`into_parts` gives the reduced
+  numerator and positive denominator; zero is positive). The operations the samplers use are
+  definitions (`Assumptions/FunsExternal.lean`) that panic on remainder by zero and on subtraction underflow.
 * **Controls.**
   * `SamplingControls.lean`:
     * one draw is uniform, but not under biased bytes;

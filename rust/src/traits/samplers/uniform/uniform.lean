@@ -190,6 +190,26 @@ theorem ubigLen_le_max {upper : ℕ} (hu : 0 < upper) (hs : Nat.size upper < 2 ^
 
 /-! ## The law of `sample_uniform_ubig_below_from` -/
 
+theorem ubig_hstep {upper : ℕ} (hu : 0 < upper) (s : alloc.vec.Vec Std.U8) :
+    Sequential (stepS (ubigBody upper (ubigThreshold upper)) s) := by
+  rw [ubig_stepV _ _ hu]; exact Sequential.readS _ _
+
+/-- An attempt that draws nothing accepts (the empty string has value `0 < threshold`). -/
+theorem ubig_hprog {upper : ℕ} (hu : 0 < upper) : Progress (body := ubigBody upper (ubigThreshold upper)) := by
+  intro s l s' hc hl
+  rw [ubig_stepV _ _ hu, consumes_readS] at hc
+  subst hl
+  have h0 : ubigOutcome upper (ubigThreshold upper) [] = .done (.Ok (0 % upper)) := by
+    unfold ubigOutcome
+    rw [dif_pos (by simp), if_pos (by simpa [beValue] using ubigThreshold_pos hu)]; rfl
+  rw [h0] at hc; cases hc.2
+
+/-- The sampler reads entropy only from the front, so it composes by `law_bindS`. -/
+theorem ubig_sequential {upper : ℕ} (hu : 0 < upper) (hs : Nat.size upper < 2 ^ UScalarTy.Usize.numBits) :
+    Sequential (ubigSampler upper) := by
+  obtain ⟨buf, -, heq⟩ := ubig_setup upper hu hs
+  rw [heq]; exact Sequential.loopS (ubig_hstep hu) (ubig_hprog hu) buf
+
 /-- Under ideal entropy the sampler is a rejection loop: its law is the acceptance mass of one
 attempt divided by the mass that the attempt does not reject. -/
 theorem ubig_law_eq {upper : ℕ} (hu : 0 < upper) (hs : Nat.size upper < 2 ^ UScalarTy.Usize.numBits) (b) :
@@ -200,15 +220,8 @@ theorem ubig_law_eq {upper : ℕ} (hu : 0 < upper) (hs : Nat.size upper < 2 ^ US
   have hn := ubigLen_le_max hu hs
   have hthr := ubigThreshold_pos hu
   rw [heq]
-  refine law_loopS_rejection uniformByte (fun s => ?_) ?_ (fun s => (vecSlice s).val.length = ubigLen upper)
-    _ _ ?_ ?_ ?_ buf hbuf b
-  · rw [ubig_stepV _ _ hu]; exact Sequential.readS _ _
-  · intro s l s' hc hl
-    rw [ubig_stepV _ _ hu, consumes_readS] at hc
-    subst hl
-    have h0 : ubigOutcome upper (ubigThreshold upper) [] = .done (.Ok (0 % upper)) := by
-      unfold ubigOutcome; rw [dif_pos (by simp), if_pos (by simpa [beValue] using hthr)]; rfl
-    rw [h0] at hc; cases hc.2
+  refine law_loopS_rejection uniformByte (ubig_hstep hu) (ubig_hprog hu)
+    (fun s => (vecSlice s).val.length = ubigLen upper) _ _ ?_ ?_ ?_ buf hbuf b
   · intro s hs b; rw [ubig_law_step _ _ _ hu s hs]; rfl
   · intro s hs
     simp_rw [ubig_law_step _ _ _ hu s hs]

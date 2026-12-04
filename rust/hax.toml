@@ -29,6 +29,8 @@ charon-args = [
     "--opaque=opendp::core::Measurement",
     "--start-from-if-exists=opendp::traits::samplers::uniform::sample_uniform_ubig_below_from",
     "--start-from-if-exists=opendp::traits::samplers::uniform::sample_uniform_ubig_below",
+    "--start-from-if-exists=opendp::traits::samplers::bernoulli::sample_bernoulli_rational_from",
+    "--start-from-if-exists=opendp::traits::samplers::bernoulli::sample_bernoulli_rational",
     "--opaque={impl opendp::traits::samplers::Entropy for opendp::traits::samplers::SystemEntropy}::fill_bytes",
     # the certified measurement's API, which the end-to-end theorems are stated over
     "--start-from-if-exists=opendp::core::certified::_::invoke_with_tape",

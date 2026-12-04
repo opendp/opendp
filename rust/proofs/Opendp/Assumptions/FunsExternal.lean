@@ -361,3 +361,14 @@ independent of the data) is the entropy assumption; the laws of `Opendp/Sampling
 opaque traits.samplers.SystemEntropy.Insts.OpendpTraitsSamplersEntropy.fill_bytes :
   traits.samplers.SystemEntropy → Slice Std.U8 →
     RustM ((core.result.Result Unit error.Error) × traits.samplers.SystemEntropy × (Slice Std.U8))
+
+/-- [dashu_ratio::rbig::RBig::into_parts]: the numerator and the (positive) denominator of the
+reduced fraction. -/
+def dashu_ratio.rbig.RBig.into_parts (q : dashu_ratio.rbig.RBig) :
+    RustM (dashu_int.ibig.IBig × dashu_int.ubig.UBig) :=
+  ok (q.num, q.den)
+
+/-- [dashu_int::ibig::IBig::into_parts]: the sign (zero is positive) and the magnitude. -/
+def dashu_int.ibig.IBig.into_parts (z : dashu_int.ibig.IBig) :
+    RustM (dashu_base.sign.Sign × dashu_int.ubig.UBig) :=
+  ok (if z < 0 then .Negative else .Positive, z.natAbs)

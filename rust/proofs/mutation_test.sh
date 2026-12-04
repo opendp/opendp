@@ -72,6 +72,11 @@ run ubig_fill_once reject $UNI '    Ok(loop {
 ' '    rng.fill_bytes(&mut buffer)?;
     Ok(loop {
 '
+# sample_bernoulli_rational: true on s <= numer, i.e. probability (numer + 1) / denom
+run bernrat_off_by_one reject $BERN 'sample_uniform_ubig_below_from(denom, rng).map(|s| numer > s)' \
+  'sample_uniform_ubig_below_from(denom, rng).map(|s| numer >= s)'
+# refuses prob = 1
+run bernrat_refuses_one reject $BERN 'if numer > denom {' 'if numer >= denom {'
 # control: the buffer's initial bytes are overwritten before they are read
 run ubig_buffer_init accept $UNI 'let mut buffer = vec![0; byte_len];' 'let mut buffer = vec![1; byte_len];'
 exit $status

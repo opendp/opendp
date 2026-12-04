@@ -6,6 +6,7 @@ import core.certified
 import measurements.randomized_response.make_randomized_response_bool
 import traits.samplers.uniform.uniform
 import Opendp.SamplingControls
+import traits.samplers.bernoulli.rational
 import measurements.randomized_response.rr_law
 
 /-- info: 'opendp.core.certified.CertifiedMeasurement.new.spec.proof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -72,6 +73,19 @@ import measurements.randomized_response.rr_law
 /-- info: 'OpenDP.rr_law' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.rr_law
 
+-- sample_bernoulli_rational
+/-- info: 'OpenDP.bernRat_law' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.bernRat_law
+
+/-- info: 'OpenDP.bernRat_true' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.bernRat_true
+
+/-- info: 'OpenDP.bernRat_total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.bernRat_total
+
+/-- info: 'OpenDP.bernRat_public' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.bernRat_public
+
 -- controls: each must hold, or a semantics or sampler that should be rejected is accepted
 /-- info: 'OpenDP.const_not_uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.const_not_uniform
@@ -96,3 +110,6 @@ import measurements.randomized_response.rr_law
 
 /-- info: 'OpenDP.Controls.never_failMass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.Controls.never_failMass
+
+/-- info: 'OpenDP.bernRat_out_of_range' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.bernRat_out_of_range
