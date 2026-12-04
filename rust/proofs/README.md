@@ -51,6 +51,10 @@ shared foundations live in `proofs/Opendp/`. One Lake package, `rust/lakefile.to
 | `src/traits/samplers/bernoulli/bernoulli.lean` | the threshold is exactly `⌈p · 2^64⌉` |
 | `src/measurements/randomized_response/make_randomized_response_bool.lean` | the end-to-end theorems |
 | `proofs/Opendp/Privacy.lean`, `UniformTape.lean`, `Binary64.lean` | **the specification**: what privacy, a tape and an `f64` mean |
+| `src/traits/samplers/uniform/uniform.lean` | `sample_uniform_ubig_below` is uniform and terminates almost surely |
+| `proofs/Opendp/Sampling.lean` | **the probability semantics** of extracted samplers: `law`, `failMass`, bind and loop laws |
+| `proofs/Opendp/SamplingBytes.lean` | big-endian byte strings, `vec!` buffers, the bridge to tape counts |
+| `proofs/Opendp/SamplingControls.lean` | one and two draws, a reused draw, biased entropy, a loop that never accepts |
 | `proofs/Opendp/RustM.lean` | error propagation (`?`, binds) in extracted code |
 | `proofs/Opendp/Assumptions/` | Lean meanings of the ghost items; uninterpreted (`opaque`) external items |
 | `proofs/Audit.lean` | the axiom audit |
@@ -79,12 +83,81 @@ divergence included) are within `d_out`. A map that refuses certifies nothing. T
 that errors do not depend on the data, is not part of the generic obligation; for randomized
 response it follows from `rr_distribution` (no tape gives an error) and the entropy assumption.
 
+## Samplers that draw unbounded randomness
+
+Randomized response draws one fixed-width tape. Rejection samplers draw an unbounded amount, so
+they are verified differently, against the production code itself:
+
+* **Entropy provider.** A sampler is written once, generic over `R: Entropy`
+  (`src/traits/samplers/mod.rs`), and the public function passes `&mut SystemEntropy`. Aeneas
+  extracts `&mut R` as state passing. Nothing about the algorithm changes and no randomness budget is
+  imposed: `sample_uniform_ubig_below` just calls `sample_uniform_ubig_below_from`.
+* **Semantics** (`Sampling.lean`). Lean instantiates the state with a `Trace`, the finite list of
+  bytes still to be drawn, and `fill_bytes` with `entropy`, which takes bytes from the front; a
+  trace that runs out is `div` (not finished), never a Rust `Err`. The law of a sampler gives each
+  outcome the total weight of the traces it consumes exactly, whatever follows; weights are
+  products of a byte law `μ` (`uniformByte` is ideal entropy). Laws are SampCert `SLang`
+  sub-probability masses:
+  * Rust `Err` values are outcomes;
+  * panics are counted by `failMass`;
+  * divergence, including exhausted entropy, is the remaining mass.
+
+  Nothing is renormalized.
+* **Compositional laws.**
+  * `law_bindS`: sequencing is SampCert's `probBind`. The independence this expresses is proved
+    from the code (`Sequential`), not assumed: Lean cannot prove parametricity, so each extracted
+    sampler shows that it reads only from the front.
+  * `law_loopS`: an extracted `loop` has the law SampCert's `probWhile` gives. It is defined as the
+    supremum of finite unrollings, not as a fixpoint equation, which ∞ also solves.
+  * `law_loopS_rejection`: a rejection loop's law is the acceptance mass of one attempt divided
+    by one minus its rejection mass.
+* **`sample_uniform_ubig_below`** (`uniform.lean`). For every `upper > 0`, under ideal entropy:
+  * `ubig_uniform`: the sampler returns `Ok k` with probability exactly `1/upper` for `k < upper`;
+  * `ubig_no_err`: it never returns `Err`;
+  * `ubig_total`: its outcomes have total mass 1, so it terminates almost surely;
+  * `ubig_zero_failMass`: for `upper = 0` it panics on `0 % 0`, contradicting the old documentation
+    ("any non-negative `upper`"), which now says positive. Callers pass RBig denominators, which
+    are positive.
+  * `ubig_public`: the public function is the generic one applied to `SystemEntropy`.
+  * The theorems also assume `bit_len(upper)` fits a `usize`. This is an artefact of the `bit_len`
+    model: every real `UBig` satisfies it.
+* **Dashu.** `UBig` is `Nat`. The operations the sampler uses are definitions
+  (`Assumptions/FunsExternal.lean`) that panic on remainder by zero and on subtraction underflow.
+* **Controls.**
+  * `SamplingControls.lean`:
+    * one draw is uniform, but not under biased bytes;
+    * two draws are independent, but one draw returned twice is not;
+    * a loop that never accepts has neither outcomes nor failures.
+  * `uniform.lean`: a constant sampler is not uniform. `off_by_one_not_uniform` shows that
+    `sample <= threshold` would favour one residue.
+  * `mutation_test.sh`: four ubig mutations are rejected, and a buffer-initialisation control is
+    accepted.
+
+Assumptions and limitations:
+
+* The laws condition on ideal entropy. `SystemEntropy::fill_bytes` is opaque, and that it behaves
+  like `entropy` with `uniformByte` is a trusted assumption, like the tape assumption below.
+  Independence is a consequence of this model, not a claim about arbitrary `Entropy`
+  implementations.
+* A total mass of 1 means that the terminating traces form a prefix-free set of full Bernoulli
+  measure. No theorem connects this to a measure on infinite byte streams.
+* The entropy model is infallible, so an entropy `Err` is not analysed. Such an error is
+  data-independent by assumption.
+* Randomized response still uses its tape foundation (`UniformTape.lean`). `law_readS_tape` shows
+  that its tape counts are exactly the laws of a sampler that reads 8 bytes from the provider and
+  indexes the tape. Moving RR onto `Entropy` means changing `CertifiedMeasurement`'s function from
+  `(input, tape)` to an entropy-generic function, which is left for a follow-up. Until then there
+  are two foundations, related by that lemma.
+* `SampCert` is a Lake dependency. Its `doc-gen4` requirement pins older Batteries/Aesop, so
+  `lake-manifest.json` keeps Mathlib's revisions; do not run a blanket `lake update`.
+
 ## Trusted
 
 1. **`SoftFloat`** (`DirectedContract`): each field was checked by reading `soft_float.rs` and is
    exercised by its tests. No model is built, so a contradictory contract would go unnoticed.
 2. **Entropy**: `<u64 as UniformTape>::sample` returns a uniform tape, or an error independent of
-   the input. Opaque.
+   the input; `SystemEntropy::fill_bytes` fills with independent uniform bytes, or returns such an
+   error. Both opaque.
 3. **Erasure**: `into_measurement` passes a fresh tape to the certified function and keeps the map.
    Opaque, since Aeneas does not model `Arc<dyn Fn>`; checked by `test_bool_erased_frequency` and
    `test_bool_erased_map_matches_certified_map`. Entropy and erasure are shared by every certified

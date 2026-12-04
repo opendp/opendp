@@ -353,3 +353,11 @@ def dashu_int.ubig.UBig.Insts.CoreCmpPartialOrdUBig :
   le := fun a b => ok (decide (a ≤ b))
   gt := fun a b => ok (decide (b < a))
   ge := fun a b => ok (decide (b ≤ a))
+
+/-- [opendp::traits::samplers::{impl Entropy for SystemEntropy}::fill_bytes]: the system entropy
+source, uninterpreted. Its trusted behaviour (each byte uniform and independent, or an `Err`
+independent of the data) is the entropy assumption; the laws of `Opendp/Sampling.lean` model it by
+`entropy` with `uniformByte`. -/
+opaque traits.samplers.SystemEntropy.Insts.OpendpTraitsSamplersEntropy.fill_bytes :
+  traits.samplers.SystemEntropy → Slice Std.U8 →
+    RustM ((core.result.Result Unit error.Error) × traits.samplers.SystemEntropy × (Slice Std.U8))

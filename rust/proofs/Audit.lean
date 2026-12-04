@@ -61,6 +61,13 @@ import Opendp.SamplingControls
 /-- info: 'OpenDP.ubig_zero_failMass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.ubig_zero_failMass
 
+/-- info: 'OpenDP.ubig_public' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.ubig_public
+
+-- the bridge to the tape counts of randomized response
+/-- info: 'OpenDP.law_readS_tape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.law_readS_tape
+
 -- controls: each must hold, or a semantics or sampler that should be rejected is accepted
 /-- info: 'OpenDP.const_not_uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.const_not_uniform
