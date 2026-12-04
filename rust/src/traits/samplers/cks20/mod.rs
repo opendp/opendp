@@ -51,7 +51,10 @@ use dashu::{
 };
 use opendp_derive::proven;
 
-use super::{sample_bernoulli_rational, sample_standard_bernoulli, sample_uniform_ubig_below};
+use super::{
+    Entropy, SystemEntropy, bernoulli::sample_bernoulli_rational_from, sample_standard_bernoulli,
+    sample_uniform_ubig_below,
+};
 
 #[cfg(test)]
 mod test;
@@ -63,10 +66,17 @@ mod test;
 /// For any rational number in [0, 1], `x`,
 /// `sample_bernoulli_exp1` either returns `Err(e)`, due to a lack of system entropy,
 /// or `Ok(out)`, where `out` is distributed as $Bernoulli(exp(-x))$.
+// The documented interface of the proof; the samplers below call `sample_bernoulli_exp1_from`.
+#[allow(dead_code)]
 fn sample_bernoulli_exp1(x: RBig) -> Fallible<bool> {
+    sample_bernoulli_exp1_from(x, &mut SystemEntropy)
+}
+
+/// [`sample_bernoulli_exp1`], drawing from `rng`.
+fn sample_bernoulli_exp1_from<R: Entropy>(x: RBig, rng: &mut R) -> Fallible<bool> {
     let mut k = UBig::ONE;
     loop {
-        if sample_bernoulli_rational(x.clone() / &k)? {
+        if sample_bernoulli_rational_from(x.clone() / &k, rng)? {
             k += UBig::ONE;
         } else {
             return Ok(k % 2u8 == 1);
@@ -81,17 +91,22 @@ fn sample_bernoulli_exp1(x: RBig) -> Fallible<bool> {
 /// For any non-negative finite rational `x`,
 /// `sample_bernoulli_exp` either returns `Err(e)` due to a lack of system entropy,
 /// or `Ok(out)`, where `out` is distributed as $Bernoulli(exp(-x))$.
-pub(crate) fn sample_bernoulli_exp(mut x: RBig) -> Fallible<bool> {
+pub(crate) fn sample_bernoulli_exp(x: RBig) -> Fallible<bool> {
+    sample_bernoulli_exp_from(x, &mut SystemEntropy)
+}
+
+/// [`sample_bernoulli_exp`], drawing from `rng`.
+pub(crate) fn sample_bernoulli_exp_from<R: Entropy>(mut x: RBig, rng: &mut R) -> Fallible<bool> {
     // Sample floor(x) independent Bernoulli(exp(-1))
     // If all are 1, return Bernoulli(exp(-(x-floor(x))))
     while x > RBig::ONE {
-        if sample_bernoulli_exp1(1.into())? {
+        if sample_bernoulli_exp1_from(1.into(), rng)? {
             x -= RBig::ONE;
         } else {
             return Ok(false);
         }
     }
-    sample_bernoulli_exp1(x)
+    sample_bernoulli_exp1_from(x, rng)
 }
 
 #[proven]

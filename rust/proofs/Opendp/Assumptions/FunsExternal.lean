@@ -372,3 +372,47 @@ def dashu_ratio.rbig.RBig.into_parts (q : dashu_ratio.rbig.RBig) :
 def dashu_int.ibig.IBig.into_parts (z : dashu_int.ibig.IBig) :
     RustM (dashu_base.sign.Sign × dashu_int.ubig.UBig) :=
   ok (if z < 0 then .Negative else .Positive, z.natAbs)
+
+/-- [`UBig::ONE`]. -/
+def dashu_int.ubig.UBig.ONE : RustM dashu_int.ubig.UBig := ok 1
+
+/-- [`impl AddAssign for UBig`]: addition (returns the new value). -/
+def dashu_int.ubig.UBig.Insts.CoreOpsArithAddAssignUBig.add_assign (a b : dashu_int.ubig.UBig) :
+    RustM dashu_int.ubig.UBig := ok (a + b)
+
+/-- [`impl Rem<u8> for UBig`]: the remainder, as a `u8`; panics on division by zero. -/
+def dashu_int.ubig.UBig.Insts.CoreOpsArithRemU8U8.rem (a : dashu_int.ubig.UBig) (m : Std.U8) :
+    RustM Std.U8 :=
+  if h : m.val = 0 then fail .panic
+  else ok (UScalar.ofNatCore (a % m.val)
+    (lt_of_lt_of_le (Nat.mod_lt a (Nat.pos_of_ne_zero h)) (le_of_lt m.bv.isLt)))
+
+/-- [`RBig::ONE`]. -/
+def dashu_ratio.rbig.RBig.ONE : RustM dashu_ratio.rbig.RBig := ok 1
+
+/-- [`impl Clone for RBig`]. -/
+def dashu_ratio.rbig.RBig.Insts.CoreCloneClone.clone (q : dashu_ratio.rbig.RBig) :
+    RustM dashu_ratio.rbig.RBig := ok q
+
+/-- [`impl Div<&UBig> for RBig`]: division; panics on division by zero. -/
+def dashu_ratio.rbig.RBig.Insts.CoreOpsArithDivSharedRUBigRBig.div (q : dashu_ratio.rbig.RBig)
+    (k : dashu_int.ubig.UBig) : RustM dashu_ratio.rbig.RBig :=
+  if k = 0 then fail .panic else ok (q / (k : ℚ))
+
+/-- [`impl SubAssign for RBig`]: subtraction (returns the new value). -/
+def dashu_ratio.rbig.RBig.Insts.CoreOpsArithSubAssignRBig.sub_assign (a b : dashu_ratio.rbig.RBig) :
+    RustM dashu_ratio.rbig.RBig := ok (a - b)
+
+/-- [`impl From<i32> for RBig`]. -/
+def dashu_ratio.rbig.RBig.Insts.CoreConvertFromI32 : core.convert.From dashu_ratio.rbig.RBig Std.I32 where
+  «from» := fun i => ok (i.val : ℚ)
+
+/-- [`impl PartialOrd for RBig`]: the order of `ℚ`. -/
+def dashu_ratio.rbig.RBig.Insts.CoreCmpPartialOrdRBig :
+    core.cmp.PartialOrd dashu_ratio.rbig.RBig dashu_ratio.rbig.RBig where
+  PartialEqInst := { eq := fun a b => ok (decide (a = b)), ne := fun a b => ok (decide (a ≠ b)) }
+  partial_cmp := fun a b => ok (.Some (if a < b then .Less else if a = b then .Equal else .Greater))
+  lt := fun a b => ok (decide (a < b))
+  le := fun a b => ok (decide (a ≤ b))
+  gt := fun a b => ok (decide (b < a))
+  ge := fun a b => ok (decide (b ≤ a))
