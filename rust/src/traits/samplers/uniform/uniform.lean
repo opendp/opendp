@@ -301,6 +301,56 @@ theorem ubig_zero_failMass (μ : Std.U8 → ℝ≥0∞) :
     failMass μ (ubigSampler 0) .panic = 1 ∧ ∀ b, law μ (ubigSampler 0) b = 0 :=
   ⟨failMass_of_fail μ ubig_zero_panics, law_of_fail μ ubig_zero_panics⟩
 
+/-! ## Capacity
+
+When `bit_len(upper)` does not fit a `usize` the model panics before drawing; in production a
+`UBig` that large cannot be allocated. Either way a failure only removes mass, so the laws below
+hold as upper bounds for every `upper > 0`. -/
+
+theorem ubig_big_panics {upper : ℕ} (hs : ¬ Nat.size upper < 2 ^ UScalarTy.Usize.numBits) (t : Trace) :
+    ubigSampler upper t = .fail .panic := by
+  simp only [ubigSampler, traits.samplers.uniform.sample_uniform_ubig_below_from,
+    dashu_int.ubig.UBig.Insts.Dashu_baseBitBitTest.bit_len, dif_neg hs]
+  rw [bind_fail]
+
+theorem ubig_sequential' {upper : ℕ} (hu : 0 < upper) : Sequential (ubigSampler upper) := by
+  by_cases hs : Nat.size upper < 2 ^ UScalarTy.Usize.numBits
+  · exact ubig_sequential hu hs
+  · exact Sequential.of_fail (ubig_big_panics hs)
+
+theorem ubig_law_le {upper : ℕ} (hu : 0 < upper) (k : ℕ) :
+    law uniformByte (ubigSampler upper) (.Ok k) ≤ if k < upper then (upper : ℝ≥0∞)⁻¹ else 0 := by
+  by_cases hs : Nat.size upper < 2 ^ UScalarTy.Usize.numBits
+  · exact (ubig_uniform hu hs k).le
+  · rw [law_of_fail _ (ubig_big_panics hs)]; exact bot_le
+
+theorem ubig_no_err' {upper : ℕ} (hu : 0 < upper) (e) : law uniformByte (ubigSampler upper) (.Err e) = 0 := by
+  by_cases hs : Nat.size upper < 2 ^ UScalarTy.Usize.numBits
+  · exact ubig_no_err hu hs e
+  · exact law_of_fail _ (ubig_big_panics hs) _
+
+/-- Every run that returns has drawn at least one byte. -/
+theorem ubig_consumes_ne_nil {upper : ℕ} (hu : 0 < upper) {l : Trace} {r}
+    (h : Consumes (ubigSampler upper) l r) : l ≠ [] := by
+  by_cases hs : Nat.size upper < 2 ^ UScalarTy.Usize.numBits
+  · obtain ⟨buf, hbuf, heq⟩ := ubig_setup upper hu hs
+    rw [heq, consumes_loopS (ubig_hstep hu) (ubig_hprog hu)] at h
+    obtain ⟨n, hn⟩ := h
+    cases n with
+    | zero => have := hn []; simp [loopN] at this
+    | succ n =>
+      rw [loopN, consumes_bindS (ubig_hstep hu buf) (Sequential.afterS (Sequential.loopN (ubig_hstep hu) n))] at hn
+      obtain ⟨l₁, c, l₂, rfl, h₁, -⟩ := hn
+      rw [ubig_stepV _ _ hu, consumes_readS] at h₁
+      have := ubigLen_pos hu
+      intro hl
+      have : l₁ = [] := (List.append_eq_nil_iff.1 hl).1
+      subst this
+      have h0 := h₁.1
+      simp only [List.length_nil] at h0
+      rw [hbuf] at h0; omega
+  · exact absurd h (not_consumes_of_fail (ubig_big_panics hs) _ _)
+
 /-! ## Controls -/
 
 /-- A sampler that always returns `Ok 0`. -/

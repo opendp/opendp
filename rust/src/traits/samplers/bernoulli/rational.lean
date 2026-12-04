@@ -142,6 +142,36 @@ theorem bernRat_out_of_range (p : ℚ) (hp : p < 0 ∨ 1 < p) (b : Bool) :
     refine bind_ne_ok (fun _ => bind_ne_ok (fun _ => bind_ne_ok (fun _ => bind_ne_ok (fun _ => ?_))))
     exact fun h => by have := congrArg Prod.fst (RustM.ok_injective h); cases this
 
+/-! ## Without the capacity hypothesis -/
+
+theorem bernRat_sequential (p : ℚ) (h0 : 0 ≤ p) (h1 : p ≤ 1) : Sequential (bernRatSampler p) := by
+  rw [bernRat_eq p h0 h1]; exact Sequential.bindS (ubig_sequential' p.den_pos) (fun _ => Sequential.liftS _)
+
+/-- The law of `bernRat_law`, as an upper bound that needs no capacity hypothesis. -/
+theorem bernRat_law_le (p : ℚ) (h0 : 0 ≤ p) (h1 : p ≤ 1) (b : Bool) :
+    law uniformByte (bernRatSampler p) (.Ok b)
+      ≤ (if b then (p.num.natAbs : ℝ≥0∞) else ((p.den - p.num.natAbs : ℕ) : ℝ≥0∞)) * (p.den : ℝ≥0∞)⁻¹ := by
+  by_cases hs : Nat.size p.den < 2 ^ UScalarTy.Usize.numBits
+  · exact (bernRat_law p h0 h1 hs b).le
+  · rw [law_of_fail _ (e := .panic) (fun t => by
+      rw [bernRat_eq p h0 h1]; simp [bindS, ubig_big_panics hs])]
+    exact bot_le
+
+theorem bernRat_no_err (p : ℚ) (h0 : 0 ≤ p) (h1 : p ≤ 1) (e) :
+    law uniformByte (bernRatSampler p) (.Err e) = 0 := by
+  rw [bernRat_eq p h0 h1, law_bindS _ (ubig_sequential' p.den_pos) (fun _ => Sequential.liftS _)]
+  refine ENNReal.tsum_eq_zero.2 (fun r => ?_)
+  cases r with
+  | Ok k => simp [law_liftS, bernRatMap]
+  | Err e' => simp [ubig_no_err' p.den_pos]
+
+theorem bernRat_consumes_ne_nil (p : ℚ) (h0 : 0 ≤ p) (h1 : p ≤ 1) {l : Trace} {r}
+    (h : Consumes (bernRatSampler p) l r) : l ≠ [] := by
+  rw [bernRat_eq p h0 h1, consumes_bindS (ubig_sequential' p.den_pos) (fun _ => Sequential.liftS _)] at h
+  obtain ⟨l₁, _a, l₂, rfl, hc, -⟩ := h
+  intro hl
+  exact ubig_consumes_ne_nil p.den_pos hc (List.append_eq_nil_iff.1 hl).1
+
 /-- `sample_bernoulli_rational(prob)` is `sample_bernoulli_rational_from(prob, &mut SystemEntropy)`. -/
 theorem bernRat_public (p : ℚ) :
     traits.samplers.bernoulli.sample_bernoulli_rational p

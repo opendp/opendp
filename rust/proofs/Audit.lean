@@ -7,6 +7,7 @@ import measurements.randomized_response.make_randomized_response_bool
 import traits.samplers.uniform.uniform
 import Opendp.SamplingControls
 import traits.samplers.bernoulli.rational
+import traits.samplers.cks20.cks20
 import measurements.randomized_response.rr_law
 
 /-- info: 'opendp.core.certified.CertifiedMeasurement.new.spec.proof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -85,6 +86,16 @@ import measurements.randomized_response.rr_law
 
 /-- info: 'OpenDP.bernRat_public' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms OpenDP.bernRat_public
+
+-- sample_bernoulli_exp1 (CKS20): upper bounds only; the matching lower bound is not yet proved
+/-- info: 'OpenDP.exp1_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.exp1_le
+
+/-- info: 'OpenDP.exp1_true_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.exp1_true_le
+
+/-- info: 'OpenDP.exp1_false_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.exp1_false_le
 
 -- controls: each must hold, or a semantics or sampler that should be rejected is accepted
 /-- info: 'OpenDP.const_not_uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/

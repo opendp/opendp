@@ -55,6 +55,8 @@ shared foundations live in `proofs/Opendp/`. One Lake package, `rust/lakefile.to
 | `src/traits/samplers/uniform/uniform.lean` | `sample_uniform_ubig_below` is uniform and terminates almost surely |
 | `proofs/Opendp/Sampling.lean` | **the probability semantics** of extracted samplers: `law`, `failMass`, bind and loop laws |
 | `proofs/Opendp/SamplingBytes.lean` | big-endian byte strings, `vec!` buffers, the bridge to tape counts |
+| `src/traits/samplers/cks20/cks20.lean` | `sample_bernoulli_exp1`: upper bounds against SampCert (no lower bound yet) |
+| `proofs/Opendp/SamplingSim.lean` | sub-simulation of a loop by a SampCert `probWhile` |
 | `proofs/Opendp/SamplingControls.lean` | one and two draws, a reused draw, biased entropy, a loop that never accepts |
 | `proofs/Opendp/RustM.lean` | error propagation (`?`, binds) in extracted code |
 | `proofs/Opendp/Assumptions/` | Lean meanings of the ghost items; uninterpreted (`opaque`) external items |
@@ -141,6 +143,17 @@ they are verified differently, against the production code itself:
   * `bernRat_law`: `Ok false` has probability `1 - prob`;
   * `bernRat_total`: the two outcomes have total mass 1;
   * `bernRat_out_of_range`: outside `[0, 1]` it never returns `Ok`.
+* **`sample_bernoulli_exp1`** (`src/traits/samplers/cks20/cks20.lean`): **upper bounds only, not
+  yet verified.** The loop is compared with SampCert's `BernoulliExpNegSampleUnit` by a
+  sub-simulation (`probWhile_le_map`, `Opendp/SamplingSim.lean`). For `0 ≤ x ≤ 1`:
+  * `exp1_le`: `Ok b` has probability at most SampCert's mass for `b`;
+  * `exp1_true_le`, `exp1_false_le`: at most `exp(-x)` and `1 - exp(-x)`.
+
+  Equality cannot hold unconditionally. The loop draws `Bernoulli(x/k)` for `k = 1, 2, …`, and the
+  `bit_len` model panics once `k·den(x)` exceeds `usize` bit capacity, as production would fail to
+  allocate such a `UBig`. Those failures only remove mass, which is why the upper bound needs no
+  hypothesis. The intended statement is exact up to a capacity-failure mass ε (a lower bound
+  through a cap on `k`), which is not yet proved.
 * **Dashu.** `UBig` is `Nat`, `IBig` is `Int`, `RBig` is `Rat` (`into_parts` gives the reduced
   numerator and positive denominator; zero is positive). The operations the samplers use are
   definitions (`Assumptions/FunsExternal.lean`) that panic on remainder by zero and on subtraction underflow.

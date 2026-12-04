@@ -504,4 +504,12 @@ theorem law_of_fail (μ : Std.U8 → ℝ≥0∞) {f : Sampler α} {e : Error} (h
   have : ¬ Consumes f l a := fun hc => fail_not_ok ((h _).symm.trans (hc []))
   simp [this]
 
+
+/-- A computation that always fails reads only from the front (vacuously). -/
+theorem Sequential.of_fail {f : Sampler α} {e : Error} (h : ∀ t, f t = .fail e) : Sequential f :=
+  fun t a t' hr => absurd (hr ▸ h t).symm fail_not_ok
+
+theorem not_consumes_of_fail {f : Sampler α} {e : Error} (h : ∀ t, f t = .fail e) (l : Trace) (a : α) :
+    ¬ Consumes f l a := fun hc => fail_not_ok ((h _).symm.trans (hc []))
+
 end OpenDP
