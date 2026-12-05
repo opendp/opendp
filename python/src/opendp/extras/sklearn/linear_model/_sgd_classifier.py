@@ -8,13 +8,17 @@ from sklearn.utils.validation import check_is_fitted, validate_data
 
 from opendp.extras.sklearn._estimator import MeasurementMixin, TransformationMixin
 from opendp.extras.sklearn.linear_model._make_private_sgd_classifier import (
+    HINGE,
+    L2,
+    LOG_LOSS,
     _normalize_classes,
+    _rowwise_dot,
     make_private_sgd_classifier as _make_private_sgd_classifier,
 )
 
 
 def _supports_predict_proba(estimator):
-    return estimator.loss == "log_loss"
+    return estimator.loss == LOG_LOSS
 
 
 class SGDClassifier(
@@ -50,10 +54,10 @@ class SGDClassifier(
 
     def __init__(
         self,
-        loss="hinge",
+        loss=HINGE,
         *,
         classes,
-        penalty="l2",
+        penalty=L2,
         alpha=0.0001,
         l1_ratio=0.15,
         fit_intercept=True,
@@ -107,7 +111,9 @@ class SGDClassifier(
         )
         X = np.nan_to_num(np.asarray(X), nan=0.0, posinf=0.0, neginf=0.0)
         with np.errstate(all="ignore"):
-            return np.nan_to_num(X @ self.coef_[0] + self.intercept_[0], nan=0.0)
+            return np.nan_to_num(
+                _rowwise_dot(X, self.coef_[0]) + self.intercept_[0], nan=0.0
+            )
 
     @available_if(_supports_predict_proba)
     def predict_proba(self, X):
@@ -136,10 +142,16 @@ class SGDClassifier(
         elif method == "decision_function":
             num_columns = 1
             dtype = np.float64
-        elif method == "predict_proba" and self.loss == "log_loss":
+        elif method == "predict_proba" and self.loss == LOG_LOSS:
             num_columns = 2
             dtype = np.float64
         else:
             raise ValueError(f"Method {method!r} does not support rowwise inference")
 
-        return array2_domain(T=dtype, num_columns=num_columns, size=x.size, nan=False)
+        return array2_domain(
+            T=dtype,
+            num_columns=num_columns,
+            size=x.size,
+            max_size=x.max_size,
+            nan=False,
+        )
