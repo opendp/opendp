@@ -11,6 +11,21 @@ from opendp.extras.sklearn._domains import SklearnFitDescriptor
 from opendp.typing import _NUMERIC_TYPES
 
 
+def _rowwise_dot(X, weights):
+    """Compute dot products with a reduction tree independent of other rows."""
+    np = import_optional_dependency("numpy")
+    products = np.multiply(X, weights, dtype=np.float64)
+    if products.shape[1] == 0:
+        return np.zeros(X.shape[0], dtype=float)
+    while products.shape[1] > 1:
+        n = products.shape[1] // 2 * 2
+        pairs = products[:, :n:2] + products[:, 1:n:2]
+        if n != products.shape[1]:
+            pairs = np.concatenate((pairs, products[:, n:]), axis=1)
+        products = pairs
+    return products[:, 0]
+
+
 def per_example_gradients(data, theta, fit_intercept=True):
     """Compute finite gradients independently for each aligned SklearnFit record."""
     np = import_optional_dependency("numpy")
@@ -23,9 +38,10 @@ def per_example_gradients(data, theta, fit_intercept=True):
     d = X.shape[1]
     gradients = np.empty((X.shape[0], d + (1 if fit_intercept else 0)))
     with np.errstate(all="ignore"):
-        z = np.nan_to_num(
-            X @ theta[:d] + (theta[-1] if fit_intercept else 0.0), nan=0.0
-        )
+        z = _rowwise_dot(X, theta[:d])
+        if fit_intercept:
+            z += float(theta[-1])
+        z = np.nan_to_num(z, nan=0.0)
         residual = special.expit(z) - y
         np.multiply(residual[:, None], X, out=gradients[:, :d])
         if fit_intercept:
