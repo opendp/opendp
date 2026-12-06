@@ -8,11 +8,11 @@ np = pytest.importorskip("numpy")
 from opendp.extras.numpy import _symmetric_matrix_domain
 from opendp.extras.numpy._make_np_wishart import make_private_np_wishart
 
+dp.enable_features("contrib")
+
 
 @pytest.mark.parametrize("d", [1, 3])
 def test_wishart_matrix(d):
-    if d > 1:
-        pytest.importorskip("randomgen")
     m = make_private_np_wishart(
         _symmetric_matrix_domain(num_features=d), dp.nuclear_distance(), 0.5
     )
