@@ -37,6 +37,10 @@ def __getattr__(name):
     if name not in __all__:
         raise AttributeError(name)
     import_optional_dependency("sklearn")
+    if name == "ColumnTransformer":
+        member = import_module(f"{__name__}.compose").ColumnTransformer
+        globals()[name] = member
+        return member
     module = import_module(f"{__name__}.{name}")
     return module
 
@@ -49,4 +53,6 @@ __all__ = [
     "sklearn_fit_domain",
     "decomposition",
     "linear_model",
+    "compose",
+    "ColumnTransformer",
 ]
