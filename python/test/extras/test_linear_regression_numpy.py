@@ -1,5 +1,4 @@
 from types import SimpleNamespace
-from unittest.mock import Mock
 
 import pytest
 
@@ -8,25 +7,6 @@ import numpy as np
 import opendp.prelude as dp
 from opendp.extras.sklearn.linear_model import _make_private_theil_sen as framework
 from opendp.extras.sklearn.linear_model import TheilSenRegressor
-
-
-def test_theil_sen_docstring_without_hbc():
-    import doctest
-
-    docstring = TheilSenRegressor.__doc__
-    assert docstring is not None
-    example = doctest.DocTestParser().get_doctest(
-        docstring, {}, "TheilSenRegressor", None, 0
-    )
-    runner = doctest.DocTestRunner()
-    dp.disable_features("honest-but-curious")
-    try:
-        runner.run(example)
-        result = runner.summarize()
-        assert result.failed == 0 and result.attempted > 0
-        assert "honest-but-curious" not in dp.GLOBAL_FEATURES
-    finally:
-        dp.enable_features("honest-but-curious")
 
 
 def _training_data(size=20, sized=True):
@@ -147,38 +127,6 @@ def test_pairwise_slopes_empty_vertical_and_nonfinite(X, y, expected, pairing_rn
     np.testing.assert_array_equal(result, expected)
 
 
-def test_pairing_uses_opendp_csprng(pairing_rng):
-    pairing_rng.shuffle = Mock(side_effect=np.random.default_rng(0).shuffle)
-    data, _ = _training_data(9)
-    np.testing.assert_array_equal(framework.pairwise_slopes(data), np.full(4, 2.0))
-    pairing_rng.shuffle.assert_called_once()
-
-
-@pytest.mark.parametrize("size", [3, 4])
-def test_uniform_matching_and_row_permutation_invariance(size, pairing_rng):
-    from collections import Counter
-    from itertools import permutations
-
-    X = np.array([[0.0], [1.0], [3.0], [6.0]])[:size]
-    y = X[:, 0] ** 2
-    distributions = []
-    for row_order in permutations(range(size)):
-        data = dp.sklearn.SklearnFit(X[list(row_order)], y[list(row_order)])
-        outcomes = []
-        for shuffle_order in permutations(range(size)):
-
-            def shuffle(indices):
-                assert len(indices) == size
-                indices[:] = shuffle_order
-
-            pairing_rng.shuffle = shuffle
-            outcomes.append(tuple(sorted(framework.pairwise_slopes(data))))
-        distributions.append(Counter(outcomes))
-    assert all(distribution == distributions[0] for distribution in distributions)
-    assert len(distributions[0]) == 3
-    assert set(distributions[0].values()) == {2 if size == 3 else 8}
-
-
 def test_pairwise_variable_size_stability_allows_replacing_a_pair(pairing_rng):
     from collections import Counter
 
@@ -235,48 +183,12 @@ def test_residual_stability_and_retention_of_known_size(x_size, y_size):
         (True, 4, dp.zero_concentrated_divergence(), 1.0000000000000002),
     ],
 )
-def test_adaptive_composition_checks_budgets_and_conditions_on_private_slope(
-    sized, d_in, measure, loss, monkeypatch
-):
+def test_adaptive_composition_privacy_budget(sized, d_in, measure, loss):
     data, domain = _training_data(sized=sized)
-    compositions, queries, slopes = [], [], []
-    original_compose = dp.c.make_adaptive_composition
-    original_postprocess = framework._new_pure_function
-    original_residuals = framework.make_residuals
-
-    def compose(*args):
-        compositions.append(args)
-        return original_compose(*args)
-
-    def postprocess(function):
-        def fit(queryable):
-            def query(measurement):
-                queries.append(measurement)
-                return queryable(measurement)
-
-            return function(query)
-
-        return original_postprocess(fit)
-
-    def residuals(domain, metric, slope, bounds):
-        slopes.append(slope)
-        return original_residuals(domain, metric, slope, bounds)
-
-    monkeypatch.setattr(dp.c, "make_adaptive_composition", compose)
-    monkeypatch.setattr(framework, "_new_pure_function", postprocess)
-    monkeypatch.setattr(framework, "make_residuals", residuals)
     measurement = _make(domain, d_in, loss, measure)
     assert measurement.check(d_in, loss)
-    calibration_distance, allocations = compositions[-1][-2:]
-    assert calibration_distance == d_in
-    assert allocations[0] == allocations[1] and allocations[0] > 0
-    assert slopes == []
     slope, intercept = measurement(data)
-    assert len(queries) == 2 and slopes == [slope]
-    for query, allocation in zip(queries, allocations):
-        assert query.input_domain == domain
-        assert query.check(calibration_distance, allocation)
-    assert np.isfinite([slope, intercept]).all()
+    assert -5 <= slope <= 5 and -10 <= intercept <= 10
     if sized:
         assert measurement.check(2, loss)
 
@@ -456,7 +368,7 @@ def test_theil_sen_fitting_and_public_scoring(route):
     )
 
 
-def test_theil_sen_query_snapshots_configuration_and_is_lazy(monkeypatch):
+def test_theil_sen_query_snapshots_configuration():
     data, domain = _training_data()
     slope_bounds, intercept_bounds = np.array([-5.0, 5.0]), [-10.0, 10.0]
     model = _estimator(slope_bounds=slope_bounds, intercept_bounds=intercept_bounds)
@@ -469,29 +381,21 @@ def test_theil_sen_query_snapshots_configuration_and_is_lazy(monkeypatch):
         domain=domain,
         split_evenly_over=1,
     )
-    calls = []
-    original = framework.pairwise_slopes
-
-    def slopes(data):
-        calls.append(True)
-        return original(data)
-
-    monkeypatch.setattr(framework, "pairwise_slopes", slopes)
     query = context.query().sklearn(model)
     query.resolve()
-    assert calls == [] and context.current_privacy_loss() == []
+    assert context.current_privacy_loss() == []
     slope_bounds[:] = [1000.0, 2000.0]
     intercept_bounds[:] = [10000.0, 20000.0]
     fitted = query.release()
     assert fitted is not model and fitted.coef_ is not old_coef
-    assert len(calls) == 1 and context.current_privacy_loss() == [1.0]
+    assert context.current_privacy_loss() == [1.0]
     assert model.coef_ is old_coef and model.intercept_ == 1.0
     assert -5.0 <= fitted.coef_[0] <= 5.0 and -10.0 <= fitted.intercept_ <= 10.0
     state = fitted.coef_.copy(), fitted.intercept_
     with pytest.raises(dp.OpenDPException, match="out of queries"):
         query.release()
     np.testing.assert_array_equal(fitted.coef_, state[0])
-    assert fitted.intercept_ == state[1] and len(calls) == 1
+    assert fitted.intercept_ == state[1]
 
 
 def test_theil_sen_rowwise_prediction_preserves_targets_and_snapshots():

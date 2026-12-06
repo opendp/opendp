@@ -3,8 +3,8 @@ Statistical Modeling
 
 Beyond the basic statistics offered by the Polars interface,
 OpenDP offers a differentially private
-:class:`~opendp.extras.sklearn.linear_model.TheilSenRegressor` estimator,
-with APIs modelled after scikit-learn.
+:class:`~opendp.extras.sklearn.linear_model.TheilSenRegressor` estimator and
+principal component analysis (PCA), with APIs modelled after scikit-learn.
 
 Another more flexible option is to use OpenDP to create synthetic data.
 Statistics calculated from synthetic data with a given privacy budget

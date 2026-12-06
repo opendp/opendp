@@ -1,11 +1,10 @@
 """Private Theil-Sen regressor."""
 
-from __future__ import annotations
-
 import numpy as np
 from sklearn.base import BaseEstimator, RegressorMixin
 from sklearn.utils.validation import check_is_fitted, validate_data
 
+import opendp.prelude as dp
 from opendp.extras.sklearn._estimator import MeasurementMixin, TransformationMixin
 from opendp.extras.sklearn.linear_model._make_private_theil_sen import (
     make_private_theil_sen,
@@ -95,8 +94,6 @@ class TheilSenRegressor(
 
     def rowwise_output_domain(self, feature_domain, *, method):
         """Describe the output domain of independent per-row prediction."""
-        import opendp.prelude as dp
-
         if method != "predict":
             raise ValueError(f"Method {method!r} does not support rowwise inference")
         check_is_fitted(self)

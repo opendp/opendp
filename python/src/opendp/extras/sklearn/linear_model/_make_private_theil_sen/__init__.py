@@ -1,11 +1,11 @@
 """Private Theil-Sen regression."""
 
-from __future__ import annotations
-
 import math
 from numbers import Integral, Real
 
 import numpy as np
+
+import opendp.prelude as dp
 
 from opendp._internal import _make_transformation, _new_pure_function
 from opendp._lib import get_np_csprng
@@ -32,8 +32,6 @@ def _validate_bounds(bounds, name) -> tuple[float, float]:
 
 
 def _input_size(input_domain, input_metric):
-    import opendp.prelude as dp
-
     desc = getattr(input_domain, "descriptor", None)
     if not isinstance(desc, SklearnFitDescriptor):
         raise ValueError("TheilSenRegressor requires a SklearnFit input domain")
@@ -81,8 +79,6 @@ def make_pairwise_slopes(input_domain, input_metric):
     endpoint of a pair and omit that endpoint. Odd-to-even insertion adds
     one pair. Both couplings change at most one slope. Filtering is nonexpansive.
     """
-    import opendp.prelude as dp
-
     size = _input_size(input_domain, input_metric)
     return _make_transformation(
         input_domain,
@@ -96,8 +92,6 @@ def make_pairwise_slopes(input_domain, input_metric):
 
 def make_residuals(input_domain, input_metric, slope, intercept_bounds):
     """Size-preserving residuals for a fixed slope."""
-    import opendp.prelude as dp
-
     size = _input_size(input_domain, input_metric)
     lower, upper = _validate_bounds(intercept_bounds, "intercept_bounds")
 
@@ -134,8 +128,6 @@ def make_private_theil_sen(
 
     Bounds specify output candidates, not input clipping.
     """
-    import opendp.prelude as dp
-
     slope_bounds = _validate_bounds(slope_bounds, "slope_bounds")
     intercept_bounds = _validate_bounds(intercept_bounds, "intercept_bounds")
     size = _input_size(input_domain, input_metric)

@@ -1,20 +1,18 @@
-Thiel-Sen Regression
+Theil-Sen Regression
 ====================
 
-This example demonstrates how transformation and measurement plugins can be combined to build a differentially private Theil-Sen-style regression estimator.
+This example demonstrates how transformation plugins and adaptive composition can be combined to build a differentially private Theil-Sen-style regression estimator.
 
 .. note::
 
-    If you actually want to use Theil-Sen in Python, don't copy-and-paste this code.
-    It is already implemented by the OpenDP library: see the :mod:`opendp.extras.sklearn.linear_model` API reference.
+    To use Theil-Sen in Python, use :class:`~opendp.extras.sklearn.linear_model.TheilSenRegressor`.
+    This example implements the underlying algorithm with plugins for illustration.
 
-The high-level flow is:
+The estimator first privately estimates a slope from a random disjoint matching,
+then privately estimates the intercept as the median residual at that slope.
+The bounds specify public candidates for the two coefficients, not bounds on the data.
 
-1. Build a user-defined transformation that pairs records and predicts response values at two cut points.
-2. Build a user-defined measurement that privately estimates the medians of those predictions.
-3. Postprocess the private medians into slope and intercept coefficients.
-
-Enable plugin-related features:
+Enable plugin-related features and define the input and output spaces:
 
 .. tab-set::
 
@@ -32,51 +30,16 @@ Enable plugin-related features:
 
         .. literalinclude:: code/theil-sen-regression.R
             :language: r
-            :start-after: library(opendp)
-            :end-before: # pairwise-predict
+            :start-after: # enable-features
+            :end-before: # /enable-features
 
-1. Pairwise Prediction Transformation
--------------------------------------
+1. Pairwise Slopes
+------------------
 
-Construct a transformation that pairs rows and predicts response values at two x-axis cut points.
-
-.. tab-set::
-
-    .. tab-item:: Python
-        :sync: python
-
-        .. literalinclude:: code/theil-sen-regression.rst
-            :language: python
-            :dedent:
-            :start-after: # pairwise-predict
-            :end-before: # /pairwise-predict
-
-    .. tab-item:: R
-        :sync: r
-
-        .. literalinclude:: code/theil-sen-regression.R
-            :language: r
-            :start-after: # pairwise-predict
-            :end-before: # /pairwise-predict
-
-The figure below shows the intuition behind the pairwise prediction step: each sampled pair induces a line, and the mechanism records the predicted y-values where those lines cross two fixed x-axis cut points.
-
-.. image:: code/theil-sen-pairwise-fits.png
-    :width: 70%
-    :alt: Pairwise fits used in the Theil-Sen plugin example.
-
-.. dropdown:: Python code to generate this figure
-
-    .. literalinclude:: code/theil-sen-regression.rst
-        :language: python
-        :dedent:
-        :start-after: # pairwise-visualization
-        :end-before: # /pairwise-visualization
-
-2. Private Median Subroutine
-----------------------------
-
-Construct a measurement that privately estimates the median prediction at each cut point.
+Randomly pair records without replacement, omitting one uniformly random record if the size is odd.
+Each pair contributes its slope; vertical pairs and non-finite slopes are discarded.
+For add/remove adjacency, the two matchings can be coupled so that at most one slope is replaced
+or added. The output symmetric distance is therefore at most twice the input distance.
 
 .. tab-set::
 
@@ -86,21 +49,52 @@ Construct a measurement that privately estimates the median prediction at each c
         .. literalinclude:: code/theil-sen-regression.rst
             :language: python
             :dedent:
-            :start-after: # private-medians
-            :end-before: # /private-medians
+            :start-after: # pairwise-slopes
+            :end-before: # /pairwise-slopes
 
     .. tab-item:: R
         :sync: r
 
         .. literalinclude:: code/theil-sen-regression.R
             :language: r
-            :start-after: # private-medians
-            :end-before: # /private-medians
+            :start-after: # pairwise-slopes
+            :end-before: # /pairwise-slopes
 
-3. Assemble the Mechanism
--------------------------
+2. Residuals
+------------
 
-Combine the transformation, private medians, and postprocessing into a single measurement.
+Given a fixed slope, compute the residual of each row.
+Replace non-finite residuals by public endpoints of the intercept interval.
+Each input row contributes exactly one residual, so the stability map is the identity.
+
+.. tab-set::
+
+    .. tab-item:: Python
+        :sync: python
+
+        .. literalinclude:: code/theil-sen-regression.rst
+            :language: python
+            :dedent:
+            :start-after: # residuals
+            :end-before: # /residuals
+
+    .. tab-item:: R
+        :sync: r
+
+        .. literalinclude:: code/theil-sen-regression.R
+            :language: r
+            :start-after: # residuals
+            :end-before: # /residuals
+
+3. Adaptive Composition
+-----------------------
+
+Construct two private median measurements using public candidate grids.
+The second measurement depends on the first private release, so use
+:ref:`adaptive-composition` to enforce the privacy budget of each query.
+For this example, choose the quantile noise scale directly and use the resulting
+privacy maps to determine the two stage budgets. The residual privacy map is
+independent of the slope, so its budget can be calculated directly from the residual median.
 
 .. tab-set::
 
@@ -124,11 +118,13 @@ Combine the transformation, private medians, and postprocessing into a single me
 4. Run a Private Release
 ------------------------
 
-Apply the measurement to synthetic data to obtain private regression coefficients.
+Apply the compositor to synthetic data, release the slope, then construct and submit
+the residual measurement at that private slope. The result is a slope and intercept.
 
 .. tab-set::
 
     .. tab-item:: Python
+        :sync: python
 
         .. literalinclude:: code/theil-sen-regression.rst
             :language: python
@@ -137,22 +133,9 @@ Apply the measurement to synthetic data to obtain private regression coefficient
             :end-before: # /release
 
     .. tab-item:: R
+        :sync: r
 
         .. literalinclude:: code/theil-sen-regression.R
             :language: r
             :start-after: # release
             :end-before: # /release
-
-The original notebook also visualized the resulting private fit:
-
-.. image:: code/theil-sen-private-fit.png
-    :width: 70%
-    :alt: Private Theil-Sen fit from the plugin example.
-
-.. dropdown:: Python code to generate this figure
-
-    .. literalinclude:: code/theil-sen-regression.rst
-        :language: python
-        :dedent:
-        :start-after: # private-fit-visualization
-        :end-before: # /private-fit-visualization
