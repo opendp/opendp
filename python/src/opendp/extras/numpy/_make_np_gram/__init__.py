@@ -1,3 +1,5 @@
+import math
+
 from opendp.extras._utilities import to_then
 from opendp.extras.numpy import _symmetric_matrix_domain
 from opendp.mod import Domain, Metric, Transformation
@@ -5,6 +7,25 @@ from opendp._lib import import_optional_dependency
 from opendp._internal import _make_transformation
 
 # planning to make this public, but may make more API changes
+
+
+def _gram_sensitivity(radius, dimension, fixed, *, nuclear=False):
+    """Gram sensitivity per row addition or replacement."""
+    square = float(radius) * float(radius)
+    if square == 0:
+        if radius != 0:
+            raise ValueError("row norm squared underflows")
+        return 0.0
+    if not math.isfinite(square):
+        raise ValueError("row norm squared overflows")
+    # Orthogonal extremal rows attain the multivariate replacement bounds.
+    if fixed and dimension > 1:
+        if nuclear:
+            return 2 * square
+        square = math.nextafter(square * math.sqrt(2), math.inf)
+        if not math.isfinite(square):
+            raise ValueError("Frobenius replacement sensitivity overflows")
+    return square
 
 
 def make_np_gram(
@@ -18,7 +39,7 @@ def make_np_gram(
 
     :param input_domain: instance of `array2_domain(size=_, num_columns=_)`
     :param input_metric: instance of `symmetric_distance()`
-    :param output_metric: nuclear distance.
+    :param output_metric: nuclear norm or Frobenius/L2 distance.
     """
     import opendp.prelude as dp
 
@@ -38,8 +59,12 @@ def make_np_gram(
 
     input_desc = input_domain.descriptor
     nuclear_metric = dp.nuclear_distance()
+    is_l2 = False
     if output_metric != nuclear_metric:
-        raise ValueError("output_metric must be nuclear distance")
+        # Nuclear output needs no native Lp metrics, which debug builds may omit.
+        is_l2 = output_metric == dp.l2_distance(T=input_desc.T)
+        if not is_l2:
+            raise ValueError("output_metric must be L2 or nuclear norm")
 
     if input_desc.nan:
         raise ValueError(
@@ -53,26 +78,20 @@ def make_np_gram(
 
     if input_desc.norm is None or not np.isfinite(input_desc.norm):
         raise ValueError("input_domain must have a finite row norm bound")
-    row_norm_sq = input_desc.norm * input_desc.norm
-    if row_norm_sq == 0 and input_desc.norm != 0:
-        raise ValueError("row norm squared underflows")
-    if not np.isfinite(row_norm_sq):
-        raise ValueError("row norm squared overflows")
-
     if input_desc.origin is not None and np.any(input_desc.origin != 0):
         raise ValueError(
             "input_domain origin must be zero. Center the data and "
             "update its domain first."
         )
 
-    # The nuclear norm of xx^T is ||x||_2^2, bounded by the squared
-    # declared L1 or L2 row norm. Fixed-size neighbors differ by replacements.
-    def stability(d_in):
-        if input_desc.size is None:
-            return d_in * row_norm_sq
-        if input_desc.num_columns == 1:
-            return (d_in // 2) * row_norm_sq
-        return 2 * (d_in // 2) * row_norm_sq
+    fixed = input_desc.size is not None
+    sensitivity = _gram_sensitivity(
+        input_desc.norm, input_desc.num_columns, fixed, nuclear=not is_l2
+    )
+
+    def stability(edits):
+        steps = edits // 2 if fixed else edits
+        return steps * sensitivity if steps else 0.0
 
     return _make_transformation(
         input_domain,
