@@ -1,7 +1,8 @@
+import numpy as np
+
 from opendp.mod import Domain, Measure, Metric
 import opendp.prelude as dp
-from opendp._lib import import_optional_dependency
-from opendp._internal import _new_pure_function
+from opendp._internal import _make_transformation, _new_pure_function
 from opendp.typing import _NUMERIC_TYPES
 
 
@@ -12,7 +13,6 @@ def pairwise_predict(data, x_cuts):
     and then computes the y values of each line at `x_cuts`.
     That is, it predicts the y values at `x_cuts`, pairwise.
     """
-    np = import_optional_dependency("numpy")
     data = np.array(data, copy=True, dtype=np.float64)
 
     # Shuffling the data improves the utility of results.
@@ -49,7 +49,6 @@ def make_pairwise_predict(
     The default is 1. Increasing `runs` can improve the robustness and accuracy of the results;
     however, it can also increase computational cost and amount of noise needed later in the algorithm.
     """
-    np = import_optional_dependency("numpy")
 
     if not str(input_domain).startswith("NPArray2Domain"):
         raise ValueError("input_domain must be NPArray2Domain")  # pragma: no cover
@@ -74,36 +73,33 @@ def make_pairwise_predict(
         # to record replacements. Each replacement can change one matched pair.
         stability_map = lambda d_in: 2 * runs * (d_in // 2)
 
-    return dp.t.make_user_transformation(
-        input_domain=input_domain,
-        input_metric=input_metric,
+    return _make_transformation(
+        input_domain,
+        input_metric,
         # Outputs are Nx2 float numpy arrays, but are half as long.
-        output_domain=dp.numpy.array2_domain(num_columns=2, T="f64"),
+        dp.numpy.array2_domain(num_columns=2, T="f64"),
         # Neighboring output datasets also differ by additions/removals.
-        output_metric=dp.symmetric_distance(),
+        dp.symmetric_distance(),
         # Apply the function `runs` times.
-        function=lambda x: np.vstack(
-            [pairwise_predict(x, x_cuts) for _ in range(runs)]
-        ),
-        stability_map=stability_map,
+        lambda x: np.vstack([pairwise_predict(x, x_cuts) for _ in range(runs)]),
+        stability_map,
     )
 
 
 def make_select_column(j, T="f64"):
-    return dp.t.make_user_transformation(
-        input_domain=dp.numpy.array2_domain(num_columns=2, T=T),
-        input_metric=dp.symmetric_distance(),
-        output_domain=dp.vector_domain(dp.atom_domain(T=T)),
-        output_metric=dp.symmetric_distance(),
-        function=lambda x: x[:, j],
-        stability_map=lambda b_in: b_in,
+    return _make_transformation(
+        dp.numpy.array2_domain(num_columns=2, T=T),
+        dp.symmetric_distance(),
+        dp.vector_domain(dp.atom_domain(T=T)),
+        dp.symmetric_distance(),
+        lambda x: x[:, j],
+        lambda b_in: b_in,
     )
 
 
 def make_private_percentile_medians(
     output_measure, y_bounds, scale, candidates_count=100
 ):
-    np = import_optional_dependency("numpy")
     # this median mechanism favors candidates closest to the true median
     m_median = dp.m.then_private_quantile(
         output_measure=output_measure,
@@ -149,7 +145,6 @@ def make_private_theil_sen(
     ... )
     >>> slope, intercept = meas(np.array([[x, x] for x in range(100)]))
     """
-    np = import_optional_dependency("numpy")
     # x_cuts are the fraction_bounds (for example, 25th and 75th percentiles) of x_bounds.
     # We'll predict y's at these x_cuts.
     x_cuts = x_bounds[0] + (x_bounds[1] - x_bounds[0]) * np.array(fraction_bounds)
