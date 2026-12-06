@@ -16,6 +16,7 @@ from importlib import import_module
 from typing import TYPE_CHECKING
 
 from opendp._lib import import_optional_dependency
+from opendp.extras.sklearn._to_polars import make_sklearn_fit_to_lazyframe
 
 from opendp.extras.sklearn._domains import (
     SklearnFit,
@@ -40,6 +41,7 @@ __all__ = [
     "SklearnFit",
     "SklearnFitDescriptor",
     "sklearn_fit_domain",
+    "make_sklearn_fit_to_lazyframe",
     "decomposition",
     "linear_model",
 ]
