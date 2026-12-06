@@ -58,7 +58,9 @@ function source_tar() {
 
   [ -d "rust/target" ] && mv rust/target target || true
   # tar everything because R CMD build ignores arbitrary file patterns like .*old (like threshold...)
-  tar --create --xz --no-xattrs --file=R/opendp/src/source.tar.xz rust
+  # the Lean verification (rust/proofs, rust/.lake, *.lean) is not needed to build the library
+  tar --create --xz --no-xattrs --exclude='rust/.lake' --exclude='rust/proofs' --exclude='*.lean' \
+    --file=R/opendp/src/source.tar.xz rust
   [ -d "target" ] && mv target rust/target || true
 }
 

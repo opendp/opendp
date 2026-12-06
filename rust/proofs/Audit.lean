@@ -1,0 +1,35 @@
+/- Axiom audit of the advertised theorems. `lake build` fails unless each depends on exactly the
+standard axioms: a `sorry` (`sorryAx`), a postulated model (`axiom`), or native evaluation
+(`Lean.ofReduceBool`, from `native_decide`/`bv_decide`) anywhere in its proof changes the message.
+Lemmas need no entry: they are audited through the theorems that use them. -/
+module
+public import core.certified
+public import measurements.randomized_response.make_randomized_response_bool
+
+/-- info: 'opendp.core.certified.CertifiedMeasurement.new.spec.proof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms opendp.core.certified.CertifiedMeasurement.new.spec.proof
+
+/-- info: 'OpenDP.tapeEventCount_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.tapeEventCount_le
+
+/-- info: 'OpenDP.MaxDivLe.nonneg' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.MaxDivLe.nonneg
+
+-- make_randomized_response_bool
+/-- info: 'OpenDP.rr_certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.rr_certified
+
+/-- info: 'OpenDP.rr_private' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.rr_private
+
+/-- info: 'OpenDP.rr_distribution' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.rr_distribution
+
+/-- info: 'OpenDP.rr_public' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.rr_public
+
+/-- info: 'OpenDP.finite_eps_at_one_invalid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.finite_eps_at_one_invalid
+
+/-- info: 'OpenDP.threshold_off_by_one_invalid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms OpenDP.threshold_off_by_one_invalid
