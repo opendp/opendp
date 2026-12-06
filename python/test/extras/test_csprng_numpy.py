@@ -20,6 +20,7 @@ def test_np_rng():
     n_samples = 100_000
 
     np_csprng = get_np_csprng()
+    assert get_np_csprng() is np_csprng
 
     counts = np.unique(np_csprng.integers(n_cats, size=n_samples), return_counts=True)[
         1
