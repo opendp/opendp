@@ -733,8 +733,7 @@ def test_context_failed_postprocessing_consumes_budget():
 
     assert ctx.current_privacy_loss() == [0.5]
     assert ctx.remaining_privacy_loss() == [0.5]
-    assert isinstance(ctx.query().count().laplace().release(), int)
-    assert ctx.current_privacy_loss() == [0.5, 0.5]
+    ctx(measurement)
     assert ctx.remaining_privacy_loss() == []
 
 
@@ -769,7 +768,50 @@ def test_context_rejected_query_does_not_consume_budget(rejection):
         ctx(invalid)
 
     assert ctx.current_privacy_loss() == []
-    assert ctx.remaining_privacy_loss() == [0.5, 0.5]
-    assert isinstance(ctx.query().count().laplace().release(), int)
-    assert ctx.current_privacy_loss() == [0.5]
-    assert ctx.remaining_privacy_loss() == [0.5]
+    # Rust must still have both allocations, not just Python.
+    for _ in range(2):
+        ctx.query().count().laplace().release()
+    assert ctx.remaining_privacy_loss() == []
+
+
+def test_context_delegates_budget_check():
+    dp.enable_features("contrib")
+    ctx = dp.Context.compositor(
+        data=[1, 2, 3],
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+        split_by_weights=[1.0, 2.0, 2.0, 1.0],
+    )
+    calls = []
+
+    def privacy_map(d_in):
+        calls.append(d_in)
+        return 0.25
+
+    measurement = _make_measurement(
+        *ctx.accountant.input_space, dp.max_divergence(), lambda _: 7, privacy_map
+    )
+    stale_query = ctx.query().new_with(chain=measurement)
+    # Consume the smaller allocation, leaving a larger one.
+    ctx.query().count().laplace().release()
+
+    # The stale query must still honor its original, smaller budget.
+    with pytest.raises(ValueError, match="exceeds the requested privacy budget"):
+        stale_query.release()
+    assert calls == [1]
+
+    calls.clear()
+    query = ctx.query().new_with(chain=measurement)
+    assert query.release() == 7
+    assert calls == [1, 1]
+
+    calls.clear()
+    assert ctx(measurement) == 7
+    assert calls == [1, 1]
+
+    calls.clear()
+    # The query's original budget now exceeds the remaining allocation.
+    with pytest.raises(dp.OpenDPException, match="insufficient budget"):
+        query.release()
+    assert calls == [1, 1]
+    assert len(ctx.remaining_privacy_loss()) == 1
