@@ -2,6 +2,8 @@ import re
 
 import pytest
 
+pytest.importorskip("sklearn")
+
 from opendp.extras.sklearn.linear_model._make_private_theil_sen import (
     make_pairwise_predict,
     make_private_theil_sen,
