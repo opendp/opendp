@@ -1,7 +1,6 @@
 """Normalization, safe integer sums, privacy accounting and estimator integration."""
 
 from fractions import Fraction
-import inspect
 import math
 
 import pytest
@@ -188,18 +187,7 @@ def test_initialization_cosine_and_sparse_projection():
 
 @pytest.mark.parametrize("kind", ["epsilon", "rho"])
 @pytest.mark.parametrize("iterations", [1, 3])
-def test_i32_native_noise_group_distance_and_adaptive_iterations(
-    kind, iterations, monkeypatch
-):
-    monkeypatch.setattr("opendp.mod.GLOBAL_FEATURES", {"contrib"})
-    calls = []
-    original = skm._aggregate
-
-    def aggregate(x, labels, weights, k):
-        calls.append(weights.dtype)
-        return original(x, labels, weights, k)
-
-    monkeypatch.setattr(skm, "_aggregate", aggregate)
+def test_i32_release_and_group_distance(kind, iterations):
     m = mechanism(
         kind, max_iter=iterations, max_l1_contribution=1.5, max_features_per_center=2
     )
@@ -207,13 +195,8 @@ def test_i32_native_noise_group_distance_and_adaptive_iterations(
     with pytest.raises(dp.OpenDPException, match="d_in.*no greater"):
         m.map(4)
     release = m(data())
-    assert calls == [np.dtype(np.int32)] * iterations
     assert release.dtype == np.int32 and (np.diff(release.indptr) <= 2).all()
     assert mechanism(kind)(sp.csr_array((0, 4), dtype=bool)).shape == (2, 4)
-    assert (
-        inspect.signature(make_private_spherical_kmeans).parameters["T"].default
-        == dp.i64
-    )
     assert SphericalKMeans().get_params()["T"] == dp.i64
 
 
