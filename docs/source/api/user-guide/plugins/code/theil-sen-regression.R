@@ -1,146 +1,97 @@
+# enable-features
 library(opendp)
-
 enable_features("contrib", "honest-but-curious")
 
+input_domain <- user_domain(
+  identifier = "DataFrame2Domain",
+  member = function(x) {
+    is.data.frame(x) && ncol(x) == 2L && all(vapply(x, is.numeric, logical(1L)))
+  }
+)
+metric <- symmetric_distance()
+residual_domain <- vector_domain(atom_domain(.T = f64, nan = FALSE))
+measure <- max_divergence()
+# /enable-features
 
-# pairwise-predict
-pairwise_predict <- function(data, x_cuts) {
-  data <- as.matrix(data)
-  data <- data[sample(nrow(data)), , drop = FALSE]
-  data <- data[seq_len(nrow(data) %/% 2L * 2L), , drop = FALSE]
 
+# pairwise-slopes
+pairwise_slopes <- function(data) {
+  # For illustration only: R's default RNG is not cryptographically secure.
+  indices <- sample.int(nrow(data))
   midpoint <- nrow(data) %/% 2L
-  p1 <- data[seq_len(midpoint), , drop = FALSE]
-  p2 <- data[midpoint + seq_len(midpoint), , drop = FALSE]
-
-  dx <- p2[, 1L] - p1[, 1L]
-  dy <- p2[, 2L] - p1[, 2L]
-  x_bar <- (p1[, 1L] + p2[, 1L]) / 2L
-  y_bar <- (p1[, 2L] + p2[, 2L]) / 2L
-
-  predicted_points <- sapply(
-    x_cuts,
-    function(x_cut) dy / dx * (x_cut - x_bar) + y_bar
-  )
-  predicted_points[dx != 0L, , drop = FALSE]
+  first <- data[indices[seq_len(midpoint)], , drop = FALSE]
+  second <- data[indices[midpoint + seq_len(midpoint)], , drop = FALSE]
+  dx <- second[[1L]] - first[[1L]]
+  dy <- second[[2L]] - first[[2L]]
+  valid <- !is.na(dx) & dx != 0.0
+  slopes <- dy[valid] / dx[valid]
+  slopes[is.finite(slopes)]
 }
+slopes <- make_user_transformation(
+  input_domain = input_domain,
+  input_metric = metric,
+  output_domain = residual_domain,
+  output_metric = metric,
+  function_ = pairwise_slopes,
+  stability_map = function(d) 2L * d
+)
+# /pairwise-slopes
 
-make_pairwise_predict <- function(
-  input_domain,
-  input_metric,
-  x_cuts,
-  runs = 1L
-) {
+
+# residuals
+make_residuals <- function(slope, bounds) {
   make_user_transformation(
     input_domain = input_domain,
-    input_metric = input_metric,
-    output_domain = input_domain,
-    output_metric = input_metric,
-    function_ = function(x) {
-      as.data.frame(
-        do.call(
-          rbind,
-          replicate(runs, pairwise_predict(x, x_cuts), simplify = FALSE)
-        )
-      )
+    input_metric = metric,
+    output_domain = residual_domain,
+    output_metric = metric,
+    function_ = function(data) {
+      values <- data[[2L]] - slope * data[[1L]]
+      values[is.na(values) | values == -Inf] <- bounds[[1L]]
+      values[values == Inf] <- bounds[[2L]]
+      values
     },
-    stability_map = function(d_in) d_in * runs * 2L
+    stability_map = function(d) d
   )
 }
-then_pairwise_predict <- to_then(make_pairwise_predict)
-# /pairwise-predict
-
-
-# private-medians
-make_select_column <- function(input_domain, input_metric, j) {
-  make_user_transformation(
-    input_domain = input_domain,
-    input_metric = input_metric,
-    output_domain = vector_domain(atom_domain(.T = f64)),
-    output_metric = symmetric_distance(),
-    function_ = function(x) x[, j],
-    stability_map = function(d_in) d_in
-  )
-}
-then_select_column <- to_then(make_select_column)
-
-make_private_medians <- function(
-  input_domain,
-  input_metric,
-  output_measure,
-  y_bounds,
-  scale
-) {
-  candidates <- seq(y_bounds[[1L]], y_bounds[[2L]], length.out = 100L)
-  column_space <- c(input_domain, input_metric)
-  first_median <- column_space |>
-    then_select_column(1L) |>
-    then_drop_null() |>
-    then_private_quantile(
-      output_measure = output_measure,
-      candidates = candidates,
-      alpha = 0.5,
-      scale = scale
-    )
-  second_median <- column_space |>
-    then_select_column(2L) |>
-    then_drop_null() |>
-    then_private_quantile(
-      output_measure = output_measure,
-      candidates = candidates,
-      alpha = 0.5,
-      scale = scale
-    )
-
-  make_composition(c(first_median, second_median))
-}
-then_private_medians <- to_then(make_private_medians)
-# /private-medians
+# /residuals
 
 
 # mechanism
-make_private_theil_sen <- function(
-  input_domain,
-  input_metric,
-  output_measure,
-  x_bounds,
-  y_bounds,
-  scale,
-  runs = 1L
-) {
-  x_cuts <- x_bounds[[1L]] + (x_bounds[[2L]] - x_bounds[[1L]]) * c(0.25, 0.75)
-  p_inv <- solve(cbind(x_cuts, 1L))
-
-  c(input_domain, input_metric) |>
-    then_pairwise_predict(x_cuts, runs) |>
-    then_private_medians(output_measure, y_bounds, scale) |>
-    then_postprocess(
-      function(ys) as.vector(p_inv %*% as.numeric(unlist(ys))),
-      .TO = "Vec<f64>"
-    )
-}
-then_private_theil_sen <- to_then(make_private_theil_sen)
-
-x_bounds <- c(-3.0, 3.0)
-y_bounds <- c(-10.0, 10.0)
-input_space <- c(
-  user_domain(
-    identifier = "DataFrame2Domain",
-    member = function(x) is.data.frame(x) && ncol(x) == 2L
-  ),
-  symmetric_distance()
+slope_bounds <- c(-5., 5.)
+intercept_bounds <- c(-10., 10.)
+slope_measurement <- slopes |>
+  then_private_quantile(
+    measure,
+    candidates = seq(slope_bounds[[1L]], slope_bounds[[2L]], length.out = 100L),
+    alpha = 0.5,
+    scale = 1.
+  )
+residual_median <- c(residual_domain, metric) |>
+  then_private_quantile(
+    measure,
+    candidates = seq(intercept_bounds[[1L]], intercept_bounds[[2L]], length.out = 100L),
+    alpha = 0.5,
+    scale = 1.
+  )
+compositor <- make_adaptive_composition(
+  input_domain = input_domain,
+  input_metric = metric,
+  output_measure = measure,
+  d_in = 1L,
+  d_mids = c(slope_measurement(d_in = 1L), residual_median(d_in = 1L))
 )
-meas <- input_space |>
-  then_private_theil_sen(max_divergence(), x_bounds, y_bounds, scale = 1.)
-meas(d_in = 1L)
+compositor(d_in = 1L)
 # /mechanism
 
 
 # release
-f <- function(x) x * 2L + 1L
-
 x <- rnorm(100L)
-y <- f(x) + rnorm(100L, sd = 0.5)
-private_data <- data.frame(x = x, y = y)
-meas(arg = private_data)
+y <- 2.0 * x + 1.0 + rnorm(100L, sd = 0.5)
+queryable <- compositor(arg = data.frame(x, y))
+slope <- queryable(query = slope_measurement)
+intercept <- queryable(query = make_chain_mt(
+  residual_median, make_residuals(slope, intercept_bounds)
+))
+c(slope, intercept)
 # /release
