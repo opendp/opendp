@@ -32,6 +32,7 @@ _TRUSTED_CLASSES = {
     ("opendp.extras.sklearn.decomposition", "PCA"),
     ("opendp.extras.sklearn.cluster._spherical_kmeans", "SphericalKMeans"),
     ("opendp.extras.sklearn.compose", "ColumnTransformer"),
+    ("opendp.extras.sklearn.pipeline", "Pipeline"),
 }
 
 
@@ -49,6 +50,14 @@ def _trusted_rowwise(estimator):
         modules.get(cls.__module__), cls.__name__, None
     ) is not cls:
         return False
+    if cls.__name__ == "Pipeline":
+        steps = [
+            step
+            for _, step in estimator.steps
+            if step is not None
+            and not (isinstance(step, str) and step == "passthrough")
+        ]
+        return all(_trusted_rowwise(step) for step in steps)
     if cls.__name__ == "ColumnTransformer":
         steps = getattr(estimator, "transformers_", estimator.transformers)
         return all(
