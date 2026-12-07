@@ -6,6 +6,8 @@ from datetime import datetime
 import semver
 import pypandoc
 from sphinx.ext import autodoc
+from sphinx.ext.autodoc.importer import import_object
+from sphinx.ext.autodoc.mock import undecorate
 
 # docs should be built without needing import the library binary for the specified version
 os.environ["OPENDP_HEADLESS"] = "true"
@@ -57,8 +59,22 @@ def docstring(app, what, name, obj, options, lines):
             break
 
 
+def viewcode_follow_imported(app, modname, fullname):
+    # Viewcode, unlike autodoc, does not unwrap mocked decorators.
+    if not modname or not fullname:
+        return None
+    try:
+        _, _, _, obj = import_object(modname, fullname.split("."))
+    except ImportError:
+        return None
+    original = undecorate(obj)
+    if original is not obj:
+        return getattr(original, "__module__", None)
+
+
 def setup(app):
     app.connect("autodoc-process-docstring", docstring)
+    app.connect("viewcode-follow-imported", viewcode_follow_imported)
 
 
 # This prevents the RuntimeTypeDescriptors from expanding and making the signatures on API docs unreadable

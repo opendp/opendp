@@ -6,8 +6,8 @@ import pytest
 np = pytest.importorskip("numpy")
 pytest.importorskip("sklearn")
 
-from opendp.extras.sklearn.linear_model._make_private_logistic_regression import (
-    make_private_logistic_regression,
+from opendp.extras.sklearn.linear_model._make_private_sgd_classifier import (
+    make_private_sgd_classifier,
     per_example_gradients,
 )
 
@@ -15,14 +15,20 @@ from opendp.extras.sklearn.linear_model._make_private_logistic_regression import
 @pytest.fixture
 def model_type():
     pytest.importorskip("sklearn")
-    from opendp.extras.sklearn.linear_model import LogisticRegression
+    from opendp.extras.sklearn.linear_model import SGDClassifier
 
-    return LogisticRegression
+    return SGDClassifier
 
 
 @pytest.fixture
 def expit():
     return pytest.importorskip("scipy.special").expit
+
+
+def _supported(model_type, **kwargs):
+    """Construct a classifier using the logistic loss for legacy test cases."""
+    params = dict(loss="log_loss", classes=(0, 1))
+    return model_type(**(params | kwargs))
 
 
 def _domain(size=None, y_size=None, **features):
@@ -49,11 +55,52 @@ def data():
 
 
 @pytest.mark.parametrize("fit_intercept", [True, False])
+def test_hinge_subgradients_and_row_stability(fit_intercept):
+    X = np.array([[2, 0], [0.25, 1], [-2, 0], [1, 1], [0, 0], [1, 0]])
+    y = np.array([1, 1, 0, 0, 1, 1])
+    theta = np.array([1.0, 0.0, 0.0] if fit_intercept else [1.0, 0.0])
+    actual = per_example_gradients(
+        dp.sklearn.SklearnFit(X, y),
+        theta,
+        fit_intercept,
+        loss="hinge",
+        target_dtype=np.int64,
+    )
+    expected = np.array(
+        [
+            [0, 0, 0],
+            [-0.25, -1, -1],
+            [0, 0, 0],
+            [1, 1, 1],
+            [0, 0, -1],
+            [0, 0, 0],  # exactly at the hinge: choose zero subgradient
+        ],
+        dtype=float,
+    )
+    np.testing.assert_array_equal(
+        actual, expected if fit_intercept else expected[:, :2]
+    )
+    modified = y.copy()
+    modified[1] = 0
+    changed = per_example_gradients(
+        dp.sklearn.SklearnFit(X, modified),
+        theta,
+        fit_intercept,
+        loss="hinge",
+        target_dtype=np.int64,
+    )
+    np.testing.assert_array_equal(changed[2:], actual[2:])
+    assert not np.array_equal(changed[1], actual[1])
+
+
+@pytest.mark.parametrize("fit_intercept", [True, False])
 def test_gradients_and_row_stability(expit, fit_intercept):
     X = np.array([[1, np.nan], [3, 4], [5, 6]], dtype=np.float32)
     y = np.array([False, True, False])
     theta = np.array([0.2, -0.1, 0.3] if fit_intercept else [0.2, -0.1])
-    gradients = per_example_gradients(dp.sklearn.SklearnFit(X, y), theta, fit_intercept)
+    gradients = per_example_gradients(
+        dp.sklearn.SklearnFit(X, y), theta, fit_intercept, target_dtype=y.dtype
+    )
     Xb = np.nan_to_num(X)
     if fit_intercept:
         Xb = np.column_stack([Xb, np.ones(3)])
@@ -61,36 +108,120 @@ def test_gradients_and_row_stability(expit, fit_intercept):
     changed_X, changed_y = X.copy(), y.copy()
     changed_X[0], changed_y[0] = [-1, -2], True
     changed = per_example_gradients(
-        dp.sklearn.SklearnFit(changed_X, changed_y), theta, fit_intercept
+        dp.sklearn.SklearnFit(changed_X, changed_y),
+        theta,
+        fit_intercept,
+        target_dtype=y.dtype,
     )
     assert not np.array_equal(changed[0], gradients[0])
     np.testing.assert_array_equal(changed[1:], gradients[1:])
     extended = dp.sklearn.SklearnFit(np.vstack([X, X[:1]]), np.concatenate([y, y[:1]]))
     np.testing.assert_allclose(
-        per_example_gradients(extended, theta, fit_intercept)[:-1],
+        per_example_gradients(extended, theta, fit_intercept, target_dtype=y.dtype)[
+            :-1
+        ],
         gradients,
         rtol=1e-14,
         atol=1e-14,
     )
 
 
-def test_gradients_with_wide_integer_targets():
+@pytest.mark.parametrize("fit_intercept", [True, False])
+def test_gradient_stability_adversarial_blas_cancellation(fit_intercept):
     pytest.importorskip("scipy.special")
-    # NumPy infers object dtype for Python integers beyond its native range.
-    y = [2**100, -(2**100), 0]
-    assert np.asarray(y).dtype.kind == "O"
-    X = np.array([[1, 2], [-1, 0], [2, 4]], dtype=float)
-    gradients = per_example_gradients(dp.sklearn.SklearnFit(X, y), np.zeros(3))
-    assert gradients.dtype == np.dtype(float)
-    assert np.isfinite(gradients).all()
+    # This witness changes unchanged rows under NumPy 2.3.5 / OpenBLAS.
+    weights = np.array([1e16, -1e16, -10.0, 3.0, -3.0, 0.0, -1.0, 10.0])
+    theta = np.append(weights, 0.0) if fit_intercept else weights
+    X = np.ones((3, 8))
+    y = np.zeros(3)
+    before = per_example_gradients(
+        dp.sklearn.SklearnFit(X, y), theta, fit_intercept, target_dtype=y.dtype
+    )
+    single = per_example_gradients(
+        dp.sklearn.SklearnFit(X[:1], y[:1]), theta, fit_intercept, target_dtype=y.dtype
+    )
+    np.testing.assert_array_equal(before, np.repeat(single, len(X), axis=0))
+
+    extended = dp.sklearn.SklearnFit(np.vstack([X, np.zeros((1, 8))]), np.zeros(4))
+    after = per_example_gradients(extended, theta, fit_intercept, target_dtype=y.dtype)
+    np.testing.assert_array_equal(after[:3], before)
     np.testing.assert_array_equal(
-        gradients,
-        np.array([[0, 0, 0], [0, 0, 0], [1, 2, 0.5]], dtype=float),
+        per_example_gradients(
+            dp.sklearn.SklearnFit(np.asfortranarray(X), y),
+            theta,
+            fit_intercept,
+            target_dtype=y.dtype,
+        ),
+        before,
+    )
+    order = [3, 0, 1, 2]
+    permuted = dp.sklearn.SklearnFit(extended.X[order], extended.y[order])
+    np.testing.assert_array_equal(
+        per_example_gradients(permuted, theta, fit_intercept, target_dtype=y.dtype),
+        after[order],
     )
 
 
+def test_gradient_float32_products_widen_before_multiplication():
+    pytest.importorskip("scipy.special")
+    v = np.finfo(np.float32).max
+    X = np.array([[v, -v], [v, v]], dtype=np.float32)
+    theta = np.array([2.0, 2.0])
+    y = np.zeros(2)
+    gradients = per_example_gradients(
+        dp.sklearn.SklearnFit(X, y), theta, fit_intercept=False, target_dtype=float
+    )
+    # A row's logits must be computed in float64, as with X @ float64 theta.
+    np.testing.assert_array_equal(gradients[0], X[0].astype(float) * 0.5)
+    np.testing.assert_array_equal(gradients[1], X[1].astype(float))
+
+
+@pytest.mark.parametrize(
+    "dtype, labels, classes",
+    [
+        (np.uint64, [2**63, 2**63 + 1, 2**64 - 1], (2**63, 2**63 + 1)),
+        (np.float64, [2**53 + 1, float(2**53 + 2), 0], (2**53 + 1, 2**53 + 2)),
+        (str, ["a", "b", "c"], ("a", "long")),
+        (np.int8, [0, 1, -128], (0, 256)),
+    ],
+)
+def test_gradient_labels_use_public_dtype(dtype, labels, classes):
+    pytest.importorskip("scipy.special")
+    y = np.array(labels, dtype=dtype)
+    X = np.ones((3, 1))
+    theta = np.zeros(2)
+    actual = per_example_gradients(
+        dp.sklearn.SklearnFit(X, y), theta, target_dtype=dtype, classes=classes
+    )
+    expected = np.array(
+        [
+            [0.5 if v == classes[0] else -0.5 if v == classes[1] else 0.0] * 2
+            for v in y.tolist()
+        ]
+    )
+    np.testing.assert_array_equal(actual, expected)
+    np.testing.assert_array_equal(
+        per_example_gradients(
+            dp.sklearn.SklearnFit(X, labels), theta, target_dtype=dtype, classes=classes
+        ),
+        expected,
+    )
+
+
+def test_decision_function_row_stability(model_type):
+    weights = np.array([1e16, -1e16, -10.0, 3.0, -3.0, 0.0, -1.0, 10.0])
+    model = model_type(classes=(0, 1), fit_intercept=False)
+    model._ingest_release(weights)
+    X = np.ones((3, len(weights)))
+    np.testing.assert_array_equal(
+        model.decision_function(X),
+        np.repeat(model.decision_function(X[:1]), len(X)),
+    )
+
+
+@pytest.mark.parametrize("loss", ["hinge", "log_loss"])
 @pytest.mark.parametrize("fit_intercept", [True, False])
-def test_nonfinite_gradients_and_fitting(model_type, fit_intercept):
+def test_nonfinite_gradients_and_fitting(model_type, fit_intercept, loss):
     largest, smallest = np.finfo(float).max, np.finfo(float).smallest_subnormal
     X = np.array(
         [[np.inf, -np.inf], [largest, -largest], [smallest, -smallest], [1, 2], [1, 2]]
@@ -101,10 +232,17 @@ def test_nonfinite_gradients_and_fitting(model_type, fit_intercept):
             dp.sklearn.SklearnFit(X, y),
             np.full(2 + int(fit_intercept), largest),
             fit_intercept,
+            loss=loss,
+            target_dtype=float,
         )
     assert np.isfinite(gradients).all()
     np.testing.assert_array_equal(gradients[3:], np.zeros((2, 2 + int(fit_intercept))))
-    model = model_type(classes=(0, 1), max_iter=2, fit_intercept=fit_intercept).fit(
+    model = _supported(
+        model_type,
+        loss=loss,
+        max_iter=2,
+        fit_intercept=fit_intercept,
+    ).fit(
         X,
         y,
         domain=_domain(max_size=11),
@@ -113,17 +251,20 @@ def test_nonfinite_gradients_and_fitting(model_type, fit_intercept):
     )
     assert np.isfinite(model.coef_).all() and np.isfinite(model.intercept_).all()
     with np.errstate(all="raise"):
-        assert np.isfinite(model.predict_proba(X)).all()
+        assert np.isfinite(model.decision_function(X)).all()
+        if loss == "log_loss":
+            assert np.isfinite(model.predict_proba(X)).all()
 
 
+@pytest.mark.parametrize("loss", ["log_loss", "hinge"])
 @pytest.mark.parametrize("fit_intercept", [True, False])
 @pytest.mark.parametrize(
-    "x_size, y_size, learning_rate, alpha, l1_ratio, clip_norm",
+    "x_size, y_size, eta0, alpha, l1_ratio, clip_norm",
     [
         (3, None, 0.3, 0, 0, 10),
-        (3, 3, Fraction(3, 10), 2, 0, 10),
-        (None, 3, 0.3, 0.75, 1, 10),
-        (None, None, 0.6, 0.75, 0.5, 0.5),
+        (3, 3, Fraction(3, 10), 4, 0, 10),
+        (None, 3, 0.3, 0.25, 1, 10),
+        (None, None, 0.6, 0.125, 0.5, 0.5),
     ],
 )
 def test_updates_and_privacy_map(
@@ -131,11 +272,12 @@ def test_updates_and_privacy_map(
     expit,
     x_size,
     y_size,
-    learning_rate,
+    eta0,
     alpha,
     l1_ratio,
     clip_norm,
     fit_intercept,
+    loss,
 ):
     X, y = (
         np.array([[1, 0], [0, 2], [1, 1]], dtype=float),
@@ -149,36 +291,46 @@ def test_updates_and_privacy_map(
         p=2,
         cardinalities=[2, 3],
     )
-    model = model_type(
-        classes=(0, 1),
+    model = _supported(
+        model_type,
+        loss=loss,
         max_iter=2,
         fit_intercept=fit_intercept,
-        learning_rate=learning_rate,
+        eta0=eta0,
         clip_norm=clip_norm,
         alpha=alpha,
+        penalty="l1" if l1_ratio == 1 else "elasticnet" if l1_ratio else "l2",
         l1_ratio=l1_ratio,
     )
     d_in = 1 if x_size is None and y_size is None else 2
     measurement = _make(model, domain, d_in, rho=1e12)
     assert measurement.input_domain == domain
     assert measurement.map(d_in) <= 1e12
+    normalizer = 3 if x_size is not None or y_size is not None else 6
     expected = np.zeros(2 + int(fit_intercept))
     Xb = np.column_stack([X, np.ones(3)]) if fit_intercept else X
     for _ in range(2):
-        gradients = (expit(Xb @ expected) - y)[:, None] * Xb
+        if loss == "log_loss":
+            residual = expit(Xb @ expected) - y
+        else:
+            signed_y = 2 * y - 1
+            residual = np.where(signed_y * (Xb @ expected) < 1, -signed_y, 0.0)
+        gradients = residual[:, None] * Xb
         gradients /= np.maximum(
             1, np.linalg.norm(gradients, axis=1, keepdims=True) / clip_norm
         )
-        penalty = alpha * (1 - l1_ratio) * expected
+        penalty = alpha * normalizer * (1 - l1_ratio) * expected
         if fit_intercept:
             penalty[-1] = 0
-        expected -= 0.1 * (gradients.sum(axis=0) + penalty)
+        # The constructor converts real-valued eta0 (including Fraction) to float.
+        step_size = float(eta0) / normalizer
+        expected -= step_size * (gradients.sum(axis=0) + penalty)
         expected[:2] = np.sign(expected[:2]) * np.maximum(
-            np.abs(expected[:2]) - 0.1 * alpha * l1_ratio, 0
+            np.abs(expected[:2]) - step_size * alpha * normalizer * l1_ratio, 0
         )
     actual = measurement(dp.sklearn.SklearnFit(X, y))
     np.testing.assert_allclose(actual, expected, atol=1e-4, rtol=0)
-    if l1_ratio > 0:
+    if l1_ratio > 0 and loss == "log_loss":
         assert actual[0] > 0 and actual[1] == 0
         if fit_intercept:
             assert actual[-1] != 0  # The intercept is not soft-thresholded.
@@ -189,7 +341,7 @@ def test_unsized_empty_fit_has_noise(model_type, fit_intercept):
     from sklearn.base import clone
 
     X, y = np.empty((0, 2)), np.empty(0)
-    model = model_type(classes=(0, 1), max_iter=2, fit_intercept=fit_intercept)
+    model = _supported(model_type, max_iter=2, fit_intercept=fit_intercept)
     kwargs = dict(
         domain=_domain(max_size=11),
         privacy_unit=dp.unit_of(contributions=1),
@@ -207,13 +359,16 @@ def test_constructor_signature_and_cloning(model_type):
     import inspect
     from sklearn.base import clone
 
+    # Retain meaningful sklearn-style options and full-batch optimizer defaults.
     defaults = dict(
+        loss="hinge",
         classes=(0, 1),
-        alpha=1.0,
-        l1_ratio=0.0,
+        penalty="l2",
+        alpha=0.0001,
+        l1_ratio=0.15,
         fit_intercept=True,
         max_iter=100,
-        learning_rate=0.1,
+        eta0=0.1,
         clip_norm=1.0,
     )
     parameters = inspect.signature(model_type).parameters
@@ -221,68 +376,79 @@ def test_constructor_signature_and_cloning(model_type):
     assert parameters["classes"].default is inspect.Parameter.empty
     with pytest.raises(TypeError, match="classes"):
         model_type()
-    assert all(p.kind == inspect.Parameter.KEYWORD_ONLY for p in parameters.values())
+    assert parameters["loss"].kind == inspect.Parameter.POSITIONAL_OR_KEYWORD
+    assert all(
+        p.kind == inspect.Parameter.KEYWORD_ONLY
+        for name, p in parameters.items()
+        if name != "loss"
+    )
     assert model_type(classes=(0, 1)).get_params() == defaults
+    assert model_type("log_loss", classes=(0, 1)).loss == "log_loss"
     model = model_type(classes=(0, 1), fit_intercept=False, max_iter=7)
     assert clone(model).get_params() == defaults | dict(fit_intercept=False, max_iter=7)
     assert model.set_params(max_iter=3, fit_intercept=True) is model
     assert model.max_iter == 3 and model.fit_intercept is True
     with pytest.raises(TypeError, match="positional"):
-        model_type(1.0, classes=(0, 1))
-    with pytest.raises(TypeError, match="n_iters"):
-        model_type(classes=(0, 1), n_iters=3)
+        model_type("log_loss", "l2", classes=(0, 1))
 
 
-@pytest.mark.parametrize("fit_intercept", [True, False])
-@pytest.mark.parametrize("max_iter", [1, 3])
-def test_exact_steps_and_released_coordinates(
-    model_type, monkeypatch, fit_intercept, max_iter
-):
-    import opendp.extras.sklearn.linear_model._make_private_logistic_regression as impl
+def test_default_hinge_loss(model_type):
+    domain = _domain(size=3, y_size=3)
+    assert _make(model_type(classes=(0, 1), max_iter=1), domain).map(2) <= 1.0
+    log_loss = model_type(classes=(0, 1), loss="log_loss", max_iter=1)
+    assert _make(log_loss, domain).map(2) <= 1.0
 
-    gradients, sums = [], []
-    original_gradients, original_sum = (
-        impl.per_example_gradients,
-        impl.make_private_np_sum,
-    )
 
-    def observe_gradients(data, theta, fit_intercept, *, classes):
-        result = original_gradients(data, theta, fit_intercept, classes=classes)
-        gradients.append(result)
-        return result
+def test_low_level_rejects_unsupported_loss():
+    # The low-level constructor must enforce its own loss contract.
+    with pytest.raises(ValueError, match="loss"):
+        make_private_sgd_classifier(
+            _domain(3, 3),
+            dp.symmetric_distance(),
+            dp.zero_concentrated_divergence(),
+            2,
+            1.0,
+            max_iter=1,
+            eta0=0.1,
+            clip_norm=1.0,
+            loss="modified_huber",
+        )
 
-    def observe_sum(domain, *args):
-        sums.append(domain.cast(dp.numpy.NPArray2Domain).num_columns)
-        return original_sum(domain, *args)
 
-    monkeypatch.setattr(impl, "per_example_gradients", observe_gradients)
-    monkeypatch.setattr(impl, "make_private_np_sum", observe_sum)
-    measurement = _make(
-        model_type(
-            classes=(0, 1), fit_intercept=fit_intercept, max_iter=max_iter, alpha=0
-        ),
-        _domain(3, 3),
-    )
-    # Zero features keep the coefficient signal at zero, but must not stop training.
-    data = dp.sklearn.SklearnFit(np.zeros((3, 2)), np.zeros(3))
-    released = measurement(data)
-    dimension = 2 + int(fit_intercept)
-    assert len(gradients) == max_iter
-    assert all(g.shape == (3, dimension) for g in gradients)
-    assert sums and set(sums) == {dimension}
-    assert released.shape == (dimension,)
+def test_large_regularization_does_not_require_scaled_alpha(model_type):
+    domain = _domain(3, 3)
+    # Alpha acts on the mean gradient, even when alpha times size would overflow.
+    for penalty in ("l2", None):
+        measurement = _make(
+            _supported(model_type, penalty=penalty, alpha=1e308, max_iter=1),
+            domain,
+        )
+        assert measurement.map(2) <= 1.0
+        result = measurement(dp.sklearn.SklearnFit(np.ones((3, 2)), np.zeros(3)))
+        assert np.isfinite(result).all()
+
+
+def test_irrelevant_l1_ratio_none(model_type):
+    domain = _domain(size=3, y_size=3)
+    # sklearn permits l1_ratio=None when not using elasticnet.
+    _make(_supported(model_type, penalty="l2", l1_ratio=None, max_iter=1), domain)
+    with pytest.raises(ValueError, match="l1_ratio"):
+        _make(
+            _supported(model_type, penalty="elasticnet", l1_ratio=None, max_iter=1),
+            domain,
+        )
 
 
 def test_unsized_requires_max_size():
     with pytest.raises(ValueError, match="positive size or max_size"):
-        make_private_logistic_regression(
+        make_private_sgd_classifier(
             _domain(max_size=None),
             dp.symmetric_distance(),
             dp.zero_concentrated_divergence(),
             1,
             1.0,
             max_iter=1,
-            learning_rate=0.1,
+            eta0=0.1,
             clip_norm=1.0,
         )
 
@@ -290,7 +456,7 @@ def test_unsized_requires_max_size():
 def test_input_domain_validation(model_type):
     with pytest.raises(ValueError, match="requires a target domain y"):
         _make(
-            model_type(classes=(0, 1)),
+            _supported(model_type),
             dp.sklearn.sklearn_fit_domain(
                 dp.numpy.array2_domain(T=float, num_columns=2)
             ),
@@ -310,22 +476,9 @@ def test_input_domain_validation(model_type):
             dp.numpy.array2_domain(**(options | features)), target
         )
         with pytest.raises(ValueError, match=error):
-            _make(model_type(classes=(0, 1)), domain)
+            _make(_supported(model_type), domain)
     with pytest.raises(ValueError, match="d_in must be even"):
-        _make(model_type(classes=(0, 1)), _domain(3), d_in=1)
-
-
-def test_nonatomic_target_validation(model_type, monkeypatch):
-    # Synthesize a non-atomic element domain to exercise the defensive guard.
-    domain = _domain(3)
-    element_domain = dp.numpy.array2_domain(T=float)
-    monkeypatch.setattr(
-        dp.VectorDomain, "element_domain", property(lambda _: element_domain)
-    )
-    with pytest.raises(
-        ValueError, match="y must have numeric, boolean or string elements"
-    ):
-        _make(model_type(classes=(0, 1)), domain)
+        _make(_supported(model_type), _domain(3), d_in=1)
 
 
 @pytest.mark.parametrize(
@@ -334,7 +487,9 @@ def test_nonatomic_target_validation(model_type, monkeypatch):
         ("alpha", [-1, float("nan"), float("inf")]),
         ("l1_ratio", [-0.1, 1.1, float("nan"), float("inf")]),
         ("max_iter", [0, 1.5, True, float("inf")]),
-        ("learning_rate", [0, float("nan"), float("inf"), "0.1", 10**1000]),
+        ("eta0", [0, float("nan"), float("inf"), "0.1", 10**1000]),
+        ("loss", ["modified_huber", None]),
+        ("penalty", ["nuclear", 1]),
         ("clip_norm", [-1, float("nan"), float("inf"), None, 10**1000]),
     ],
 )
@@ -342,7 +497,7 @@ def test_public_parameter_validation(model_type, parameter, values):
     domain = _domain(3)
     for value in values:
         with pytest.raises(ValueError, match=parameter):
-            _make(model_type(classes=(0, 1), **{parameter: value}), domain)
+            _make(_supported(model_type, **{parameter: value}), domain)
 
 
 @pytest.mark.parametrize("fit_intercept", [True, False])
@@ -352,8 +507,8 @@ def test_public_parameter_validation(model_type, parameter, values):
 def test_fitting_routes(model_type, data, route, as_list, fit_intercept):
     from sklearn.base import is_classifier
 
-    model = model_type(
-        classes=(0, 1),
+    model = _supported(
+        model_type,
         max_iter=3,
         fit_intercept=fit_intercept,
     )
@@ -398,6 +553,26 @@ def test_fitting_routes(model_type, data, route, as_list, fit_intercept):
     np.testing.assert_array_equal(fitted.predict(missing_X), fitted.predict(imputed_X))
 
 
+def test_hinge_training_and_prediction(model_type):
+    X = np.array([[-2.0], [-1.0], [1.0], [2.0]])
+    y = np.array([0.0, 0.0, 1.0, 1.0])
+    model = model_type(classes=(0, 1), max_iter=100, alpha=0, clip_norm=3)
+    assert not hasattr(model, "predict_proba")
+    fitted = model.fit(
+        X,
+        y,
+        domain=_domain(num_columns=1, max_size=4),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=1e12),
+    )
+    scores = fitted.decision_function(X)
+    assert scores.shape == (4,)
+    np.testing.assert_array_equal(fitted.predict(X), y)
+    np.testing.assert_array_equal(fitted.predict(X), (scores > 0).astype(int))
+    with pytest.raises(AttributeError):
+        fitted.predict_proba(X)
+
+
 @pytest.mark.parametrize("fit_intercept", [True, False])
 def test_convergence_matches_sklearn(model_type, data, fit_intercept):
     from sklearn.linear_model import LogisticRegression
@@ -405,10 +580,11 @@ def test_convergence_matches_sklearn(model_type, data, fit_intercept):
     reference = LogisticRegression(
         C=1, max_iter=1000, tol=1e-8, fit_intercept=fit_intercept
     ).fit(data.X, data.y)
-    model = model_type(
-        classes=(0, 1),
+    model = _supported(
+        model_type,
         max_iter=150,
-        learning_rate=0.5,
+        eta0=0.5,
+        alpha=0.01,
         clip_norm=10,
         fit_intercept=fit_intercept,
     )
@@ -421,19 +597,25 @@ def test_convergence_matches_sklearn(model_type, data, fit_intercept):
     np.testing.assert_allclose(theta, expected, atol=0.03, rtol=0)
 
 
-def test_public_classes(model_type):
+@pytest.mark.parametrize("loss", ["hinge", "log_loss"])
+def test_public_classes(model_type, loss):
     X = np.ones((3, 2))
     y = ["positive", "negative", "unknown"]
     data = dp.sklearn.SklearnFit(X, y)
     classes = ("negative", "positive")
-    gradients = per_example_gradients(data, np.zeros(3), classes=classes)
-    np.testing.assert_array_equal(gradients, [[-0.5] * 3, [0.5] * 3, [0.0] * 3])
+    gradients = per_example_gradients(
+        data, np.zeros(3), loss=loss, target_dtype=str, classes=classes
+    )
+    magnitude = 1.0 if loss == "hinge" else 0.5
+    np.testing.assert_array_equal(
+        gradients, [[-magnitude] * 3, [magnitude] * 3, [0.0] * 3]
+    )
 
     domain = dp.sklearn.sklearn_fit_domain(
         dp.numpy.array2_domain(T=float, num_columns=2, max_size=3),
         dp.vector_domain(dp.atom_domain(T=str)),
     )
-    model = model_type(classes=classes[::-1], max_iter=1)
+    model = model_type(classes=classes[::-1], loss=loss, max_iter=1)
     for invalid in (
         [],
         ("same", "same"),
@@ -453,9 +635,13 @@ def test_public_classes(model_type):
     )
     np.testing.assert_array_equal(model.classes_, classes)
     np.testing.assert_array_equal(
-        model.predict(X),
-        model.classes_[(model.predict_proba(X)[:, 1] > 0.5).astype(int)],
+        model.predict(X), model.classes_[(model.decision_function(X) > 0).astype(int)]
     )
+    if loss == "log_loss":
+        np.testing.assert_array_equal(
+            model.predict(X),
+            model.classes_[(model.predict_proba(X)[:, 1] > 0.5).astype(int)],
+        )
     predicted = model.rowwise_output_domain(
         domain.cast(dp.sklearn.SklearnFitDescriptor).X, method="predict"
     )

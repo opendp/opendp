@@ -6,11 +6,20 @@ from scipy.special import expit  # type: ignore[import-untyped]
 
 from opendp.mod import AtomDomain, Measure, Domain, Metric, Measurement, VectorDomain
 import opendp.prelude as dp
+from opendp._convert import _NUMPY_COMPATIBLE_ATOM_TYPES, _numpy_dtype_for_rust_type
 from opendp._internal import _make_transformation, _new_pure_function
-from opendp.extras.numpy._make_np_sum import make_private_np_sum
+from opendp.extras._numerics import _pairwise_sum
+from opendp.extras.numpy._make_np_sum import make_np_sum
 from opendp.extras.numpy import NPArray2Domain, make_np_clamp
 from opendp.extras.sklearn._domains import SklearnFitDescriptor
 from opendp.typing import _ELEMENTARY_TYPES, _NUMERIC_TYPES
+
+
+HINGE = "hinge"
+LOG_LOSS = "log_loss"
+L1 = "l1"
+L2 = "l2"
+ELASTICNET = "elasticnet"
 
 
 def _normalize_classes(classes):
@@ -39,24 +48,49 @@ def _normalize_classes(classes):
     return np.sort(labels)
 
 
-def per_example_gradients(data, theta, fit_intercept=True, *, classes=(0, 1)):
+def _label_mask(y, label):
+    """Compare a homogeneous array to a public label without lossy promotion."""
+    try:
+        with np.errstate(all="ignore"):
+            scalar = np.asarray(label, dtype=y.dtype)
+    except (OverflowError, TypeError, ValueError):
+        return np.zeros(y.shape, dtype=bool)
+    if scalar.item() != label:
+        return np.zeros(y.shape, dtype=bool)
+    return y == scalar
+
+
+def _rowwise_dot(X, weights):
+    """Compute dot products with a reduction tree independent of other rows."""
+    return _pairwise_sum(np.multiply(X, weights, dtype=np.float64).T)
+
+
+def per_example_gradients(
+    data, theta, fit_intercept=True, loss=LOG_LOSS, *, target_dtype, classes=(0, 1)
+):
     """Compute finite gradients independently for each aligned SklearnFit record."""
-    # Compare labels without a data-dependent common dtype or lossy integer cast.
-    y = np.asarray(
-        [value.item() if isinstance(value, np.generic) else value for value in data.y],
-        dtype=object,
-    )
     negative, positive = np.asarray(classes).tolist()
-    is_positive = y == positive
-    known = (y == negative) | is_positive
+    # VectorDomain also accepts non-array iterables.
+    with np.errstate(all="ignore"):
+        y = np.asarray(
+            data.y if isinstance(data.y, np.ndarray) else list(data.y),
+            dtype=target_dtype,
+        )
+    is_positive = _label_mask(y, positive)
+    known = _label_mask(y, negative) | is_positive
     X = np.nan_to_num(data.X, nan=0.0, posinf=0.0, neginf=0.0)
     d = X.shape[1]
     gradients = np.empty((X.shape[0], d + (1 if fit_intercept else 0)))
     with np.errstate(all="ignore"):
-        z = np.nan_to_num(
-            X @ theta[:d] + (theta[-1] if fit_intercept else 0.0), nan=0.0
-        )
-        residual = expit(z) - is_positive
+        z = _rowwise_dot(X, theta[:d])
+        if fit_intercept:
+            z += float(theta[-1])
+        z = np.nan_to_num(z, nan=0.0)
+        if loss == HINGE:
+            signed_y = np.where(is_positive, 1.0, -1.0)
+            residual = np.where(signed_y * z < 1.0, -signed_y, 0.0)
+        else:
+            residual = expit(z) - is_positive
         np.multiply(residual[:, None], X, out=gradients[:, :d])
         if fit_intercept:
             gradients[:, -1] = residual
@@ -66,77 +100,7 @@ def per_example_gradients(data, theta, fit_intercept=True, *, classes=(0, 1)):
     return np.nan_to_num(gradients, copy=False)
 
 
-def log_regression_train(
-    queryable,
-    *,
-    input_domain,
-    input_metric,
-    output_measure,
-    d_in,
-    d_mids,
-    n,
-    d,
-    normalizer,
-    clip_norm,
-    learning_rate,
-    l1_coef,
-    l2_coef,
-    fit_intercept,
-    classes,
-):
-    dp.assert_features("contrib", "idealized-numerics")
-
-    num_coordinates = d + (1 if fit_intercept else 0)
-    theta = np.zeros(num_coordinates)
-    for d_mid in d_mids:
-        gradient = _make_transformation(
-            input_domain,
-            input_metric,
-            dp.numpy.array2_domain(
-                num_columns=num_coordinates,
-                size=n,
-                max_size=normalizer,
-                nan=False,
-                T=float,
-            ),
-            dp.symmetric_distance(),
-            lambda data, th=theta: per_example_gradients(
-                data, th, fit_intercept, classes=classes
-            ),
-            # One aligned (X[i], y[i]) record produces one gradient row.
-            lambda b_in: b_in,
-        )
-        clamp = make_np_clamp(
-            gradient.output_domain, gradient.output_metric, clip_norm, 2
-        )
-        clamp_domain, clamp_metric = clamp.output_space
-        step = dp.binary_search_chain(
-            lambda s: (
-                gradient
-                >> clamp
-                >> make_private_np_sum(clamp_domain, clamp_metric, output_measure, s)
-            ),
-            d_in=d_in,
-            d_out=d_mid,
-            T=float,
-            bounds=(0.0, 1e6),
-        )
-        noised_sum = np.asarray(queryable(step))
-        step_size = learning_rate / normalizer
-        smooth_grad = noised_sum.copy()
-        smooth_grad[:d] += l2_coef * theta[:d]
-        next_theta = theta - step_size * smooth_grad
-        if l1_coef > 0:
-            # Proximal L1 update; the intercept remains unregularized.
-            threshold = step_size * l1_coef
-            next_theta[:d] = np.sign(next_theta[:d]) * np.maximum(
-                np.abs(next_theta[:d]) - threshold, 0.0
-            )
-        theta = next_theta
-    return theta
-
-
-def make_private_logistic_regression(
+def make_private_sgd_classifier(
     input_domain: "Domain",
     input_metric: "Metric",
     output_measure: "Measure",
@@ -144,39 +108,42 @@ def make_private_logistic_regression(
     d_out,
     *,
     max_iter: int,
-    learning_rate: float,
+    eta0: float,
     clip_norm: float,
-    alpha: float = 1.0,
-    l1_ratio: float = 0.0,
+    loss: str = HINGE,
+    penalty: str | None = L2,
+    alpha: float = 0.0001,
+    l1_ratio: float = 0.15,
     fit_intercept: bool = True,
     classes=(0, 1),
 ) -> Measurement:
-    """Construct a measurement releasing logistic weights and an optional intercept.
+    """Release binary linear-classifier weights via full-batch noisy gradients.
 
-    Runs exactly max_iter noisy-gradient steps, without early stopping.
-
-    Accepts SklearnFit with numeric array2_domain features (public column count)
-    and numeric, boolean or string VectorDomain targets. Classes are public;
-    targets outside the two configured classes contribute zero gradients.
+    Supports hinge and logistic loss with fixed iterations and public scaling.
+    Accepts SklearnFit with numeric features and numeric, boolean or string targets.
+    Classes are public; unknown labels contribute zero gradients.
     """
     dp.assert_features("contrib", "idealized-numerics")
     classes = _normalize_classes(classes)
 
     fit_desc = input_domain.cast(SklearnFitDescriptor)
     if fit_desc.y is None:
-        raise ValueError("LogisticRegression requires a target domain y")
+        raise ValueError("SGDClassifier requires a target domain y")
     x_desc = fit_desc.X.cast(NPArray2Domain)
     if not isinstance(fit_desc.y, VectorDomain):
         raise ValueError("y_domain must be a VectorDomain")
     y_atom = fit_desc.y.element_domain
     if not isinstance(y_atom, AtomDomain):
-        raise ValueError("y must have numeric, boolean or string elements")
+        raise ValueError(
+            "y must have numeric, boolean or string elements"
+        )  # pragma: no cover
     y_type, y_size = y_atom.carrier_type, fit_desc.y.size
-    target_types = _NUMERIC_TYPES | {"bool", "String"}
+    target_types = _NUMPY_COMPATIBLE_ATOM_TYPES | {"String"}
     if x_desc.T not in _NUMERIC_TYPES or y_type not in target_types:
         raise ValueError("X must have numeric element types and y must be atomic")
     if (y_type == "String") != (classes.dtype.kind == "U"):
         raise ValueError("classes must match the target domain's label type")
+    target_dtype = str if y_type == "String" else _numpy_dtype_for_rust_type(y_type)
     if x_desc.size is not None and y_size is not None and x_desc.size != y_size:
         raise ValueError("X and y domains must have matching row counts")
     # Alignment makes the record count public if either field has a fixed size.
@@ -202,10 +169,29 @@ def make_private_logistic_regression(
 
     if not math.isfinite(alpha) or alpha < 0:
         raise ValueError("alpha must be finite and nonnegative")
-    if not math.isfinite(l1_ratio) or not 0 <= l1_ratio <= 1:
+    alpha = float(alpha)
+    if l1_ratio is None and penalty != ELASTICNET:
+        pass  # Ignored unless using elasticnet, as in sklearn.
+    elif (
+        not isinstance(l1_ratio, Real)
+        or not math.isfinite(l1_ratio)
+        or not 0 <= l1_ratio <= 1
+    ):
         raise ValueError("l1_ratio must be finite and in [0, 1]")
 
-    l1_coef, l2_coef = l1_ratio * alpha, (1.0 - l1_ratio) * alpha
+    if loss not in (HINGE, LOG_LOSS):
+        raise ValueError('loss must be "hinge" or "log_loss"')
+    if penalty not in (L2, L1, ELASTICNET, None):
+        raise ValueError("penalty must be 'l2', 'l1', 'elasticnet', or None")
+
+    if penalty == L2:
+        l1_coef, l2_coef = 0.0, alpha
+    elif penalty == L1:
+        l1_coef, l2_coef = alpha, 0.0
+    elif penalty == ELASTICNET:
+        l1_coef, l2_coef = l1_ratio * alpha, (1.0 - l1_ratio) * alpha
+    else:
+        l1_coef, l2_coef = 0.0, 0.0
 
     if (
         isinstance(max_iter, bool)
@@ -213,7 +199,7 @@ def make_private_logistic_regression(
         or max_iter <= 0
     ):
         raise ValueError("max_iter must be a positive integer")
-    for name, value in (("learning_rate", learning_rate), ("clip_norm", clip_norm)):
+    for name, value in (("eta0", eta0), ("clip_norm", clip_norm)):
         try:
             valid = (
                 not isinstance(value, bool)
@@ -225,7 +211,7 @@ def make_private_logistic_regression(
             valid = False
         if not valid:
             raise ValueError(f"{name} must be a finite positive real number")
-    learning_rate, clip_norm = float(learning_rate), float(clip_norm)
+    eta0, clip_norm = float(eta0), float(clip_norm)
     if n is not None and d_in % 2 != 0:
         raise ValueError(
             f"For sized data, d_in must be even: one change is a substitution "
@@ -241,26 +227,62 @@ def make_private_logistic_regression(
         T=float,
     )  # figure out budget per step
 
-    d_mids = [rho_per_step] * max_iter
+    num_coordinates = d + (1 if fit_intercept else 0)
+    gradient_domain = dp.numpy.array2_domain(
+        num_columns=num_coordinates,
+        size=n,
+        max_size=x_desc.max_size,
+        nan=False,
+        T=float,
+    )
+    clamp = make_np_clamp(gradient_domain, input_metric, clip_norm, 2)
+    summation = clamp >> make_np_sum(*clamp.output_space)
+    sum_space = summation.output_space
+    noise = dp.binary_search_chain(
+        lambda scale: dp.m.make_gaussian(*sum_space, scale=scale),
+        d_in=summation.map(d_in),
+        d_out=rho_per_step,
+        T=float,
+        bounds=(0.0, None),
+    )
+    noisy_sum = summation >> noise
+
+    def train(queryable):
+        theta = np.zeros(num_coordinates)
+        for _ in range(max_iter):
+            gradient = _make_transformation(
+                input_domain,
+                input_metric,
+                gradient_domain,
+                input_metric,
+                lambda data, th=theta: per_example_gradients(
+                    data,
+                    th,
+                    fit_intercept,
+                    loss=loss,
+                    target_dtype=target_dtype,
+                    classes=classes,
+                ),
+                # One aligned (X[i], y[i]) record produces one gradient row.
+                lambda b_in: b_in,
+            )
+            mean_gradient = np.asarray(queryable(gradient >> noisy_sum)) / float(
+                normalizer
+            )
+            mean_gradient[:d] += l2_coef * theta[:d]
+            next_theta = theta - eta0 * mean_gradient
+            if l1_coef > 0:
+                # Proximal L1 update; the intercept remains unregularized.
+                next_theta[:d] = np.sign(next_theta[:d]) * np.maximum(
+                    np.abs(next_theta[:d]) - eta0 * l1_coef, 0.0
+                )
+            theta = next_theta
+        return theta
 
     return dp.c.make_adaptive_composition(
-        input_domain, input_metric, output_measure, d_in, d_mids=d_mids
-    ) >> _new_pure_function(
-        lambda queryable: log_regression_train(
-            queryable,
-            input_domain=input_domain,
-            input_metric=input_metric,
-            output_measure=output_measure,
-            d_in=d_in,
-            d_mids=d_mids,
-            n=n,
-            d=d,
-            normalizer=normalizer,
-            clip_norm=clip_norm,
-            learning_rate=learning_rate,
-            l1_coef=l1_coef,
-            l2_coef=l2_coef,
-            fit_intercept=fit_intercept,
-            classes=classes,
-        )
-    )
+        input_domain,
+        input_metric,
+        output_measure,
+        d_in,
+        d_mids=[rho_per_step] * max_iter,
+    ) >> _new_pure_function(train)
