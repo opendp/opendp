@@ -26,11 +26,11 @@ from opendp.extras.numpy import array2_domain
 from opendp.metrics import symmetric_distance
 from opendp.mod import Measure
 
-from opendp.extras.sklearn.linear_model._logistic_regression import (
-    LogisticRegression,
+from opendp.extras.sklearn.linear_model._sgd_classifier import (
+    SGDClassifier,
 )
 
-__all__ = ["LinearRegression", "LogisticRegression"]
+__all__ = ["LinearRegression", "SGDClassifier"]
 
 
 class LinearRegression:
