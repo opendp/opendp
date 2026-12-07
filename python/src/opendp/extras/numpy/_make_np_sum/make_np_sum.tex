@@ -3,105 +3,118 @@
 
 \title{\texttt{fn make\_np\_sum}}
 \author{Michael Shoemate}
+
 \begin{document}
-
 \maketitle
-
 \idealizedNumerics
 \contrib
 
-Proves soundness of \texttt{make\_np\_sum} in \asOfCommit{__init__.py}{f5bb719}.
-
-\texttt{make\_np\_sum} accepts an \texttt{input\_domain} and \texttt{input\_metric},
-and returns a stable Transformation that computes the vector-valued sum with bounded $L_p$ sensitivity.
-
 \section{Hoare Triple}
-
 \subsection*{Preconditions}
-None
-
-\subsection*{Pseudocode}
-\lstinputlisting[language=Python,escapechar=|,firstline=9,lastline=69]{./__init__.py}
+None.
 
 \subsection*{Postcondition}
-
 \begin{theorem}
-\validTransformation{\texttt{(input\_domain, input\_metric)}}{\\ \texttt{make\_np\_sum}}
+    \validTransformation{\texttt{(input\_domain, input\_metric)}}{\\ \texttt{make\_np\_sum}}
 \end{theorem}
 
 \begin{proof}
 Let $x$ and $x'$ be arbitrary members of \texttt{input\_domain}.
-By \ref{domain-check}, \texttt{input\_domain} is an \texttt{NPArray2Domain},
-and by \ref{metric-check}, \texttt{input\_metric} is \texttt{SymmetricDistance}.
-Let $R$ denote \texttt{input\_domain.descriptor.norm},
-and let $O$ denote \texttt{input\_domain.descriptor.origin}.
-By \ref{columns-check}, $x$ and $x'$ have the same fixed number of columns.
-By \ref{norm-check}, $R$ is defined, and by \ref{p-check}, the output metric is the $L^p$ metric with $p \in \{1, 2\}$.
-Because this proof is under \texttt{idealized-numerics}, we ignore machine arithmetic issues such as overflow and treat vector addition as associative and commutative.
+The constructor requires an \texttt{NPArray2Domain} and \texttt{SymmetricDistance}.
+Let $R$ denote the domain's radius, $O$ its origin, and $p\in\{1,2\}$ its norm order.
+The constructor requires a fixed number of columns and either a known size or
+a public upper bound \texttt{max\_size} on the number of rows.
+Let $n$ denote that size or upper bound.
+Under idealized domain membership, every row $v$ satisfies $\norm{v-O}_p\le R$.
+Write $s(x)$ for the exact vector of row sums and $\widehat{s}(x)$ for the computed vector.
 
-\textbf{Data-independent runtime errors.}
-All runtime checks in \texttt{make\_np\_sum} occur before the transformation is returned.
-For any member of \texttt{input\_domain}, the function on line \ref{function} applies \texttt{sum(axis=0)} to a 2-dimensional numpy array, which is defined for every such input.
-Therefore, for every pair $x, x' \in \texttt{input\_domain}$, neither $\texttt{invoke}(x)$ nor $\texttt{invoke}(x')$ raises a runtime error.
-
-\textbf{Appropriate output domain.}
-Each member of \texttt{input\_domain} is a 2-dimensional numpy array whose entries have type \texttt{input\_domain.descriptor.T} and do not contain NaNs.
-Applying \texttt{sum(axis=0)} removes axis zero and returns a 1-dimensional numpy array of the same atomic type.
-Under idealized numerics, summing non-NaN values yields non-NaN values.
-Hence $\function(x)$ is a member of \texttt{output\_domain}.
-
-\textbf{Stability guarantee.}
-Fix any $\din$ and $\dout$ such that $x$ and $x'$ are \din-close under \texttt{input\_metric} and $\texttt{stability\_map}(\din) = \dout$.
-Let $M$ and $M'$ be the multisets of rows in $x$ and $x'$.
-Let $C = M \cap M'$, $A = M \setminus C$, and $B = M' \setminus C$.
-Since addition is commutative, all rows in $C$ cancel, so
+For every row $v$,
 \[
-    \function(x) - \function(x') = \sum_{a \in A} a - \sum_{b \in B} b.
+    \norm{v}_p\le\norm{v-O}_p+\norm{O}_p\le R+\norm{O}_p\le U,
+\]
+where $U=\texttt{row\_bound}$.
+For $p=1$, the code computes the norm of the origin exactly using rational arithmetic.
+For $p=2$, each absolute coordinate is rounded upward to binary64,
+and \texttt{hypot} has error less than one ulp.
+Rounding its nonzero result to the next larger float therefore gives
+an upper bound on the Euclidean norm; a zero result implies all the rounded coordinates are zero.
+The radius is then added exactly as a rational.
+
+\textbf{Stability of the exact sum.}
+Fix any $\din$ and $\dout$ such that $x$ and $x'$ are $\din$-close under
+\texttt{input\_metric} and $\texttt{stability\_map}(\din)=\dout$.
+Let $M$ and $M'$ be the multisets of rows in $x$ and $x'$.
+Let $C=M\cap M'$, $A=M\setminus C$, and $B=M'\setminus C$.
+Since exact addition is commutative, all rows in $C$ cancel, so
+\[
+    s(x)-s(x')=\sum_{a\in A}a-\sum_{b\in B}b.
 \]
 By the definition of \texttt{SymmetricDistance},
 \[
-    |A| + |B| = d_{Sym}(x, x') \le \din.
+    |A|+|B|=d_{Sym}(x,x')\le\din.
 \]
-
-Now consider two cases.
 
 \textbf{Case 1: Known size.}
-If \texttt{input\_domain.descriptor.size} is known, then $x$ and $x'$ have the same number of rows, so $|A| = |B|$.
-Let $m = |A| = |B|$.
-Then $2m \le \din$, so $m \le \lfloor \din / 2 \rfloor$.
-Enumerate $A = \{a_1, \ldots, a_m\}$ and $B = \{b_1, \ldots, b_m\}$.
+If the domain size is known, then $x$ and $x'$ have the same number of rows,
+so $|A|=|B|$.
+Let $m=|A|=|B|$. Then $2m\le\din$, so $m\le\lfloor\din/2\rfloor$.
+Enumerate $A=\{a_1,\ldots,a_m\}$ and $B=\{b_1,\ldots,b_m\}$.
 Since every row lies in the $L^p$ ball of radius $R$ centered at $O$,
 \begin{align*}
-    \norm{\function(x) - \function(x')}_p
-    &= \norm{\sum_{i = 1}^{m} (a_i - b_i)}_p \\
-    &\le \sum_{i = 1}^{m} \norm{a_i - b_i}_p && \text{by triangle inequality} \\
-    &\le \sum_{i = 1}^{m} \left(\norm{a_i - O}_p + \norm{b_i - O}_p\right) \\
-    &\le \sum_{i = 1}^{m} 2R \\
-    &= 2mR \\
-    &\le 2 \lfloor \din / 2 \rfloor R.
+    \norm{s(x)-s(x')}_p
+    &=\norm{\sum_{i=1}^m(a_i-b_i)}_p\\
+    &\le\sum_{i=1}^m\norm{a_i-b_i}_p\\
+    &\le\sum_{i=1}^m\left(\norm{a_i-O}_p+\norm{b_i-O}_p\right)\\
+    &\le 2mR\\
+    &\le 2\lfloor\din/2\rfloor R.
 \end{align*}
-This is exactly the known-size stability map returned by \texttt{make\_np\_sum}.
 
 \textbf{Case 2: Unknown size.}
-If \texttt{input\_domain.descriptor.size} is unknown, then \texttt{make\_np\_sum} sets
-\[
-    \texttt{stability\_map}(\din) = \din \cdot (R + \norm{O}_p).
-\]
-For every row $v$ in either $A$ or $B$,
-\[
-    \norm{v}_p \le \norm{v - O}_p + \norm{O}_p \le R + \norm{O}_p.
-\]
-Therefore,
+Consequently,
 \begin{align*}
-    \norm{\function(x) - \function(x')}_p
-    &= \norm{\sum_{a \in A} a - \sum_{b \in B} b}_p \\
-    &\le \sum_{a \in A} \norm{a}_p + \sum_{b \in B} \norm{b}_p && \text{by triangle inequality} \\
-    &\le (|A| + |B|)(R + \norm{O}_p) \\
-    &\le \din (R + \norm{O}_p).
+    \norm{s(x)-s(x')}_p
+    &=\norm{\sum_{a\in A}a-\sum_{b\in B}b}_p\\
+    &\le\sum_{a\in A}\norm{a}_p+\sum_{b\in B}\norm{b}_p\\
+    &\le (|A|+|B|)U\\
+    &\le\din U.
 \end{align*}
-This is exactly the unknown-size stability map returned by \texttt{make\_np\_sum}.
+In both cases, \texttt{ideal\_sensitivity} rounds the derived bound upward to binary64.
 
-In both cases, $\function(x)$ and $\function(x')$ are $\dout$-close under \texttt{output\_metric}.
+\textbf{Floating-point summation.}
+For floating-point input, conversion to binary64 is exact and NumPy binary64
+addition uses round-to-nearest with gradual underflow.
+Each level of \texttt{\_pairwise\_sum} reduces $k$ rows to $\lceil k/2\rceil$,
+so the addition depth is at most $\lceil\log_2\max(1,n)\rceil$.
+For the coordinatewise absolute sum $a(x)=\sum_i|x_i|$,
+\[
+    \norm{a(x)}_\infty\le\norm{a(x)}_p
+    \le\sum_i\norm{x_i}_p\le nU\le\texttt{magnitude}.
+\]
+The same holds for $x'$.
+By the postcondition of \texttt{float\_sum\_sensitivity}, the construction-time
+check ensures finite intermediate results, and the stability map bounds
+the distance between the computed sums, including for permutations at distance zero.
+
+\textbf{Integer summation.}
+For integer input, the constructor requires $nU\le L$, where $L$ is the
+maximum value of the promoted output type.
+Every partial sum over a subset $I$ of rows satisfies
+\[
+    \norm{\sum_{i\in I}x_i}_\infty\le\sum_{i\in I}\norm{x_i}_p\le nU\le L.
+\]
+Unsigned partial sums are also nonnegative.
+All integer additions are therefore exact, and \texttt{ideal\_sensitivity} suffices.
+
+\textbf{Appropriate output domain and data-independent runtime errors.}
+The input type and column count are checked at construction.
+Conversion of floating-point leaves to binary64 is exact, and integer leaves
+are representable in their promoted integer type.
+The reduction removes the row axis and returns a vector of the declared atomic type,
+including a zero vector when there are no rows.
+The overflow arguments above apply to every member of the input domain,
+so neither reduction has a data-dependent numerical error or produces NaNs.
+Thus $\widehat{s}(x)$ belongs to the output domain, and
+$\norm{\widehat{s}(x)-\widehat{s}(x')}_p\le\dout$.
 \end{proof}
 
 \end{document}

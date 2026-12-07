@@ -22,7 +22,8 @@ class LogisticRegression(
     Uses full-batch noisy gradient descent with per-record L2 clipping and Gaussian noise,
     with proximal updates for L1 regularization.
     Classes are public; records with unknown target labels contribute zero gradients.
-    Unsized inputs require a public ``reference_size``.
+    The learning rate is divided by the known row count or, for unsized inputs,
+    the feature domain's public ``max_size``.
 
     :param classes: Two distinct public string or discrete numeric labels, in any order.
     :param alpha: finite, nonnegative regularization strength for the summed loss;
@@ -34,9 +35,6 @@ class LogisticRegression(
         across exactly this many steps, without early stopping
     :param learning_rate: finite positive step size before division by the normalizer
     :param clip_norm: finite positive per-record L2 gradient bound
-    :param reference_size: public finite positive integer normalizer, defaulting to
-        the known domain size. Required for unsized inputs; need not equal their
-        actual size. Changes step size, not the objective or privacy calibration.
     """
 
     def __init__(
@@ -49,7 +47,6 @@ class LogisticRegression(
         max_iter=100,
         learning_rate=0.1,
         clip_norm=1.0,
-        reference_size: int | None = None,
     ):
         self.classes = classes
         self.alpha = alpha
@@ -58,7 +55,6 @@ class LogisticRegression(
         self.max_iter = max_iter
         self.learning_rate = learning_rate
         self.clip_norm = clip_norm
-        self.reference_size = reference_size
 
     def make_measurement(self, input_domain, input_metric, output_measure, d_in, d_out):
         return _make_private_logistic_regression(
@@ -73,7 +69,6 @@ class LogisticRegression(
             clip_norm=self.clip_norm,
             alpha=self.alpha,
             l1_ratio=self.l1_ratio,
-            reference_size=self.reference_size,
             classes=self.classes,
         )
 
@@ -116,4 +111,10 @@ class LogisticRegression(
         else:
             raise ValueError(f"Method {method!r} does not support rowwise inference")
 
-        return array2_domain(T=dtype, num_columns=num_columns, size=x.size, nan=False)
+        return array2_domain(
+            T=dtype,
+            num_columns=num_columns,
+            size=x.size,
+            max_size=x.max_size,
+            nan=False,
+        )

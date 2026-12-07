@@ -1,4 +1,3 @@
-from dataclasses import asdict
 from numbers import Integral, Real
 
 from opendp.extras._utilities import to_then
@@ -109,18 +108,12 @@ def make_np_clamp(
                 _rows_within_norm(candidate - origin, norm, p), candidate, origin
             )
 
-    kwargs = asdict(input_domain.descriptor) | {
-        "norm": norm,
-        "p": p,
-        "origin": origin,
-        "nan": False,
-        "T": dp.f64,
-        "cardinalities": None,
-    }
     return _make_transformation(
         input_domain,
         input_metric,
-        dp.numpy.array2_domain(**kwargs),
+        input_domain.replace(
+            norm=norm, p=p, origin=origin, nan=False, T=dp.f64, cardinalities=None
+        ),
         input_metric,
         _function,
         lambda d_in: d_in,

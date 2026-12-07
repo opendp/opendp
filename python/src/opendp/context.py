@@ -147,6 +147,18 @@ def register(
         constructors[name] = constructor, False
 
 
+def _resolve_domain(
+    data: Any, domain: Domain | Callable[[Domain], Domain] | None
+) -> Domain:
+    if domain is None:
+        return domain_of(data, infer=True)
+    if not isinstance(domain, Domain) and callable(domain):
+        domain = domain(domain_of(data, infer=True))
+    if not isinstance(domain, Domain):
+        raise TypeError("domain must be a Domain or a callable returning a Domain")
+    return domain
+
+
 def space_of(T, M=None, infer: bool = False) -> tuple[Domain, Metric]:
     """A shorthand for building a metric space.
 
@@ -518,13 +530,14 @@ class Context(object):
         privacy_loss: tuple[Measure, Any],
         split_evenly_over: Optional[int] = None,
         split_by_weights: Optional[Sequence[float]] = None,
-        domain: Optional[Domain] = None,
+        domain: Domain | Callable[[Domain], Domain] | None = None,
         margins: Optional[Sequence[Margin]] = None,
     ) -> "Context":
         """Constructs a new context containing a sequential compositor with the given weights.
 
         If the domain is not specified, it will be inferred from the data.
-        This makes the assumption that the structure of the data is public information.
+        A callable may supplement the inferred domain with public information.
+        Inference assumes that the structure of the data is public information.
 
         For fixed-size data, contribution bounds must be even because a replacement
         requires both a removal and an insertion. For one replacement, use
@@ -540,10 +553,9 @@ class Context(object):
         :param privacy_loss: The privacy loss of the compositor.
         :param split_evenly_over: The number of parts to evenly distribute the privacy loss.
         :param split_by_weights: A list of weights for each intermediate privacy loss.
-        :param domain: The domain of the data.
+        :param domain: The domain of the data, or a callable applied to the inferred domain.
         :param margins: Descriptors for grouped data."""
-        if domain is None:
-            domain = domain_of(data, infer=True)
+        domain = _resolve_domain(data, domain)
 
         if margins:
             for margin in margins:

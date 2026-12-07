@@ -10,7 +10,7 @@ instances of :py:class:`opendp.mod.Domain` are either inputs or outputs for func
 from __future__ import annotations
 import ctypes
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, fields
 from typing import (
     Any,
     Literal,
@@ -810,6 +810,16 @@ class Domain(ctypes.POINTER(AnyDomain)):  # type: ignore[misc]
     # for documentation see https://docs.python.org/3/library/ctypes.html#ctypes._Pointer._type_
     _type_ = AnyDomain
 
+    def replace(self, **kwargs: Any) -> Domain:
+        """Construct a new domain with the specified constructor arguments replaced.
+
+        Unspecified arguments are preserved. The result may restrict or relax
+        membership. Only supply public information about sensitive data.
+
+        :raises NotImplementedError: if replacement is unsupported by this domain
+        """
+        raise NotImplementedError("This domain does not support replacement")
+
     def member(self, val) -> bool:
         """
         Check if ``val`` is a member of the domain.
@@ -1030,6 +1040,14 @@ class ExtrinsicDomain(Domain):
     """A user-defined domain."""
 
     _type_ = AnyDomain
+
+    def replace(self, **kwargs: Any) -> Domain:
+        desc = self.descriptor
+        constructor = getattr(desc, "_constructor", None)
+        if constructor is None:
+            return super().replace(**kwargs)
+        params = {field.name: getattr(desc, field.name) for field in fields(desc)}
+        return constructor(**(params | kwargs))
 
     @property
     def descriptor(self) -> Any:

@@ -93,7 +93,11 @@ def log_regression_train(
             input_domain,
             input_metric,
             dp.numpy.array2_domain(
-                num_columns=num_coordinates, size=n, nan=False, T=float
+                num_columns=num_coordinates,
+                size=n,
+                max_size=normalizer,
+                nan=False,
+                T=float,
             ),
             dp.symmetric_distance(),
             lambda data, th=theta: per_example_gradients(
@@ -145,7 +149,6 @@ def make_private_logistic_regression(
     alpha: float = 1.0,
     l1_ratio: float = 0.0,
     fit_intercept: bool = True,
-    reference_size: int | None = None,
     classes=(0, 1),
 ) -> Measurement:
     """Construct a measurement releasing logistic weights and an optional intercept.
@@ -181,21 +184,11 @@ def make_private_logistic_regression(
     d = x_desc.num_columns
     if d is None or d < 1:
         raise ValueError("X_domain must specify a positive num_columns")
-    normalizer = reference_size if reference_size is not None else n
-    if normalizer is None:
-        raise ValueError("reference_size is required for unsized domains")
-    if (
-        isinstance(normalizer, bool)
-        or not isinstance(normalizer, Integral)
-        or normalizer <= 0
-    ):
-        raise ValueError("reference_size must be a finite positive integer")
-    try:
-        finite = math.isfinite(normalizer)
-    except OverflowError:
-        finite = False
-    if not finite:
-        raise ValueError("reference_size must be a finite positive integer")
+    normalizer = n if n is not None else x_desc.max_size
+    if normalizer is None or normalizer <= 0:
+        raise ValueError("X_domain must specify a positive size or max_size")
+    # Reject public bounds that cannot be converted to the arithmetic type.
+    float(normalizer)
 
     if input_metric != dp.symmetric_distance():  # |\label{metric-check}|
         raise ValueError(

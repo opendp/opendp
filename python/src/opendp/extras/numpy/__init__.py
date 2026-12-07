@@ -71,6 +71,7 @@ def array2_domain(
     p: Literal[1, 2, None] = None,
     origin=None,
     size: int | None = None,
+    max_size: int | None = None,
     num_columns: int | None = None,
     nan: Optional[bool] = None,
     cardinalities: list[int] | numpy.ndarray | None = None,
@@ -81,7 +82,8 @@ def array2_domain(
     :param norm: each row in x is bounded by the norm
     :param p: designates L`p` norm
     :param origin: center of the norm region. Assumed to be at zero
-    :param size: number of rows in data
+    :param size: exact number of rows in data
+    :param max_size: public upper bound on the number of rows, if known
     :param num_columns: number of columns in the data
     :param nan: whether NaN values are allowed
     :param cardinalities: cardinalities of the categorical columns
@@ -138,6 +140,11 @@ def array2_domain(
         raise ValueError("origin must be a scalar, ndarray or None")
 
     _check_nonnegative_int(size, "size")
+    _check_nonnegative_int(max_size, "max_size")
+    if size is not None:
+        if max_size is not None and size > max_size:
+            raise ValueError("size must not exceed max_size")
+        max_size = None
     _check_nonnegative_int(num_columns, "num_columns")
 
     if isinstance(cardinalities, list):
@@ -190,6 +197,8 @@ def array2_domain(
             raise TypeError(f"must have data of type {T}, got {T_actual}")
         if x.ndim != 2:
             raise ValueError("must be a 2-dimensional array")
+        if max_size is not None and len(x) > max_size:
+            raise ValueError(f"must have at most {max_size} rows")
         if num_columns is not None and x.shape[1] != num_columns:
             raise ValueError(f"must have {num_columns} columns")
 
@@ -221,6 +230,7 @@ def array2_domain(
         norm=norm,
         p=p,
         size=size,
+        max_size=max_size,
         num_columns=num_columns,
         nan=nan,
         cardinalities=cardinalities,
@@ -232,6 +242,8 @@ def array2_domain(
 
 @dataclass(kw_only=True, frozen=True)
 class NPArray2Domain:
+    _constructor = staticmethod(array2_domain)
+
     origin: numpy.ndarray | None
     """center of the norm region"""
     norm: float | None
@@ -240,6 +252,8 @@ class NPArray2Domain:
     """designates L`p` norm"""
     size: int | None
     """number of rows in data"""
+    max_size: int | None
+    """public upper bound on rows when size is unknown"""
     num_columns: int | None
     """number of columns in the data"""
     nan: bool

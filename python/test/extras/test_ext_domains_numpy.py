@@ -70,6 +70,48 @@ def test_array2_domain_member():
     assert empty_domain.member(np.zeros((0, 2)))
 
 
+def test_array2_domain_max_size():
+    assert dp.numpy.array2_domain(T=float).descriptor.max_size is None
+    assert dp.numpy.array2_domain(
+        T=float, size=2, max_size=3
+    ) == dp.numpy.array2_domain(T=float, size=2)
+    with pytest.raises(ValueError, match="size must not exceed max_size"):
+        dp.numpy.array2_domain(T=float, size=3, max_size=2)
+    data = np.zeros((2, 1))
+    original = dp.domain_of(data, infer=True)
+    domain = original.replace(max_size=2)
+    assert original.descriptor.max_size is None
+    assert domain == dp.numpy.array2_domain(T=float, num_columns=1, max_size=2)
+    assert domain.member(data)
+    with pytest.warns(match="must have at most 2 rows"):
+        assert not domain.member(np.zeros((3, 1)))
+    assert original.member(np.zeros((3, 1)))
+    with pytest.raises(ValueError, match="size must not exceed max_size"):
+        domain.replace(size=3)
+
+    context = dp.Context.compositor(
+        data,
+        dp.unit_of(contributions=1),
+        dp.loss_of(rho=1.0),
+        domain=lambda d: d.replace(max_size=2),
+    )
+    assert context.accountant.input_domain == domain
+    with pytest.raises(TypeError, match="callable returning a Domain"):
+        dp.Context.compositor(
+            data,
+            dp.unit_of(contributions=1),
+            dp.loss_of(rho=1.0),
+            domain=lambda d: d.descriptor,  # type: ignore[arg-type]
+        )
+
+    for unsupported in (
+        dp.vector_domain(dp.atom_domain(T=float)),
+        arrayd_domain(shape=(2, 1), T=float),
+    ):
+        with pytest.raises(NotImplementedError, match="does not support replacement"):
+            unsupported.replace(size=2)
+
+
 def test_array2_domain_cardinalities():
     with pytest.raises(ValueError, match="cardinalities ndim"):
         dp.numpy.array2_domain(cardinalities=np.array(2), T=int)
