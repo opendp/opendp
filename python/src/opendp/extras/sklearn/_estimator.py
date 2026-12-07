@@ -1,9 +1,9 @@
 """Shared standalone fitting for OpenDP sklearn estimators."""
 
 from abc import ABC, abstractmethod
-from typing import Any, TypeVar
+from typing import Any, Callable, TypeVar
 
-from opendp.context import _cast_measure, domain_of
+from opendp.context import _cast_measure, _resolve_domain
 from sklearn.utils.metaestimators import available_if
 
 from opendp.extras.sklearn._domains import SklearnFit
@@ -46,7 +46,7 @@ class MeasurementMixin(ABC):
         *,
         privacy_unit: tuple[Metric, Any],
         privacy_loss: tuple[Measure, Any],
-        domain: Domain | None = None,
+        domain: Domain | Callable[[Domain], Domain] | None = None,
     ) -> _EstimatorT:
         """Fit private data, mutating and returning self.
 
@@ -54,11 +54,11 @@ class MeasurementMixin(ABC):
 
         ``domain`` should be constructed with ``sklearn_fit_domain(...)``.
         Otherwise, dtypes and feature count are inferred from the data.
+        A callable may supplement the inferred domain with public information.
         Context's ``query.sklearn(model).release()`` instead returns a fitted clone.
         """
         data = SklearnFit(X, y=y)
-        if domain is None:
-            domain = domain_of(data, infer=True)
+        domain = _resolve_domain(data, domain)
 
         input_metric, d_in = privacy_unit
         output_measure, d_out = privacy_loss

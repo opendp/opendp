@@ -15,7 +15,7 @@ See also our :ref:`tutorial on diffentially private PCA <dp-pca>`.
 
 from __future__ import annotations
 from typing import Optional, TYPE_CHECKING, Sequence
-from dataclasses import dataclass, asdict, astuple
+from dataclasses import dataclass, astuple
 from opendp.extras.numpy import then_np_clamp
 from opendp.context import register
 from opendp.extras._utilities import to_then
@@ -432,11 +432,10 @@ def _make_center(input_domain, input_metric):
 
     input_desc = input_domain.descriptor
 
-    kwargs = asdict(input_desc) | {"origin": np.zeros(input_desc.num_columns)}
     return _make_transformation(
         input_domain,
         input_metric,
-        dp.numpy.array2_domain(**kwargs),
+        input_domain.replace(origin=np.zeros(input_desc.num_columns)),
         input_metric,
         lambda arg: arg - input_desc.origin,
         lambda d_in: d_in,

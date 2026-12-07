@@ -27,7 +27,9 @@ def expit():
 
 def _domain(size=None, y_size=None, **features):
     return dp.sklearn.sklearn_fit_domain(
-        dp.numpy.array2_domain(**(dict(T=float, num_columns=2, size=size) | features)),
+        dp.numpy.array2_domain(
+            **(dict(T=float, num_columns=2, size=size, max_size=1000) | features)
+        ),
         dp.vector_domain(dp.atom_domain(T=float), size=y_size),
     )
 
@@ -102,10 +104,12 @@ def test_nonfinite_gradients_and_fitting(model_type, fit_intercept):
         )
     assert np.isfinite(gradients).all()
     np.testing.assert_array_equal(gradients[3:], np.zeros((2, 2 + int(fit_intercept))))
-    model = model_type(
-        classes=(0, 1), reference_size=11, max_iter=2, fit_intercept=fit_intercept
-    ).fit(
-        X, y, privacy_unit=dp.unit_of(contributions=1), privacy_loss=dp.loss_of(rho=1.0)
+    model = model_type(classes=(0, 1), max_iter=2, fit_intercept=fit_intercept).fit(
+        X,
+        y,
+        domain=_domain(max_size=11),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=1.0),
     )
     assert np.isfinite(model.coef_).all() and np.isfinite(model.intercept_).all()
     with np.errstate(all="raise"):
@@ -114,12 +118,12 @@ def test_nonfinite_gradients_and_fitting(model_type, fit_intercept):
 
 @pytest.mark.parametrize("fit_intercept", [True, False])
 @pytest.mark.parametrize(
-    "x_size, y_size, reference_size, learning_rate, alpha, l1_ratio, clip_norm",
+    "x_size, y_size, learning_rate, alpha, l1_ratio, clip_norm",
     [
-        (3, None, None, 0.3, 0, 0, 10),
-        (3, 3, 6, Fraction(3, 5), 2, 0, 10),
-        (None, 3, None, 0.3, 0.75, 1, 10),
-        (None, None, 6, 0.6, 0.75, 0.5, 0.5),
+        (3, None, 0.3, 0, 0, 10),
+        (3, 3, Fraction(3, 10), 2, 0, 10),
+        (None, 3, 0.3, 0.75, 1, 10),
+        (None, None, 0.6, 0.75, 0.5, 0.5),
     ],
 )
 def test_updates_and_privacy_map(
@@ -127,7 +131,6 @@ def test_updates_and_privacy_map(
     expit,
     x_size,
     y_size,
-    reference_size,
     learning_rate,
     alpha,
     l1_ratio,
@@ -141,6 +144,7 @@ def test_updates_and_privacy_map(
     domain = _domain(
         x_size,
         y_size,
+        max_size=6,
         norm=3,
         p=2,
         cardinalities=[2, 3],
@@ -153,7 +157,6 @@ def test_updates_and_privacy_map(
         clip_norm=clip_norm,
         alpha=alpha,
         l1_ratio=l1_ratio,
-        reference_size=reference_size,
     )
     d_in = 1 if x_size is None and y_size is None else 2
     measurement = _make(model, domain, d_in, rho=1e12)
@@ -186,11 +189,11 @@ def test_unsized_empty_fit_has_noise(model_type, fit_intercept):
     from sklearn.base import clone
 
     X, y = np.empty((0, 2)), np.empty(0)
-    model = model_type(
-        classes=(0, 1), reference_size=11, max_iter=2, fit_intercept=fit_intercept
-    )
+    model = model_type(classes=(0, 1), max_iter=2, fit_intercept=fit_intercept)
     kwargs = dict(
-        privacy_unit=dp.unit_of(contributions=1), privacy_loss=dp.loss_of(rho=1.0)
+        domain=_domain(max_size=11),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=1.0),
     )
     first = model.fit(X, y, **kwargs)
     second = clone(model).fit(X, y, **kwargs)
@@ -212,7 +215,6 @@ def test_constructor_signature_and_cloning(model_type):
         max_iter=100,
         learning_rate=0.1,
         clip_norm=1.0,
-        reference_size=None,
     )
     parameters = inspect.signature(model_type).parameters
     assert list(parameters) == list(defaults)
@@ -271,10 +273,10 @@ def test_exact_steps_and_released_coordinates(
     assert released.shape == (dimension,)
 
 
-def test_unsized_requires_reference_size():
-    with pytest.raises(ValueError, match="reference_size is required"):
+def test_unsized_requires_max_size():
+    with pytest.raises(ValueError, match="positive size or max_size"):
         make_private_logistic_regression(
-            _domain(),
+            _domain(max_size=None),
             dp.symmetric_distance(),
             dp.zero_concentrated_divergence(),
             1,
@@ -331,7 +333,6 @@ def test_nonatomic_target_validation(model_type, monkeypatch):
     [
         ("alpha", [-1, float("nan"), float("inf")]),
         ("l1_ratio", [-0.1, 1.1, float("nan"), float("inf")]),
-        ("reference_size", [0, -1, 1.5, True, float("nan"), float("inf"), 10**1000]),
         ("max_iter", [0, 1.5, True, float("inf")]),
         ("learning_rate", [0, float("nan"), float("inf"), "0.1", 10**1000]),
         ("clip_norm", [-1, float("nan"), float("inf"), None, 10**1000]),
@@ -355,12 +356,15 @@ def test_fitting_routes(model_type, data, route, as_list, fit_intercept):
         classes=(0, 1),
         max_iter=3,
         fit_intercept=fit_intercept,
-        reference_size=37 if route == "standalone" else None,
     )
     if route == "standalone":
         fitted = model.fit(
             data.X,
             data.y.astype(int).tolist() if as_list else data.y.astype(bool),
+            domain=dp.sklearn.sklearn_fit_domain(
+                dp.numpy.array2_domain(T=float, num_columns=2, max_size=1000),
+                dp.vector_domain(dp.atom_domain(T=int if as_list else bool)),
+            ),
             privacy_unit=dp.unit_of(contributions=1),
             privacy_loss=dp.loss_of(rho=1.0),
         )
@@ -426,10 +430,10 @@ def test_public_classes(model_type):
     np.testing.assert_array_equal(gradients, [[-0.5] * 3, [0.5] * 3, [0.0] * 3])
 
     domain = dp.sklearn.sklearn_fit_domain(
-        dp.numpy.array2_domain(T=float, num_columns=2),
+        dp.numpy.array2_domain(T=float, num_columns=2, max_size=3),
         dp.vector_domain(dp.atom_domain(T=str)),
     )
-    model = model_type(classes=classes[::-1], reference_size=3, max_iter=1)
+    model = model_type(classes=classes[::-1], max_iter=1)
     for invalid in (
         [],
         ("same", "same"),
@@ -439,7 +443,7 @@ def test_public_classes(model_type):
         (np.uint64(2**63 + 1), np.int64(-1)),
     ):
         with pytest.raises(ValueError, match="classes"):
-            _make(model_type(classes=invalid, reference_size=3), _domain(), d_in=1)
+            _make(model_type(classes=invalid), _domain(), d_in=1)
     model.fit(
         X,
         y,
