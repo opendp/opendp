@@ -1,0 +1,103 @@
+\documentclass{article}
+\input{../../../../../../rust/src/lib.sty}
+
+\title{\texttt{fn \_make\_l1\_score}}
+\author{\MichaelShoemateAuthor}
+
+\begin{document}
+\maketitle
+\contrib
+
+\section{Hoare Triple}
+\subsection*{Precondition}
+\subsubsection*{Caller-verified}
+\begin{itemize}
+    \item \texttt{domain} is an \texttt{NPArrayDDomain} descriptor
+    produced by \texttt{arrayd\_domain}.
+    \item \texttt{weight} is a finite, positive binary64 number.
+\end{itemize}
+
+\subsection*{Postcondition}
+\begin{theorem}
+    The constructor raises an error or returns a pair
+    $(\texttt{score},\texttt{stability})$, where:
+    \begin{itemize}
+        \item \texttt{score} maps \texttt{i32} NumPy arrays of shape
+        \texttt{domain.shape} to finite binary64 numbers.
+        \item \texttt{stability} maps distances
+        $d=(l_0,l_1,l_\infty)$ of type \texttt{(u32,u32,u32)}
+        to nonnegative finite binary64 numbers or raises an error.
+        \item For any two such arrays $x,x'$ and distance $d$ for which
+        \texttt{stability}$(d)$ succeeds,
+        \[
+            \begin{gathered}
+                \|x-x'\|_0\le l_0,\quad
+                \|x-x'\|_1\le l_1,\quad
+                \|x-x'\|_\infty\le l_\infty\\
+                \implies
+                |\texttt{score}(x)-\texttt{score}(x')|
+                \le \texttt{stability}(d).
+            \end{gathered}
+        \]
+        Norms are taken over the flattened arrays.
+    \end{itemize}
+\end{theorem}
+
+\begin{proof}
+    Condition on successful construction.
+    Let $y$ be the flattened binary64 copy of \texttt{synthetic},
+    $m$ its length, $b$ the binary64 penalty and $w$ the weight.
+    The constructor checks the shape and finiteness of $y$,
+    the finiteness of $b$ and that \texttt{domain.T} is \texttt{i32}.
+    Integer inputs cast exactly to binary64.
+
+    Define the exact unweighted score
+    \[
+        s(x)=\sum_{i=1}^m|x_i-y_i|-b.
+    \]
+    By the reverse triangle inequality,
+    $|s(x)-s(x')|\le\|x-x'\|_1$.
+
+    Let $\widehat s(x)$ be the computed unweighted score.
+    NumPy and Python use round-to-nearest binary64 with gradual underflow.
+    By sign symmetry of rounding, each residual subtraction followed
+    by absolute value is equivalent to adding appropriately signed
+    leaves $x_i$ and $y_i$.
+    Together with pairwise summation and penalty subtraction,
+    this gives a summation tree of depth at most
+    $\lceil\log_2 m\rceil+2$ and absolute leaf sum bounded by
+    \[
+        B=\texttt{magnitude}
+        \ge m(2^{31}+\|y\|_\infty)+|b|.
+    \]
+    By the postcondition of \texttt{sum\_error} and the call to
+    \texttt{\_float\_sum\_sensitivity} with zero exact sensitivity,
+    all intermediate sums are finite and the initial relaxation
+    $R$ satisfies $|\widehat s(x)-s(x)|\le R/2$.
+
+    Since $|s(x)|\le B$, the exact product $w\widehat s(x)$
+    is bounded in magnitude by
+    \[
+        M=\texttt{weighted\_bound}\ge w(B+R/2).
+    \]
+    The constructor ensures $M$ is finite, so multiplication cannot
+    overflow. Rounding contributes at most $\operatorname{ulp}(M)/2$
+    absolute error per score, including in the subnormal range.
+    If $w=1$, multiplication is exact.
+    Thus the total multiplication error for a pair of scores
+    is bounded by $r=\texttt{rounding}$.
+
+    By the postcondition of \texttt{\_l01inf\_to\_lp},
+    $a=\texttt{sensitivity}\ge\|x-x'\|_1$.
+    If $a=0$, the arrays have identical entries and scores.
+    Otherwise,
+    \begin{align*}
+        |\texttt{score}(x)-\texttt{score}(x')|
+        &\le w|\widehat s(x)-\widehat s(x')|+r\\
+        &\le w(a+R)+r\\
+        &\le \texttt{stability}(d),
+    \end{align*}
+    where the last inequality follows from exact rational arithmetic
+    and upward rounding.
+\end{proof}
+\end{document}

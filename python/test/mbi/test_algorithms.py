@@ -275,60 +275,94 @@ def test_aim_init(kwargs, message):
         AIM(**kwargs)
 
 
-def test_mst_and_aim_scores_use_l1_sensitivity():
+def test_l1_scores_use_cellwise_l1_sensitivity():
     pytest.importorskip("mbi")
-    import mbi  # type: ignore[import-untyped,import-not-found]
-    from opendp.extras.mbi._aim import _make_aim_scores
-    from opendp.extras.mbi._mst import _make_mst_scores
+    import numpy as np
+    from types import SimpleNamespace
+    from opendp.extras.mbi._utilities._score import make_l1_scores
     from opendp.extras.mbi._utilities import typed_dict_distance, typed_dict_domain
 
     clique = ("A", "B")
-    domain = typed_dict_domain({clique: dp.numpy.arrayd_domain(shape=(9, 9), T="i32")})
+    domain = typed_dict_domain({clique: dp.numpy.arrayd_domain(shape=(2, 2), T="i32")})
     metric = typed_dict_distance(dp.l01inf_distance(dp.absolute_distance(T="i32")))
-    model = mirror_descent(mbi.Domain(clique, (9, 9)), [])
-    distance = {clique: (9, 9, 1)}
-
-    edge = ["A", "B"]
-    mst = _make_mst_scores(domain, metric, [edge], model)  # type: ignore[list-item]
-    aim = _make_aim_scores(domain, metric, [Count(clique)], {clique: 0.0}, model)
-    assert mst.map(distance) == 9.0
-    assert aim.map(distance) == 9.0
-
-    import numpy as np  # type: ignore[import-not-found]
-
-    exact = {clique: np.zeros((9, 9), dtype=np.int32)}
-    original_score = mst(exact)
-    edge[0] = "B"
-    assert mst(exact) == original_score
+    model = SimpleNamespace(
+        project=lambda by: SimpleNamespace(values=np.full((2, 2), 10.0))
+    )
+    trans = make_l1_scores(domain, metric, [Count(clique)], model)
+    exact = {clique: np.array([[16, 4], [4, 16]], dtype=np.int32)}
+    assert trans(exact) == [24.0]  # Cellwise L1, not the matrix norm (12).
+    assert 2.0 <= trans.map({clique: (2, 2, 1)}) < 2.001
 
 
-def test_aim_scores_snapshot_workload():
+@pytest.mark.parametrize(
+    "synthetic, count, penalty, weight",
+    [
+        ([2**55 + 16, 0, 0, 0], 4, 0.0, 1.0),
+        ([1, 1, 0, 0], 2, float(2**54 + 8), 1.5),
+    ],
+)
+def test_mbi_score_rounding(synthetic, count, penalty, weight):
     pytest.importorskip("mbi")
-    import mbi  # type: ignore[import-untyped,import-not-found]
-    import numpy as np  # type: ignore[import-not-found]
-    from opendp.extras.mbi._aim import _make_aim_scores
+    import numpy as np
+    from types import SimpleNamespace
+    from opendp.extras.mbi._utilities._score import make_l1_scores
     from opendp.extras.mbi._utilities import typed_dict_distance, typed_dict_domain
 
-    clique: tuple[str, ...] = ("A",)
-    queries = [Count(clique, weight=2.0)]
-    expectations = {clique: 1.0}
-    transformation = _make_aim_scores(
+    clique = ("A", "B")
+    domain = typed_dict_domain({clique: dp.numpy.arrayd_domain(shape=(2, 2), T="i32")})
+    metric = typed_dict_distance(dp.l01inf_distance(dp.absolute_distance(T="i32")))
+    model = SimpleNamespace(
+        project=lambda by: SimpleNamespace(
+            values=np.array(synthetic, dtype=np.float64).reshape(2, 2)
+        )
+    )
+    trans = make_l1_scores(
+        domain,
+        metric,
+        [Count(clique, weight=weight)],
+        model,
+        {clique: penalty},
+    )
+    exact = {clique: np.array([[count, 0], [0, 0]], dtype=np.int32)}
+    before = trans(exact)[0]
+    exact[clique][0, 0] += 1
+    observed = abs(trans(exact)[0] - before)
+    assert weight < observed <= trans.map({clique: (1, 1, 1)})
+
+
+def test_l1_scores_snapshot_workload():
+    np = pytest.importorskip("numpy")
+    from types import SimpleNamespace
+    from opendp.extras.mbi._utilities._score import make_l1_scores
+    from opendp.extras.mbi._utilities import typed_dict_distance, typed_dict_domain
+
+    clique = ("A",)
+    queries = [Count(clique, weight=1.5)]
+    penalties = {clique: 0.5}
+    synthetic = np.array([2.0, 0.0])
+    model = SimpleNamespace(project=lambda by: SimpleNamespace(values=synthetic))
+    transformation = make_l1_scores(
         typed_dict_domain({clique: dp.numpy.arrayd_domain(shape=(2,), T="i32")}),
         typed_dict_distance(dp.l01inf_distance(dp.absolute_distance(T="i32"))),
         queries,
-        expectations,
-        mirror_descent(mbi.Domain(clique, (2,)), []),
+        model,
+        penalties,
     )
-    data = {clique: np.array([1, 0], dtype=np.int32)}
+    before = {clique: np.array([1, 0], dtype=np.int32)}
+    after = {clique: np.array([2, 0], dtype=np.int32)}
     distance = {clique: (1, 1, 1)}
-    expected_score = transformation(data)
     expected_map = transformation.map(distance)
+    assert transformation(before) == [0.75]
+    assert transformation(after) == [-0.75]
+    assert transformation.map({clique: (0, 0, 0)}) == 0.0
+    assert 1.5 <= expected_map < 1.501
 
     queries[0].weight = 100.0
     queries[0].by = ("B",)
     queries.clear()
-    expectations[clique] = 1_000.0
-    assert transformation(data) == pytest.approx(expected_score)
+    penalties[clique] = 1_000.0
+    synthetic[:] = 0
+    assert transformation(before) == [0.75]
     assert transformation.map(distance) == expected_map
 
 
@@ -416,19 +450,14 @@ def test_aim_penalty_is_per_clique(monkeypatch, output_measure, ratio):
     from opendp.extras.mbi._aim import _expand_queries, _make_aim_select
     from opendp.extras.mbi._utilities import make_stable_marginals
 
-    penalties = []
-    inner = _aim._make_aim_scores
+    seen_penalties = []
+    inner = _aim.make_l1_scores
 
-    def spy(input_domain, input_metric, queries, expectations, model):
-        # test verifies the penalty is not shared by every candidate
-        penalties.append(
-            expectations
-            if isinstance(expectations, dict)
-            else {q.by: expectations for q in queries}
-        )
-        return inner(input_domain, input_metric, queries, expectations, model)
+    def spy(input_domain, input_metric, queries, model, penalties=None):
+        seen_penalties.append(penalties)
+        return inner(input_domain, input_metric, queries, model, penalties)
 
-    monkeypatch.setattr(_aim, "_make_aim_scores", spy)
+    monkeypatch.setattr(_aim, "make_l1_scores", spy)
 
     columns = ("A", "B", "C")
     # an individual contributes up to four records, but only one per group of A,
@@ -461,9 +490,8 @@ def test_aim_penalty_is_per_clique(monkeypatch, output_measure, ratio):
         max_size=80.0,
     )
 
-    assert penalties, "no SELECT step ran"
-    for expectations in penalties:
-        assert expectations[("B",)] == pytest.approx(ratio * expectations[("A",)])
+    (penalties,) = seen_penalties
+    assert penalties[("B",)] == pytest.approx(ratio * penalties[("A",)])
 
 
 @pytest.mark.parametrize(
@@ -604,3 +632,21 @@ def test_fixed_noise_scale_search_is_nonnegative(monkeypatch):
 
     assert seen_bounds == [(0.0, None)]
     assert measurement.check(d_in, 0.2)
+
+
+@pytest.mark.parametrize(
+    "T,synthetic,penalty,error",
+    [
+        ("f64", [0.0, 0.0], 0.0, "require i32"),
+        ("i32", [[0.0, 0.0]], 0.0, "projection shape"),
+        ("i32", [0.0, float("nan")], 0.0, "projection must be finite"),
+        ("i32", [0.0, 0.0], float("inf"), "penalty must be finite"),
+    ],
+)
+def test_l1_score_rejects_invalid_public_inputs(T, synthetic, penalty, error):
+    pytest.importorskip("numpy")
+    from opendp.extras.numpy import NPArrayDDomain
+    from opendp.extras.mbi._utilities._score import _make_l1_score
+
+    with pytest.raises(ValueError, match=error):
+        _make_l1_score(NPArrayDDomain(shape=(2,), T=T), synthetic, penalty=penalty)
