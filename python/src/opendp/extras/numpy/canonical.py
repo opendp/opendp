@@ -14,6 +14,7 @@ The members of this module will then be accessible at ``dp.numpy.canonical``.
 from __future__ import annotations
 
 import math
+from numbers import Integral
 from typing import Literal
 from opendp._lib import import_optional_dependency
 from opendp.mod import binary_search
@@ -32,9 +33,9 @@ class BinomialCND:
     for each row in data with ``size`` rows, a counter is incremented with probability theta.
 
     :param estimate: the differentially private outcome of the canonical noise mechanism on binomial data
-    :param d_in: sensitivity of the input to the mechanism
+    :param d_in: positive, finite sensitivity of the input to the mechanism
     :param d_out: privacy parameters (ε, δ)
-    :param size: (approximate) total number of records in the sensitive dataset
+    :param size: total number of Bernoulli trials (coverage assumes this is correct)
     """
 
     def __init__(
@@ -50,7 +51,7 @@ class BinomialCND:
     ) -> float | tuple[float, float]:
         """Compute a confidence interval for ``self.estimate``.
 
-        * side=None: return the two bounds of a confidence interval
+        * side=None: return the two bounds of an equal-tailed confidence interval
         * side="lower": return a one-sided confidence interval lower bound
         * side="upper": return a one-sided confidence interval upper bound
 
@@ -84,7 +85,7 @@ class BinomialCND:
 
         :param theta: success rate
         :param tail: configure the null hypothesis
-        :return: the probability of observing ``self.estimate``, given the null hypothesis
+        :return: the probability of a result at least as extreme under the boundary null
         """
         if tail is None:
             return two_sided_pvalue(
@@ -107,60 +108,75 @@ class BinomialCND:
 # If the canonical noise mechanism is generalized beyond (ε, δ)-DP,
 # then this needs to be updated, as it only considers the Tulap noise generated from this definition.
 def _cnd_cdf(t, shift, d_in: float, d_out: tuple[float, float]):
-    """Computes the value of the cumulative density function Pr[T <= t] where T ~ Tulap(shift, b, q),
-    where b and q are calibrated to satisfy d_out-DP when sensitivity is d_in"""
+    """CDF of the ideal Tulap distribution with location shift and scale d_in."""
     np = import_optional_dependency("numpy")
     epsilon, delta = d_out
+    if not math.isfinite(d_in) or d_in <= 0:
+        raise ValueError("d_in must be finite and positive for Tulap inference")
+    if not math.isfinite(epsilon) or epsilon <= 0 or not 0 <= delta <= 1:
+        raise ValueError("require finite positive epsilon and delta in [0, 1]")
 
-    t = (np.atleast_1d(t) - shift) / d_in
     b = math.exp(-epsilon)
-    q = (2 * delta * b) / (1 - b + 2 * delta * b)
-    lcut = q / 2
-    rcut = q / 2
-    r = np.rint(t)
-    g = -math.log(b)
-    l = math.log(1 + b)  # noqa
-    k = 1 - b
+    gap = -math.expm1(-epsilon)
+    c = (1 - delta) * b / (1 + b)
+    slope = (gap + 2 * delta * b) / (1 + b)
 
     with np.errstate(over="ignore"):
-        negs = np.exp((r * g) - l + np.log(b + ((t - r + (1 / 2)) * k)))
-        poss = 1 - np.exp((r * -g) - l + np.log(b + ((r - t + (1 / 2)) * k)))
+        t = np.subtract(np.atleast_1d(t), shift, dtype=float) / d_in
+        # Write |t| = r + frac, with integer r and |frac| <= 1/2.
+        # modf also handles infinite arguments without inf - inf.
+        frac, r = np.modf(np.abs(t))
+        upper = frac > 0.5
+        r = r + upper
+        frac = frac - upper
+        decay = -r * epsilon
 
-    # check for infinities
-    negs[np.isinf(negs)] = 0
-    poss[np.isinf(poss)] = 0
-    # truncate w.r.t. the indicator on t's positivity
-    is_leq0 = np.less_equal(t, 0).astype(int)
-    trunc = (is_leq0 * negs) + ((1 - is_leq0) * poss)
+        # Iterate F(x - 1) = max(0, b(F(x) - delta)) from the central interval.
+        tail = np.exp(decay) * (c + (0.5 - frac) * slope)
+        if delta:
+            tail -= delta * b * (-np.expm1(decay) / gap)
 
-    # handle the cut adjustment and scaling
-    q = lcut + rcut
-    is_mid = np.logical_and(
-        np.less_equal(lcut, trunc), np.less_equal(trunc, 1 - rcut)
-    ).astype(int)
-    is_rhs = np.less(1 - rcut, trunc).astype(int)
-    return ((trunc - lcut) / (1 - q)) * is_mid + is_rhs
+    tail = np.clip(tail, 0, 0.5)
+    return np.where(t <= 0, tail, 1 - tail)
+
+
+def _binomial_pmf(size: int, theta: float):
+    if not isinstance(size, Integral) or size < 0:
+        raise ValueError("size must be a non-negative integer")
+    if not 0 <= theta <= 1:
+        raise ValueError("theta must be in [0, 1]")
+
+    stats = import_optional_dependency("scipy.stats")
+    np = import_optional_dependency("numpy")
+    values = np.arange(size + 1)
+    return values, stats.binom.pmf(k=values, n=size, p=theta)
+
+
+def _validate_alpha(alpha: float) -> None:
+    if not 0 < alpha < 1:
+        raise ValueError("alpha must be in (0, 1)")
 
 
 def two_sided_confidence_interval(
     Z: float, d_in: float, d_out: tuple[float, float], size: int, alpha: float
 ) -> tuple[float, float]:
-    """Compute a two-sided confidence interval centered on ``Z``.
+    """Compute an equal-tailed confidence interval for the binomial success rate.
+
+    Invert each one-sided test at significance level alpha / 2. The union
+    bound gives coverage of at least 1 - alpha in the ideal continuous model.
 
     :param Z: realization of cnd random variable
-    :param d_in: sensitivity of the input to the mechanism
+    :param d_in: positive, finite sensitivity of the input to the mechanism
     :param d_out: privacy parameters (ε, δ)
-    :param size: (approximate) total number of records in the sensitive dataset
+    :param size: number of Bernoulli trials
     :param alpha: statistical significance level
     :return: confidence interval bounds
     """
-    mle = max(min(Z / size, 1.0), 0.0)
-    predicate = lambda B: two_sided_pvalue(B * size, d_in, d_out, size, mle) > alpha
-
-    L = binary_search(predicate, bounds=(0.0, mle)) if mle > 0 else 0.0
-    U = binary_search(predicate, bounds=(mle, 1.0)) if mle < 1 else 1.0
-
-    return float(L), float(U)
+    _validate_alpha(alpha)
+    return (
+        one_sided_confidence_interval(Z, d_in, d_out, size, alpha / 2, "lower"),
+        one_sided_confidence_interval(Z, d_in, d_out, size, alpha / 2, "upper"),
+    )
 
 
 def one_sided_confidence_interval(
@@ -177,20 +193,30 @@ def one_sided_confidence_interval(
     * tail="upper": return a one-sided confidence interval upper bound
 
     :param Z: realization of cnd random variable
-    :param d_in: sensitivity of the input to the mechanism
+    :param d_in: positive, finite sensitivity of the input to the mechanism
     :param d_out: privacy parameters (ε, δ)
-    :param size: (approximate) total number of records in the sensitive dataset
+    :param size: number of Bernoulli trials
     :param alpha: statistical significance level
     :param side: configure interval type
     :return: lower or upper confidence interval bound
     """
-    mle = max(min(Z / size, 1.0), 0.0)
-    tail = {"lower": "left", "upper": "right"}.get(side)
+    _validate_alpha(alpha)
+    tail = {"lower": "right", "upper": "left"}.get(side)
     if tail is None:
         raise ValueError(
             f"tail must be 'lower' or 'upper', not {tail}"
         )  # pragma: no cover
-    pred = lambda B: one_sided_pvalue(B * size, d_in, d_out, size, mle, tail) > alpha  # type: ignore[arg-type]
+    pred = lambda theta: one_sided_pvalue(Z, d_in, d_out, size, theta, tail) > alpha  # type: ignore[arg-type]
+    if side == "lower":
+        if pred(0.0):
+            return 0.0
+        if not pred(1.0):
+            return 1.0
+    else:
+        if pred(1.0):
+            return 1.0
+        if not pred(0.0):
+            return 0.0
     return float(binary_search(pred, bounds=(0.0, 1.0)))
 
 
@@ -200,31 +226,31 @@ def two_sided_pvalue(
     """Computes a p-value for a hypothesis test on the probability of success.
 
     :param Z: realization of cnd random variable
-    :param d_in: sensitivity of the input to the mechanism
+    :param d_in: positive, finite sensitivity of the input to the mechanism
     :param d_out: privacy parameters (ε, δ)
-    :param size: (approximate) number of trials
+    :param size: number of Bernoulli trials
     :param theta: true probability of binomial distribution
-    :return: Probability of observing Z when the true success rate is theta
+    :return: Probability of a result at least as extreme under the boundary null
     """
-    T = abs(size * theta - Z)
-    left_tail = one_sided_pvalue(
-        Z=size * theta + T,
+    reflected = 2 * (size * float(theta)) - Z
+    right_tail = one_sided_pvalue(
+        Z=max(Z, reflected),
         d_in=d_in,
         d_out=d_out,
         size=size,
         theta=theta,
         tail="right",
     )
-    right_tail = one_sided_pvalue(
-        Z=size * theta - T,
+    left_tail = one_sided_pvalue(
+        Z=min(Z, reflected),
         d_in=d_in,
         d_out=d_out,
         size=size,
         theta=theta,
-        tail="right",
+        tail="left",
     )
 
-    return float(left_tail + (1 - right_tail))
+    return min(left_tail + right_tail, 1.0)
 
 
 def one_sided_pvalue(
@@ -241,27 +267,27 @@ def one_sided_pvalue(
     * tail="right": null hypothesis states that true proportion is no greater than theta
 
     :param Z: realization of cnd random variable
-    :param d_in: sensitivity of the input to the mechanism
+    :param d_in: positive, finite sensitivity of the input to the mechanism
     :param d_out: privacy parameters (ε, δ)
-    :param size: (approximate) number of trials
+    :param size: number of Bernoulli trials
     :param theta: true probability of binomial distribution
     :param tail: either "left" or "right"
-    :return: Probability of observing Z when the true success rate is theta
+    :return: Probability of a result at least as extreme under the boundary null
     """
-    stats = import_optional_dependency("scipy.stats")
-    np = import_optional_dependency("numpy")
+    if math.isnan(Z):
+        raise ValueError("estimate must not be NaN")
 
-    values = np.arange(size + 1)
-    B = stats.binom.pmf(k=values, n=size, p=theta)
+    np = import_optional_dependency("numpy")
+    values, B = _binomial_pmf(size, theta)
     if tail == "right":
         F = _cnd_cdf(values, Z, d_in=d_in, d_out=d_out)
     elif tail == "left":
-        F = 1 - _cnd_cdf(values, Z, d_in=d_in, d_out=d_out)
+        F = _cnd_cdf(Z, values, d_in=d_in, d_out=d_out)
     else:
         raise ValueError(
             f"tail must be 'left' or 'right', not '{tail}'"
         )  # pragma: no cover
-    return float(np.dot(F.T, B))
+    return min(float(np.dot(F.T, B)), 1.0)
 
 
 def one_sided_uniformly_most_powerful_tests(
@@ -272,36 +298,35 @@ def one_sided_uniformly_most_powerful_tests(
     alpha: float,
     tail: Literal["left", "right"],
 ) -> list[float]:
-    """Compute one-sided UMP tests for each choice of i in [size].
+    """Compute conditional probabilities of not rejecting a one-sided null.
 
-    * When tail="left", then the null hypothesis is: the estimate is at most ``i``
-    * When tail="right", then the null hypothesis is: the estimate is at least ``i``
+    * tail="left": null hypothesis is that the success rate is at least theta.
+    * tail="right": null hypothesis is that the success rate is at most theta.
 
-    :param d_in: sensitivity of the input to the mechanism
+    For unit sensitivity, these are the DP-UMP tests under the ideal Tulap model.
+    For other positive sensitivities, these are calibrated threshold tests.
+
+    :param d_in: positive, finite sensitivity of the input to the mechanism
     :param d_out: privacy parameters (ε, δ)
-    :param size: (approximate) number of trials
+    :param size: number of Bernoulli trials
     :param theta: true probability of binomial distribution
     :param alpha: statistical significance level
     :param tail: either "left" or "right"
-    :return: The probability of accepting the null hypothesis for each choice of i in [size].
+    :return: Probability of not rejecting the null for each count from 0 to size.
     """
-    stats = import_optional_dependency("scipy.stats")
+    _validate_alpha(alpha)
     np = import_optional_dependency("numpy")
+    values, B = _binomial_pmf(size, theta)
 
-    values = np.arange(size + 1)
-    B = stats.binom.pmf(k=values, n=size, p=theta)
+    if tail not in {"left", "right"}:
+        raise ValueError(
+            f"tail must be either 'left' or 'right', not '{tail}'"
+        )  # pragma: no cover
 
-    predicate = lambda s: np.dot(B, _cnd_cdf(values, s, d_in, d_out)) > alpha
+    direction = 1 if tail == "right" else -1
 
-    root = binary_search(predicate)
-    phi = _cnd_cdf(values, root, d_in, d_out)
+    def rejection(s):
+        return _cnd_cdf(direction * values, direction * s, d_in, d_out)
 
-    if tail == "left":
-        return phi
-
-    if tail == "right":
-        return 1 - phi
-
-    raise ValueError(
-        f"tail must be either 'left' or 'right', not '{tail}'"
-    )  # pragma: no cover
+    root = binary_search(lambda s: np.dot(B, rejection(s)) <= alpha)
+    return 1 - rejection(root)
