@@ -1,11 +1,14 @@
-use dashu::rational::RBig;
+use dashu::{integer::IBig, rational::RBig};
 
 use crate::{
+    core::{Function, Measurement, PrivacyMap},
     domains::AtomDomain,
+    measures::MaxDivergence,
     metrics::AbsoluteDistance,
     traits::{SaturatingCast, samplers::sample_discrete_laplace},
 };
 
+use super::make_select_private_candidate_at_least as select_at_least;
 use super::*;
 
 fn make_test_scorer()
@@ -16,32 +19,12 @@ fn make_test_scorer()
         AbsoluteDistance::<u32>::default(),
         MaxDivergence,
         Function::new_fallible(|arg| {
-            let noise = u32::saturating_cast(sample_discrete_laplace(RBig::ONE)?);
-            Ok(((*arg + noise) as f64, "arbitrarily typed candidate info"))
+            let noisy =
+                i64::saturating_cast(IBig::from(*arg) + sample_discrete_laplace(RBig::ONE)?);
+            Ok((noisy as f64, "candidate"))
         }),
         PrivacyMap::new(|d_in| *d_in as f64),
     )
-}
-
-#[test]
-fn test_make_select_private_candidate_without_max_iters() -> Fallible<()> {
-    let m_score = make_test_scorer()?;
-    let threshold = 12.0;
-    let stop_probability = 0.01;
-    let m_select = make_select_private_candidate(m_score, stop_probability, threshold)?;
-    (0..10).try_for_each(|_| match m_select.invoke(&10)? {
-        Some((score, _)) if score < threshold => fallible!(
-            FailedFunction,
-            "returned score must never be below threshold"
-        ),
-        _ => Ok(()),
-    })?;
-
-    // This constant comes from:
-    // 2 * m_score.map(d_in) + 0
-    // 2 * 1
-    assert_eq!(m_select.map(&1)?, 2.0);
-    Ok(())
 }
 
 fn make_nan_test_scorer()
@@ -57,22 +40,50 @@ fn make_nan_test_scorer()
 }
 
 #[test]
-fn test_make_select_private_candidate_with_nan() -> Fallible<()> {
+fn test_private_selection_with_nan() -> Fallible<()> {
     let m_score = make_nan_test_scorer()?;
     let threshold = 12.0;
-    let stop_probability = 0.01;
-    let m_select = make_select_private_candidate(m_score, stop_probability, threshold)?;
-    (0..10).try_for_each(|_| match m_select.invoke(&10)? {
-        Some((score, _)) if score < threshold => fallible!(
-            FailedFunction,
-            "returned score must never be below threshold"
-        ),
-        _ => Ok(()),
-    })?;
+    let m_select = select_at_least(m_score, 100.0, threshold, Repetitions::Geometric)?;
+    assert_eq!(m_select.invoke(&10)?, None);
+    Ok(())
+}
 
-    // This constant comes from:
-    // 2 * m_score.map(d_in)
-    // 2 * 1
-    assert_eq!(m_select.map(&1)?, 2.0);
+#[test]
+#[allow(deprecated)]
+fn test_private_selection_legacy_stopping_probability() -> Fallible<()> {
+    let scorer = make_test_scorer()?;
+    let legacy = make_select_private_candidate(scorer.clone(), 0.01, 12.0)?;
+    let selected = select_at_least(scorer.clone(), 100.0, 12.0, Repetitions::Geometric)?;
+    assert_eq!(legacy.map(&1)?, selected.map(&1)?);
+    for p in [0.0, -0.1, 1.0, f64::NAN, f64::from_bits(1)] {
+        assert!(make_select_private_candidate(scorer.clone(), p, 12.0).is_err());
+    }
+    Ok(())
+}
+
+#[test]
+fn test_select_at_least_includes_minimum() -> Fallible<()> {
+    let scorer = Measurement::new(
+        AtomDomain::<u32>::default(),
+        AbsoluteDistance::<u32>::default(),
+        MaxDivergence,
+        Function::new(|_| (12.0, "candidate")),
+        PrivacyMap::new(|_| 0.0),
+    )?;
+    let selected = select_at_least(scorer, 1.0, 12.0, Repetitions::Geometric)?;
+    assert_eq!(selected.invoke(&0)?, Some((12.0, "candidate")));
+    Ok(())
+}
+
+#[test]
+fn test_geometric_threshold_map() -> Fallible<()> {
+    let scorer = make_test_scorer()?;
+    for (mean, factor) in [(1.0, 1.0), (100.0, 2.0)] {
+        let selected = select_at_least(scorer.clone(), mean, 12.0, Repetitions::Geometric)?;
+        assert_eq!(selected.map(&1)?, factor);
+    }
+    for mean in [0.0, f64::NAN, f64::INFINITY] {
+        assert!(select_at_least(scorer.clone(), mean, 12.0, Repetitions::Geometric).is_err());
+    }
     Ok(())
 }

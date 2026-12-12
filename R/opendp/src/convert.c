@@ -572,13 +572,20 @@ FfiSlice tuple_to_slice(SEXP value, SEXP type_name)
 SEXP slice_to_tuple(FfiSlice *raw, SEXP type_name)
 {
     PROTECT(type_name);
-    SEXP args = get_args(type_name);
+    SEXP args = PROTECT(get_args(type_name));
     size_t len = LENGTH(args);
     SEXP result = PROTECT(allocVector(VECSXP, len));
 
     for (size_t i = 0; i < len; i++)
-        SET_VECTOR_ELT(result, i, voidptr_to_sexp(((void **)raw->ptr)[i], VECTOR_ELT(args, i), 1));
-    UNPROTECT(2);
+    {
+        SEXP arg = VECTOR_ELT(args, i);
+        void *ptr = ((void **)raw->ptr)[i];
+        if (str_equal(sexp_to_charptr(get_origin(arg)), "AnyObject"))
+            SET_VECTOR_ELT(result, i, borrowed_anyobjectptr_to_sexp((AnyObject *)ptr));
+        else
+            SET_VECTOR_ELT(result, i, voidptr_to_sexp(ptr, arg, 1));
+    }
+    UNPROTECT(3);
     return result;
 }
 
@@ -702,6 +709,9 @@ SEXP slice_to_sexp(FfiSlice *raw, SEXP type_name)
 
     else if (str_equal(c_origin, "Tuple"))
         result = slice_to_tuple(raw, type_name);
+
+    else if (str_equal(c_origin, "AnyObject"))
+        result = borrowed_anyobjectptr_to_sexp((AnyObject *)raw->ptr);
 
     else if (is_in(c_origin, ATOM_TYPES))
         result = slice_to_scalar(raw, type_name);

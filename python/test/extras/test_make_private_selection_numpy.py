@@ -26,11 +26,11 @@ def test_private_selection_threshold_composition():
 
     m_scored_candidate = dp.c.make_composition([m_count, m_sum])
 
-    m_private_selection = dp.c.make_select_private_candidate(
-        m_scored_candidate, threshold=threshold, stop_probability=0
+    m_private_selection = dp.c.make_select_private_candidate_at_least(
+        m_scored_candidate, min_score=threshold, mean_repetitions=100.0
     )
 
-    data = np.random.default_rng(seed=42).normal(10, 5, 20)
+    data = np.random.default_rng(seed=42).normal(10, 5, 100)
 
     score, candidate = m_private_selection(data)
 
@@ -53,11 +53,11 @@ def test_private_selection_threshold_plugin():
 
     assert m_plugin(20)[1] == 20
 
-    m_private_selection = dp.c.make_select_private_candidate(
-        m_plugin, threshold=threshold, stop_probability=0
+    m_private_selection = dp.c.make_select_private_candidate_at_least(
+        m_plugin, min_score=threshold, mean_repetitions=100.0
     )
 
-    score, candidate = m_private_selection(20)
+    score, candidate = m_private_selection(100.0)
 
     assert score >= threshold
     assert m_private_selection.map(1) == 2 * m_plugin.map(1)
@@ -78,8 +78,8 @@ def test_private_selection_no_answer():
 
     assert m_plugin(20)[1] == 20
 
-    m_private_selection = dp.c.make_select_private_candidate(
-        m_plugin, threshold=threshold, stop_probability=0.001
+    m_private_selection = dp.c.make_select_private_candidate_at_least(
+        m_plugin, min_score=threshold, mean_repetitions=1000.0
     )
 
     assert m_private_selection(20) is None
