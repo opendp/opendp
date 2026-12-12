@@ -1,4 +1,4 @@
-use statrs::function::erf;
+use statrs::function::{erf, gamma::gamma_ur};
 
 use crate::error::Fallible;
 
@@ -112,12 +112,7 @@ pub fn check_kolmogorov_smirnov(
 /// - `observed[i]` are observed counts (integers).
 /// - `expected[i]` are expected counts (floats) for the same bins.
 ///
-/// This uses a conservative normal-approx bound for the chi-square critical value:
-///     chi2 <= df + Z * sqrt(2*df)
-/// where `df = #bins - 1`.
-///
-/// This avoids hardcoding a specific df/alpha table while keeping flakiness low.
-///
+/// The reference is the chi-squared distribution with k-1 degrees of freedom.
 /// Notes:
 /// - Requires all expected counts >= 5 for the usual chi-square approximation.
 /// - Assumes expected counts are fixed a priori (no data-dependent binning, unless you adjust df/alpha appropriately).
@@ -134,7 +129,7 @@ pub fn check_chi_square(observed: &[u64], expected: &[f64]) -> Fallible<()> {
         return fallible!(FailedFunction, "no bins");
     }
 
-    // Preconditions: expected counts must be finite and >= 5.
+    // Preconditions: expected counts must be finite and > 0.
     for (i, &e) in expected.iter().enumerate() {
         if !e.is_finite() || e <= 0.0 {
             return fallible!(
@@ -142,13 +137,47 @@ pub fn check_chi_square(observed: &[u64], expected: &[f64]) -> Fallible<()> {
                 "expected[{i}] must be finite and > 0, got {e}"
             );
         }
-        if e < 5.0 {
+    }
+
+    // Coalesce sparse tail bins so the chi-square approximation remains valid.
+    // This is standard practice for discrete distributions with light tails.
+    let mut grouped_observed_rev = Vec::new();
+    let mut grouped_expected_rev = Vec::new();
+    let mut acc_o = 0u64;
+    let mut acc_e = 0.0f64;
+
+    for (&o, &e) in observed.iter().zip(expected.iter()).rev() {
+        acc_o += o;
+        acc_e += e;
+
+        if acc_e >= 5.0 {
+            grouped_observed_rev.push(acc_o);
+            grouped_expected_rev.push(acc_e);
+            acc_o = 0;
+            acc_e = 0.0;
+        }
+    }
+
+    if acc_e > 0.0 {
+        if let (Some(last_o), Some(last_e)) = (
+            grouped_observed_rev.last_mut(),
+            grouped_expected_rev.last_mut(),
+        ) {
+            *last_o += acc_o;
+            *last_e += acc_e;
+        } else {
             return fallible!(
                 FailedFunction,
-                "expected[{i}] too small for chi-square approximation: expected={e} (<5)."
+                "total expected count too small for chi-square approximation: expected={acc_e} (<5)."
             );
         }
     }
+
+    grouped_observed_rev.reverse();
+    grouped_expected_rev.reverse();
+
+    let observed = grouped_observed_rev;
+    let expected = grouped_expected_rev;
 
     // df = k - 1 - params_estimated
     let k = observed.len();
@@ -162,16 +191,17 @@ pub fn check_chi_square(observed: &[u64], expected: &[f64]) -> Fallible<()> {
         statistic += diff * diff / e;
     }
 
-    // Conservative critical value (upper tail) without special functions:
-    // chi2 ~ approx Normal(mean=df, var=2df)
-    let crit_value = df + TEST_Z * (2.0 * df).sqrt();
+    if df == 0.0 {
+        return Ok(());
+    }
+    let p_value = gamma_ur(df / 2.0, statistic / 2.0);
 
-    if statistic > crit_value {
+    if p_value < ALPHA {
         return fallible!(
             FailedFunction,
-            "Chi-square rejected: statistic={statistic} > crit={crit_value} (df={df}, z={TEST_Z}). \
+            "Chi-square rejected: statistic={statistic}, p-value={p_value} (df={df}). \
              Assumes iid samples and fixed expected counts. \
-             Type I error probability (false positive) is <= 1e-6."
+             Asymptotic significance level is 1e-6."
         );
     }
 

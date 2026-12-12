@@ -94,17 +94,18 @@ fn parse_eta(eta: *const AnyObject) -> Fallible<Option<f64>> {
 /// Select the first private candidate whose score is at least `min_score`, or None.
 /// `measurement` releases a pair `(score, candidate)` with a numeric score converted to f64.
 /// `mean_repetitions` bounds the expected number of invocations.
+/// Negative-binomial rate rounding may reduce the actual mean, especially near eta = -1.
 /// Only the selected output is accounted for, not intermediate releases, timing or failures.
 /// `distribution` is "negative_binomial".
-/// Only geometric repetitions are supported (`eta=1`, the default).
-/// For pure DP the privacy loss is at most twice the base loss.
+/// For negative binomial, `eta` must be in (-1, 1] and defaults to 1 (geometric).
+/// Geometric threshold selection costs at most twice the base privacy loss.
 ///
 /// # Arguments
 /// * `measurement` - A measurement releasing a pair of (score, candidate).
 /// * `mean_repetitions` - Upper bound on the expected number of invocations.
 /// * `min_score` - Minimum acceptable score.
 /// * `distribution` - Repetition distribution (negative_binomial).
-/// * `eta` - Shape parameter (only 1 is supported; defaults to 1).
+/// * `eta` - Shape parameter in (-1, 1], defaults to 1.
 fn make_select_private_candidate_at_least(
     measurement: &AnyMeasurement,
     mean_repetitions: f64,
@@ -135,6 +136,55 @@ pub extern "C" fn opendp_combinators__make_select_private_candidate_at_least(
         try_as_ref!(measurement),
         mean_repetitions,
         min_score,
+        try_!(to_str(distribution)).to_string(),
+        try_!(parse_eta(eta)),
+    ))
+}
+
+#[bootstrap(
+    features("contrib"),
+    arguments(
+        distribution(c_type = "char *", default = "negative_binomial"),
+        eta(c_type = "AnyObject *", default = b"null")
+    )
+)]
+/// Return the highest-scoring private candidate among a random number of draws.
+/// `measurement` releases a pair `(score, candidate)` with a numeric score converted to f64.
+/// `mean_repetitions` bounds the expected number of invocations.
+/// Negative-binomial rate rounding may reduce the actual mean, especially near eta = -1.
+/// Only the selected output is accounted for, not intermediate releases, timing or failures.
+/// `distribution` is "negative_binomial".
+/// For negative binomial, `eta` must be in (-1, 1] and defaults to 1 (geometric).
+/// NaN scores are ignored; ties favor the latest draw. Returns None if no valid score is drawn.
+///
+/// # Arguments
+/// * `measurement` - A measurement releasing a pair of (score, candidate).
+/// * `mean_repetitions` - Upper bound on the expected number of invocations.
+/// * `distribution` - Repetition distribution (negative_binomial).
+/// * `eta` - Shape parameter in (-1, 1], defaults to 1.
+fn make_select_private_candidate_best(
+    measurement: &AnyMeasurement,
+    mean_repetitions: f64,
+    distribution: String,
+    eta: Option<f64>,
+) -> Fallible<AnyMeasurement> {
+    let repetitions = parse_repetitions(&distribution, eta)?;
+    let scored = into_scored_measurement::<MaxDivergence>(measurement)?;
+    let selected =
+        super::make_select_private_candidate_best(scored, mean_repetitions, repetitions)?;
+    into_any_measurement(selected)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn opendp_combinators__make_select_private_candidate_best(
+    measurement: *const AnyMeasurement,
+    mean_repetitions: f64,
+    distribution: *const c_char,
+    eta: *const AnyObject,
+) -> FfiResult<*mut AnyMeasurement> {
+    FfiResult::from(make_select_private_candidate_best(
+        try_as_ref!(measurement),
+        mean_repetitions,
         try_!(to_str(distribution)).to_string(),
         try_!(parse_eta(eta)),
     ))

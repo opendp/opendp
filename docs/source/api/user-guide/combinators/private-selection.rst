@@ -3,11 +3,13 @@
 Private Selection From Private Candidates
 -----------------------------------------
 
-:func:`~opendp.combinators.make_select_private_candidate_at_least` selects a candidate
+:func:`~opendp.combinators.make_select_private_candidate_at_least` and
+:func:`~opendp.combinators.make_select_private_candidate_best` select a candidate
 from a measurement that releases pairs of ``(score, candidate)``.
 
 The thresholded constructor returns the first candidate whose score meets a
-public threshold. ``mean_repetitions`` is
+public threshold. The best-candidate constructor selects the highest-scoring
+candidate among a random number of repetitions. In both APIs ``mean_repetitions`` is
 the second argument and bounds the expected number of repetitions.
 
 The old ``make_select_private_candidate(measurement, stop_probability, threshold)``
@@ -115,8 +117,42 @@ returns the first candidate whose private count is at least ``23``.
 
 For geometric repetitions and pure-DP measurements, thresholded private selection
 has privacy loss at most ``2ε`` when the base mechanism has privacy loss ``ε``.
+Other repetition laws are supported with the same accounting as best selection.
+Both constructors use the same distribution and shape parameters.
 
-The default negative-binomial distribution with ``eta=1`` is geometric.
-The expected number of repetitions is a bound, not a hard cap.
-Only the selected output is accounted for; do not expose intermediate releases,
-invocation counts, data-dependent timing or failures.
+Best-Of-K Selection
+~~~~~~~~~~~~~~~~~~~
+
+The best-candidate selector samples a repetition count and returns the
+highest-scoring candidate among those repetitions.
+The ``mean_repetitions`` parameter controls the expected number of repetitions,
+and ``distribution`` determines the sampling distribution for the number of repetitions.
+
+The default ``distribution="negative_binomial"`` supports ``-1 < eta <= 1``.
+Omit ``eta`` for geometric repetitions (``eta=1``), or set ``eta=0`` for logarithmic
+repetitions. Require finite ``mean_repetitions >= 1``.
+The mean is an expectation bound, not a hard cap on invocations.
+The negative-binomial rate parameter is rounded conservatively to floating-point
+precision. In extreme cases, particularly when ``eta`` is very close to ``-1``,
+the actual expected repetition count may be substantially smaller than requested.
+Thresholded selection returns the first passing score or None; best selection
+ignores NaN scores, favors the latest tied maximum, and returns None if no valid
+score is drawn. Scores are converted to f64 in the bindings.
+The privacy guarantee applies to the selected output only. Each invocation of the
+base measurement must independently draw from the same distribution on the input.
+Do not expose intermediate candidates, invocation counts, data-dependent timing,
+or data-dependent failures separately. In particular, training callbacks should
+not expose these through logging or other side effects.
+
+For a pure-DP base measurement with privacy loss epsilon, best selection has
+privacy loss at most (2 + eta) * epsilon. For example:
+
+.. code:: pycon
+
+    >>> meas_best = dp.c.make_select_private_candidate_best(
+    ...     meas_scored_candidate, mean_repetitions=2.0, eta=0.5
+    ... )
+    >>> assert meas_best.map(1) >= meas_scored_candidate.map(1)
+
+For negative-binomial repetitions, ``mean_repetitions=1`` invokes the base
+measurement exactly once, with its privacy map unchanged.
