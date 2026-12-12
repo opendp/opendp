@@ -3,7 +3,7 @@ use dashu::{integer::IBig, rational::RBig};
 use crate::{
     core::{Function, Measurement, PrivacyMap},
     domains::AtomDomain,
-    measures::MaxDivergence,
+    measures::{MaxDivergence, RenyiDivergence},
     metrics::AbsoluteDistance,
     traits::{SaturatingCast, samplers::sample_discrete_laplace},
 };
@@ -42,6 +42,25 @@ fn make_nan_test_scorer()
     )
 }
 
+fn make_rdp_test_scorer() -> Fallible<
+    Measurement<AtomDomain<u32>, AbsoluteDistance<u32>, RenyiDivergence, (f64, &'static str)>,
+> {
+    Measurement::new(
+        AtomDomain::<u32>::default(),
+        AbsoluteDistance::<u32>::default(),
+        RenyiDivergence,
+        Function::new_fallible(|arg| {
+            let noisy =
+                i64::saturating_cast(IBig::from(*arg) + sample_discrete_laplace(RBig::ONE)?);
+            Ok((noisy as f64, "candidate"))
+        }),
+        PrivacyMap::new(|d_in| {
+            let epsilon = *d_in as f64;
+            Function::new(move |_alpha: &f64| epsilon)
+        }),
+    )
+}
+
 #[test]
 fn test_private_selection_with_nan() -> Fallible<()> {
     let m_score = make_nan_test_scorer()?;
@@ -67,6 +86,18 @@ fn test_private_selection_mean_one() -> Fallible<()> {
         assert_eq!(selected.map(&1)?, scorer.map(&1)?);
     }
 
+    let rdp_scorer = make_rdp_test_scorer()?;
+    let rdp_selected = select_at_least(rdp_scorer.clone(), 1.0, 12.0, Repetitions::Geometric)?;
+    assert_eq!(
+        rdp_selected.map(&1)?.eval(&2.0)?,
+        rdp_scorer.map(&1)?.eval(&2.0)?
+    );
+
+    let rdp_best = select_best(rdp_scorer.clone(), 1.0, Repetitions::Geometric)?;
+    assert_eq!(
+        rdp_best.map(&1)?.eval(&2.0)?,
+        rdp_scorer.map(&1)?.eval(&2.0)?
+    );
     Ok(())
 }
 
@@ -89,9 +120,13 @@ fn test_private_selection_rejects_unsupported_combinations() -> Fallible<()> {
         )
         .is_err()
     );
-    assert!(select_at_least(m_max.clone(), f64::NAN, 10.0, Repetitions::Geometric).is_err());
-    assert!(select_at_least(m_max, 2.0, f64::NAN, Repetitions::Geometric).is_err());
+    assert!(select_at_least(m_max, f64::NAN, 10.0, Repetitions::Geometric).is_err());
 
+    let m_rdp = make_rdp_test_scorer()?;
+    for mean in [-1.0, 0.0, 0.5] {
+        assert!(select_best(m_rdp.clone(), mean, Repetitions::Geometric).is_err());
+    }
+    assert!(select_at_least(m_rdp, 2.0, f64::NAN, Repetitions::Geometric).is_err());
     Ok(())
 }
 
@@ -133,6 +168,21 @@ fn test_generalized_threshold_selection() -> Fallible<()> {
         assert_eq!(selected.map(&1)?, if eta == 1.0 { 2.0 } else { 2.0 + eta });
     }
 
+    let scorer = make_rdp_test_scorer()?;
+    let mean = 3.0;
+    let base = scorer.map(&1)?;
+    let geometric = select_at_least(scorer.clone(), mean, 12.0, Repetitions::Geometric)?;
+    let conditional = RdpAccountant::conditional(mean)?.curve(base.clone())?;
+    assert_eq!(geometric.map(&1)?.eval(&4.0)?, conditional.eval(&4.0)?);
+
+    let law = Repetitions::NegativeBinomial { eta: -0.5 };
+    let accountant =
+        RdpAccountant::negative_binomial(-0.5, solve_nb_x_from_mean(mean, -0.5)?, mean)?;
+    let expected = accountant.curve(base)?.eval(&4.0)?;
+    let selected = select_at_least(scorer.clone(), mean, 12.0, law.clone())?;
+    let best = select_best(scorer, mean, law)?;
+    assert_eq!(selected.map(&1)?.eval(&4.0)?, expected);
+    assert_eq!(best.map(&1)?.eval(&4.0)?, expected);
     Ok(())
 }
 
@@ -178,7 +228,7 @@ fn test_threshold_success_probability() -> Fallible<()> {
     let scorer = Measurement::new(
         AtomDomain::<u32>::default(),
         AbsoluteDistance::<u32>::default(),
-        MaxDivergence,
+        RenyiDivergence,
         Function::new_fallible(|_| {
             Ok((
                 if sample_standard_bernoulli()? {
@@ -189,7 +239,7 @@ fn test_threshold_success_probability() -> Fallible<()> {
                 (),
             ))
         }),
-        PrivacyMap::new(|_| 0.0),
+        PrivacyMap::new(|_| Function::new(|_: &f64| 0.0)),
     )?;
 
     let mean = 3.0_f64;

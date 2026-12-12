@@ -144,15 +144,77 @@ Do not expose intermediate candidates, invocation counts, data-dependent timing,
 or data-dependent failures separately. In particular, training callbacks should
 not expose these through logging or other side effects.
 
-For a pure-DP base measurement with privacy loss epsilon, best selection has
-privacy loss at most (2 + eta) * epsilon. For example:
+.. tab-set::
 
-.. code:: pycon
+    .. tab-item:: Python
+        :sync: python
 
-    >>> meas_best = dp.c.make_select_private_candidate_best(
-    ...     meas_scored_candidate, mean_repetitions=2.0, eta=0.5
-    ... )
-    >>> assert meas_best.map(1) >= meas_scored_candidate.map(1)
+        .. code:: pycon
+
+            >>> space = (
+            ...     dp.atom_domain(T=float),
+            ...     dp.absolute_distance(T=float),
+            ... )
+            >>> import numpy as np
+            >>> meas_candidate = space >> dp.m.then_user_measurement(
+            ...     dp.renyi_divergence(),
+            ...     lambda x: (float(np.random.normal(loc=x, scale=1.0)), "candidate"),
+            ...     lambda d_in: (lambda alpha: d_in**2 * alpha / 2.0),
+            ...     TO="(f64, ExtrinsicObject)",
+            ... )
+            >>> meas_best = dp.c.make_select_private_candidate_best(
+            ...     meas_candidate,
+            ...     mean_repetitions=2.5,
+            ...     distribution="negative_binomial",
+            ...     eta=0.5,
+            ... )
+            >>> curve = meas_best.map(1.0)
+            >>> curve(4.0) > 0.0
+            True
+
+    .. tab-item:: R
+        :sync: r
+
+        .. code:: r
+
+            input_space <- c(atom_domain(.T = "f64"), absolute_distance(.T = "f64"))
+            meas_candidate <- input_space |>
+              then_user_measurement(
+                output_measure = renyi_divergence(),
+                function = function(x) list(rnorm(1, mean = x, sd = 1), "candidate"),
+                privacy_map = function(d_in) function(alpha) d_in^2 * alpha / 2.0,
+                TO = "(f64, ExtrinsicObject)"
+              )
+            meas_best <- make_select_private_candidate_best(
+              meas_candidate,
+              mean_repetitions = 2.5,
+              distribution = "negative_binomial",
+              eta = 0.5
+            )
+            curve <- meas_best(d_in = 1.0)
+            curve(4.0)
 
 For negative-binomial repetitions, ``mean_repetitions=1`` invokes the base
 measurement exactly once, with its privacy map unchanged.
+
+The Gaussian user-measurement examples illustrate the mathematical privacy
+map; production implementations should use a cryptographically secure sampler.
+
+Hyperparameter tuning
+~~~~~~~~~~~~~~~~~~~~~
+
+To tune a model, define a private measurement which independently samples a
+public hyperparameter configuration, trains a private model under that
+configuration, and returns a private validation score paired with the model
+and its hyperparameters. The privacy map must bound the *joint* release of
+the score and candidate, uniformly over the public configurations. The
+selection combinator then runs that measurement and returns only the winning
+pair.
+
+For example, given a private training-and-scoring measurement
+``meas_train_and_score`` under Rényi DP, use
+``make_select_private_candidate_best(meas_train_and_score, mean_repetitions=100.0,
+distribution="negative_binomial", eta=-0.5)`` to select a model with an
+expected budget of at most 100 runs. Calibrate the base training and scoring
+parameters against the resulting measurement's privacy map, rather than
+allocating the full privacy budget to each run.

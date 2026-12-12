@@ -12,3 +12,120 @@ fn test_mean_certification() -> Fallible<()> {
     }
     Ok(())
 }
+
+#[test]
+fn test_auxiliary_order_improves_bound() -> Fallible<()> {
+    let base = Function::new(|a: &f64| a * 0.01);
+    let x = solve_nb_x_from_mean(100.0, 1.0)?;
+    let curve = RdpAccountant::negative_binomial(1.0, x, 100.0)?.curve(base)?;
+    let alpha = 4.0;
+    // Minimize c*(beta-1) + L/beta at beta=sqrt(L/c).
+    let l = 100.0_f64.ln();
+    let optimal = 0.04 + 2.0 * (2.0 * (0.01 * l).sqrt() - 0.01) + l / 3.0;
+    let got = curve.eval(&alpha)?;
+    assert!(got >= optimal - 1e-12 && got <= optimal + 1e-10);
+    Ok(())
+}
+
+#[test]
+fn test_selection_bounds_against_exact_bernoulli_divergence() -> Fallible<()> {
+    let base = Function::new(|_: &f64| (50.0f64 / 49.0).ln());
+    let mean = 10.0;
+    let p = 0.5;
+    let q = 0.51;
+    let divergence = |p: f64, q: f64, a: f64| {
+        (p.powf(a) * q.powf(1.0 - a) + (1.0 - p).powf(a) * (1.0 - q).powf(1.0 - a)).ln() / (a - 1.0)
+    };
+    for eta in [-0.99, -0.5, 0.0, 0.5, 1.0] {
+        let x = solve_nb_x_from_mean(mean, eta)?;
+        let r = (-x).exp();
+        let gamma = -(-x).exp_m1();
+        let pgf = |s: f64| {
+            if eta == 0.0 {
+                (-r * s).ln_1p() / gamma.ln()
+            } else {
+                ((-eta * (-r * s).ln_1p()).exp_m1()) / ((-eta * gamma.ln()).exp_m1())
+            }
+        };
+        let selected_p = 1.0 - pgf(1.0 - p);
+        let selected_q = 1.0 - pgf(1.0 - q);
+        let curve = RdpAccountant::negative_binomial(eta, x, mean)?.curve(base.clone())?;
+        for alpha in [1.1, 1.5, 2.0, 4.0, 16.0] {
+            let actual = divergence(selected_p, selected_q, alpha)
+                .max(divergence(selected_q, selected_p, alpha));
+            assert!(curve.eval(&alpha)? >= actual);
+        }
+    }
+    let gamma = 1.0 / mean;
+    let accept = |p| p / (p + (1.0 - p) * gamma);
+    let curve = RdpAccountant::conditional(mean)?.curve(base)?;
+    for alpha in [1.1, 1.5, 2.0, 4.0, 16.0] {
+        let actual =
+            divergence(accept(p), accept(q), alpha).max(divergence(accept(q), accept(p), alpha));
+        assert!(curve.eval(&alpha)? >= actual);
+    }
+    Ok(())
+}
+
+#[test]
+fn test_auxiliary_optimization_runs_once() -> Fallible<()> {
+    use std::{cell::Cell, rc::Rc};
+
+    let calls = Rc::new(Cell::new(0));
+    let calls_for_base = calls.clone();
+    let base = Function::new(move |alpha: &f64| {
+        calls_for_base.set(calls_for_base.get() + 1);
+        alpha * 0.01
+    });
+    let x = solve_nb_x_from_mean(100.0, 1.0)?;
+    let accountant = RdpAccountant::negative_binomial(1.0, x, 100.0)?;
+    let curve = accountant.curve(base)?;
+    let initial = calls.get();
+    assert!(initial > 1);
+
+    for alpha in [2.0, 4.0, 8.0, 16.0] {
+        assert!(curve.eval(&alpha)?.is_finite());
+    }
+    assert_eq!(calls.get(), initial + 4);
+    Ok(())
+}
+
+#[test]
+fn test_zero_privacy_loss() -> Fallible<()> {
+    let x = solve_nb_x_from_mean(10.0, 1.0)?;
+    let base = Function::new(|_: &f64| 0.0);
+    let accountants = [
+        RdpAccountant::conditional(10.0)?,
+        RdpAccountant::negative_binomial(1.0, x, 10.0)?,
+    ];
+    for accountant in accountants {
+        let curve = accountant.curve(base.clone())?;
+        for alpha in [1.5, 2.0, 4.0, 100.0] {
+            assert_eq!(curve.eval(&alpha)?, 0.0);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn test_unexpected_map_error_propagates() -> Fallible<()> {
+    let base = Function::new_fallible(|_: &f64| fallible!(Interrupted));
+    let result = RdpAccountant::conditional(10.0)?.curve(base);
+    assert!(matches!(result, Err(e) if e.variant == ErrorVariant::Interrupted));
+    Ok(())
+}
+
+#[test]
+fn test_overflow_fallback() -> Fallible<()> {
+    let base = Function::new_fallible(|alpha: &f64| {
+        if *alpha == 3.0 {
+            Ok(0.1)
+        } else {
+            fallible!(Overflow)
+        }
+    });
+    let curve = RdpAccountant::conditional(10.0)?.curve(base)?;
+    assert!(curve.eval(&3.0)?.is_finite());
+    assert_eq!(curve.eval(&4.0)?, f64::INFINITY);
+    Ok(())
+}

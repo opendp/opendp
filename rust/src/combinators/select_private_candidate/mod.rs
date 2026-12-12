@@ -1,7 +1,7 @@
 use crate::{
-    core::{Domain, Function, Measurement, Metric, MetricSpace, PrivacyMap},
+    core::{Domain, Function, Measure, Measurement, Metric, MetricSpace, PrivacyMap},
     error::Fallible,
-    measures::MaxDivergence,
+    measures::{MaxDivergence, RenyiDivergence},
     traits::{
         CastInternalRational, SInterval,
         samplers::{
@@ -22,7 +22,8 @@ mod test;
 
 mod bounds;
 
-use bounds::solve_nb_x_from_mean;
+use bounds::{RdpAccountant, solve_nb_x_from_mean};
+use private::ResolvedRepetitions;
 
 /// Repetition law for repeated private candidate selection.
 ///
@@ -69,13 +70,14 @@ impl Default for Repetitions {
 fn make_select_private_candidate_impl<
     DI: 'static + Domain,
     MI: 'static + Metric,
+    MO: 'static + PrivateCandidateMeasure,
     TO: 'static + Debug,
 >(
-    measurement: Measurement<DI, MI, MaxDivergence, (f64, TO)>,
+    measurement: Measurement<DI, MI, MO, (f64, TO)>,
     mean: f64,
     threshold: Option<f64>,
     distribution: Repetitions,
-) -> Fallible<Measurement<DI, MI, MaxDivergence, Option<(f64, TO)>>>
+) -> Fallible<Measurement<DI, MI, MO, Option<(f64, TO)>>>
 where
     (DI, MI): MetricSpace,
 {
@@ -99,7 +101,8 @@ where
     };
 
     let function = measurement.function.clone();
-    let privacy_map = new_privacy_map(measurement.privacy_map.clone(), &repetitions)?;
+    let privacy_map =
+        <MO as private::Sealed>::new_privacy_map(measurement.privacy_map.clone(), &repetitions)?;
 
     Measurement::new(
         measurement.input_domain.clone(),
@@ -134,17 +137,18 @@ where
 /// The expected number of invocations is at most `mean_repetitions`.
 /// Geometric repetitions use a memoryless stop bit and the tighter conditional bound.
 /// Other laws use the corresponding best-selection bound on binary passing scores.
-/// Accepts base measurements under pure DP.
+/// Accepts base measurements under pure DP or Rényi DP, subject to the repetition law.
 pub fn make_select_private_candidate_at_least<
     DI: 'static + Domain,
     MI: 'static + Metric,
+    MO: 'static + PrivateCandidateMeasure,
     TO: 'static + Debug,
 >(
-    measurement: Measurement<DI, MI, MaxDivergence, (f64, TO)>,
+    measurement: Measurement<DI, MI, MO, (f64, TO)>,
     mean_repetitions: f64,
     min_score: f64,
     distribution: Repetitions,
-) -> Fallible<Measurement<DI, MI, MaxDivergence, Option<(f64, TO)>>>
+) -> Fallible<Measurement<DI, MI, MO, Option<(f64, TO)>>>
 where
     (DI, MI): MetricSpace,
 {
@@ -156,16 +160,18 @@ where
 /// Returns `None` if no valid score is drawn.
 ///
 /// The `mean_repetitions` bounds the expected repetition count; `distribution` selects its law.
-/// Accepts base measurements under pure DP.
+/// Accepts base measurements under pure DP or Rényi DP, subject to the
+/// distribution-specific privacy analysis.
 pub fn make_select_private_candidate_best<
     DI: 'static + Domain,
     MI: 'static + Metric,
+    MO: 'static + PrivateCandidateMeasure,
     TO: 'static + Debug,
 >(
-    measurement: Measurement<DI, MI, MaxDivergence, (f64, TO)>,
+    measurement: Measurement<DI, MI, MO, (f64, TO)>,
     mean_repetitions: f64,
     distribution: Repetitions,
-) -> Fallible<Measurement<DI, MI, MaxDivergence, Option<(f64, TO)>>>
+) -> Fallible<Measurement<DI, MI, MO, Option<(f64, TO)>>>
 where
     (DI, MI): MetricSpace,
 {
@@ -261,25 +267,72 @@ fn choose<T>(best: Option<(f64, T)>, next: (f64, T)) -> Option<(f64, T)> {
     Some(if best.0 > next.0 { best } else { next })
 }
 
-#[derive(Clone, Debug)]
-enum ResolvedRepetitions {
-    GeometricThreshold { mean: f64, stop_probability: RBig },
-    FixedOne,
-    NegativeBinomial { eta: f64, x: f64, mean: f64 },
+mod private {
+    use crate::{
+        core::{Measure, Metric, PrivacyMap},
+        error::Fallible,
+    };
+
+    use dashu::rational::RBig;
+
+    #[derive(Clone, Debug)]
+    pub enum ResolvedRepetitions {
+        GeometricThreshold { mean: f64, stop_probability: RBig },
+        FixedOne,
+        NegativeBinomial { eta: f64, x: f64, mean: f64 },
+    }
+
+    pub trait Sealed: Measure {
+        fn new_privacy_map<MI: 'static + Metric>(
+            base_map: PrivacyMap<MI, Self>,
+            repetitions: &ResolvedRepetitions,
+        ) -> Fallible<PrivacyMap<MI, Self>>;
+    }
 }
 
-fn new_privacy_map<MI: 'static + Metric>(
-    base_map: PrivacyMap<MI, MaxDivergence>,
-    repetitions: &ResolvedRepetitions,
-) -> Fallible<PrivacyMap<MI, MaxDivergence>> {
-    let factor = match repetitions {
-        ResolvedRepetitions::FixedOne => return Ok(base_map),
-        ResolvedRepetitions::GeometricThreshold { .. } => SInterval::point(2.0)?,
-        ResolvedRepetitions::NegativeBinomial { eta, .. } => {
-            (SInterval::point(2.0)? + SInterval::point(*eta)?)?
-        }
-    };
-    Ok(PrivacyMap::new_fallible(move |d_in| {
-        (SInterval::point(base_map.eval(d_in)?)? * factor.clone())?.upper_f64()
-    }))
+/// Privacy measures supported by repeated private candidate selection.
+///
+/// Only the implementations supplied by OpenDP are supported.
+pub trait PrivateCandidateMeasure: Measure + private::Sealed {}
+
+impl PrivateCandidateMeasure for MaxDivergence {}
+impl PrivateCandidateMeasure for RenyiDivergence {}
+
+impl private::Sealed for MaxDivergence {
+    fn new_privacy_map<MI: 'static + Metric>(
+        base_map: PrivacyMap<MI, Self>,
+        repetitions: &ResolvedRepetitions,
+    ) -> Fallible<PrivacyMap<MI, Self>> {
+        let factor = match repetitions {
+            ResolvedRepetitions::FixedOne => return Ok(base_map),
+            ResolvedRepetitions::GeometricThreshold { .. } => SInterval::point(2.0)?,
+            ResolvedRepetitions::NegativeBinomial { eta, .. } => {
+                (SInterval::point(2.0)? + SInterval::point(*eta)?)?
+            }
+        };
+        Ok(PrivacyMap::new_fallible(move |d_in| {
+            (SInterval::point(base_map.eval(d_in)?)? * factor.clone())?.upper_f64()
+        }))
+    }
+}
+
+impl private::Sealed for RenyiDivergence {
+    fn new_privacy_map<MI: 'static + Metric>(
+        base_map: PrivacyMap<MI, Self>,
+        repetitions: &ResolvedRepetitions,
+    ) -> Fallible<PrivacyMap<MI, Self>> {
+        let accountant = match repetitions {
+            ResolvedRepetitions::FixedOne => return Ok(base_map),
+            ResolvedRepetitions::GeometricThreshold { mean, .. } => {
+                RdpAccountant::conditional(*mean)?
+            }
+            ResolvedRepetitions::NegativeBinomial { eta, x, mean } => {
+                RdpAccountant::negative_binomial(*eta, *x, *mean)?
+            }
+        };
+
+        Ok(PrivacyMap::new_fallible(move |d_in| {
+            accountant.curve(base_map.eval(d_in)?)
+        }))
+    }
 }
