@@ -1,3 +1,5 @@
+import math
+
 import opendp.prelude as dp
 import pytest
 
@@ -11,6 +13,17 @@ def make_laplace_scorer():
         dp.max_divergence(),
         lambda x: (float(np.random.laplace(loc=x, scale=1.0)), "candidate"),
         lambda d_in: d_in,
+        TO="(f64, ExtrinsicObject)",
+    )
+
+
+def make_gaussian_scorer():
+    np = pytest.importorskip("numpy")
+    space = dp.atom_domain(T=float), dp.absolute_distance(T=float)
+    return space >> dp.m.then_user_measurement(
+        dp.renyi_divergence(),
+        lambda x: (float(np.random.normal(loc=x, scale=1.0)), "candidate"),
+        lambda d_in: lambda alpha: d_in**2 * alpha / 2.0,
         TO="(f64, ExtrinsicObject)",
     )
 
@@ -68,6 +81,7 @@ def test_private_selection_no_answer():
 
 def test_private_selection_distribution_arguments():
     m_pure = make_laplace_scorer()
+    m_rdp = make_gaussian_scorer()
     for select, kwargs in (
         (dp.c.make_select_private_candidate_at_least, {"min_score": 0.0}),
         (dp.c.make_select_private_candidate_best, {}),
@@ -75,6 +89,7 @@ def test_private_selection_distribution_arguments():
         assert select(m_pure, 1.0, **kwargs).map(1.0) == 1.0
         assert select(m_pure, 2.0, eta=-0.5, **kwargs).map(1.0) == 1.5
         assert select(m_pure, 2.0, eta=0.0, **kwargs).map(1.0) == 2.0
+        assert math.isfinite(select(m_rdp, 2.0, **kwargs).map(1.0)(4.0))
         for eta in (-1.0, 1.5, float("nan"), float("inf")):
             with pytest.raises(Exception):
                 select(m_pure, 2.0, eta=eta, **kwargs)

@@ -8,11 +8,11 @@ use crate::{
         any::{AnyDomain, AnyMeasure, AnyMeasurement, AnyMetric, AnyObject, Downcast},
         util::{self, Type, to_str},
     },
-    measures::MaxDivergence,
+    measures::{MaxDivergence, RenyiDivergence},
     traits::RoundCast,
 };
 
-use super::Repetitions;
+use super::{PrivateCandidateMeasure, Repetitions};
 
 fn to_f64<T: 'static>(obj: AnyObject) -> Fallible<f64>
 where
@@ -69,6 +69,17 @@ fn into_any_measurement<MO: 'static + Measure>(
     )
 }
 
+fn monomorphize<MO: 'static + Measure + PrivateCandidateMeasure>(
+    measurement: &AnyMeasurement,
+    mean: f64,
+    threshold: Option<f64>,
+    repetitions: Repetitions,
+) -> Fallible<AnyMeasurement> {
+    let scored = into_scored_measurement::<MO>(measurement)?;
+    let selected = super::make_select_private_candidate_impl(scored, mean, threshold, repetitions)?;
+    into_any_measurement(selected)
+}
+
 fn parse_repetitions(distribution: &str, eta: Option<f64>) -> Fallible<Repetitions> {
     match distribution {
         "negative_binomial" => Ok(Repetitions::NegativeBinomial {
@@ -98,7 +109,7 @@ fn parse_eta(eta: *const AnyObject) -> Fallible<Option<f64>> {
 /// Only the selected output is accounted for, not intermediate releases, timing or failures.
 /// `distribution` is "negative_binomial".
 /// For negative binomial, `eta` must be in (-1, 1] and defaults to 1 (geometric).
-/// Geometric threshold selection costs at most twice the base privacy loss.
+/// Geometric threshold selection uses the tighter conditional-selection bound.
 ///
 /// # Arguments
 /// * `measurement` - A measurement releasing a pair of (score, candidate).
@@ -114,14 +125,12 @@ fn make_select_private_candidate_at_least(
     eta: Option<f64>,
 ) -> Fallible<AnyMeasurement> {
     let repetitions = parse_repetitions(&distribution, eta)?;
-    let scored = into_scored_measurement::<MaxDivergence>(measurement)?;
-    let selected = super::make_select_private_candidate_at_least(
-        scored,
-        mean_repetitions,
-        min_score,
-        repetitions,
-    )?;
-    into_any_measurement(selected)
+    let MO_ = measurement.output_measure.type_.clone();
+    dispatch!(
+        monomorphize,
+        [(MO_, [MaxDivergence, RenyiDivergence])],
+        (measurement, mean_repetitions, Some(min_score), repetitions)
+    )
 }
 
 #[unsafe(no_mangle)]
@@ -169,10 +178,12 @@ fn make_select_private_candidate_best(
     eta: Option<f64>,
 ) -> Fallible<AnyMeasurement> {
     let repetitions = parse_repetitions(&distribution, eta)?;
-    let scored = into_scored_measurement::<MaxDivergence>(measurement)?;
-    let selected =
-        super::make_select_private_candidate_best(scored, mean_repetitions, repetitions)?;
-    into_any_measurement(selected)
+    let MO_ = measurement.output_measure.type_.clone();
+    dispatch!(
+        monomorphize,
+        [(MO_, [MaxDivergence, RenyiDivergence])],
+        (measurement, mean_repetitions, None, repetitions)
+    )
 }
 
 #[unsafe(no_mangle)]
