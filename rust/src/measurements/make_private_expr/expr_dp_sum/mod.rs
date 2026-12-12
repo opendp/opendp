@@ -21,7 +21,6 @@ use crate::{
     },
     metrics::L01InfDistance,
     polars::{ExtractValue, OpenDPPlugin, apply_plugin, literal_value_of, match_shim},
-    traits::Number,
     transformations::{StableExpr, traits::UnboundedMetric},
 };
 
@@ -103,30 +102,32 @@ where
                 .make_stable(input_domain.clone(), input_metric.clone())?;
             let series_domain = t_prior.output_domain.column.clone();
 
-            fn get_midpoint<T: Number + ExtractValue + Literal>(
+            fn get_filler<T: ExtractValue + Literal>(
                 lower: &Expr,
                 upper: &Expr,
-            ) -> Option<Expr> {
-                let lower = literal_value_of::<T>(&lower).ok()??;
-                let upper = literal_value_of::<T>(&upper).ok()??;
-                Some(lit((lower + upper) / (T::one() + T::one())))
-            }
-
-            fn get_filler<T: Number + ExtractValue + Literal>(lower: &Expr, upper: &Expr) -> Expr {
-                get_midpoint::<T>(lower, upper).unwrap_or_else(|| lower.clone())
+                midpoint: fn(T, T) -> T,
+            ) -> Expr {
+                let bounds = literal_value_of::<T>(lower)
+                    .ok()
+                    .flatten()
+                    .zip(literal_value_of::<T>(upper).ok().flatten());
+                match bounds {
+                    Some((lower, upper)) => lit(midpoint(lower, upper)),
+                    None => lower.clone(),
+                }
             }
 
             let filler = match series_domain.dtype() {
-                DataType::UInt8 => get_filler::<u8>(&lower, &upper),
-                DataType::UInt16 => get_filler::<u16>(&lower, &upper),
-                DataType::UInt32 => get_filler::<u32>(&lower, &upper),
-                DataType::UInt64 => get_filler::<u64>(&lower, &upper),
-                DataType::Int8 => get_filler::<i8>(&lower, &upper),
-                DataType::Int16 => get_filler::<i16>(&lower, &upper),
-                DataType::Int32 => get_filler::<i32>(&lower, &upper),
-                DataType::Int64 => get_filler::<i64>(&lower, &upper),
-                DataType::Float32 => get_filler::<f32>(&lower, &upper),
-                DataType::Float64 => get_filler::<f64>(&lower, &upper),
+                DataType::UInt8 => get_filler(&lower, &upper, u8::midpoint),
+                DataType::UInt16 => get_filler(&lower, &upper, u16::midpoint),
+                DataType::UInt32 => get_filler(&lower, &upper, u32::midpoint),
+                DataType::UInt64 => get_filler(&lower, &upper, u64::midpoint),
+                DataType::Int8 => get_filler(&lower, &upper, i8::midpoint),
+                DataType::Int16 => get_filler(&lower, &upper, i16::midpoint),
+                DataType::Int32 => get_filler(&lower, &upper, i32::midpoint),
+                DataType::Int64 => get_filler(&lower, &upper, i64::midpoint),
+                DataType::Float32 => get_filler(&lower, &upper, f32::midpoint),
+                DataType::Float64 => get_filler(&lower, &upper, f64::midpoint),
                 _ => return fallible!(MakeMeasurement, "DP Sum input must be numeric"),
             };
 

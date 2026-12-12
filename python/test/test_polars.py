@@ -194,6 +194,39 @@ def test_private_lazyframe_mean(measure):
     pl_testing.assert_frame_equal(m_lf(lf).collect().sort("B"), expect)
 
 
+@pytest.mark.parametrize("aggregation", ["sum", "mean"])
+@pytest.mark.parametrize(
+    "dtype, atom_type, bounds, expected, value",
+    [
+        (pl.Int32, dp.i32, (1_200_000_000, 1_600_000_000), 1_400_000_000, None),
+        (pl.Int32, dp.i32, (-1_600_000_001, -1_200_000_000), -1_400_000_000, None),
+        (pl.Int64, dp.i64, (-9, 4), -2, None),
+        (pl.UInt32, dp.u32, (3_000_000_000, 3_400_000_000), 3_200_000_000, None),
+        (pl.Float32, dp.f32, (1.0, 2.0), 1.5, float("nan")),
+        (pl.Float64, dp.f64, (1.0, 2.0), 1.5, None),
+    ],
+)
+def test_private_lazyframe_midpoint(
+    aggregation, dtype, atom_type, bounds, expected, value
+):
+    lf = pl.LazyFrame({"A": pl.Series([value], dtype=dtype)})
+    domain = dp.with_margin(
+        dp.lazyframe_domain(
+            [
+                dp.series_domain("A", dp.option_domain(dp.atom_domain(T=atom_type))),
+            ]
+        ),
+        Margin(invariant="lengths", max_length=1),
+    )
+    expr = getattr(pl.col("A").dp, aggregation)(bounds, scale=0.0)
+    plan = seed(lf.collect_schema()).select(expr)
+    measurement = dp.m.make_private_lazyframe(
+        domain, dp.symmetric_distance(), dp.max_divergence(), plan, 1.0
+    )
+
+    assert measurement(lf).collect().item() == expected
+
+
 def test_cast():
     lf_domain, lf = example_lf()
     m_lf = dp.t.make_stable_lazyframe(
