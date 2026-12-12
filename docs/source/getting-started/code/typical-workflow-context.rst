@@ -4,6 +4,7 @@
 
     # unit-of-privacy
     >>> import opendp.prelude as dp
+    >>> import polars as pl
     >>> dp.enable_features("contrib")
 
     >>> privacy_unit = dp.unit_of(contributions=1)
@@ -22,58 +23,42 @@
 
 
     # public-info
-    >>> bounds = (0.0, 100.0)
-    >>> imputed_value = 50.0
+    >>> bounds = (0, 100)
+    >>> max_students = 2000
 
     # /public-info
 
 
     # mediate
-    >>> from random import randint
-    >>> data = [float(randint(0, 100)) for _ in range(100)]
+    >>> from random import Random
+    >>> rng = Random(42)
+    >>> data = pl.LazyFrame({"score": [rng.randint(0, 100) for _ in range(1000)]})
 
     >>> context = dp.Context.compositor(
     ...     data=data,
     ...     privacy_unit=privacy_unit,
     ...     privacy_loss=privacy_loss,
-    ...     split_evenly_over=3,
+    ...     split_evenly_over=2,
+    ...     margins=[dp.polars.Margin(max_length=max_students)],
     ... )
+    >>> del data
 
     # /mediate
 
 
     # count
-    >>> count_query = context.query().count().laplace()
-
-    >>> scale = count_query.param()
-    >>> scale
-    3.0000000000000004
-
-    >>> accuracy = dp.discrete_laplacian_scale_to_accuracy(
-    ...     scale=scale, alpha=0.05
-    ... )
-    >>> accuracy
-    9.445721638273584
-
-    >>> dp_count = count_query.release()
-    >>> confidence_interval = (
-    ...     dp_count - accuracy,
-    ...     dp_count + accuracy,
-    ... )
+    >>> count_query = context.query().select(dp.len(signed=True))
+    >>> summary = count_query.summarize(alpha=0.05)
+    >>> summary.select("scale", "accuracy").row(0)  # doctest: +NUMBER
+    (2.0, 6.43)
+    >>> dp_count = count_query.release().collect().item()
 
     # /count
 
 
     # mean
-    >>> mean_query = (
-    ...     context.query()
-    ...     .impute_constant(imputed_value)
-    ...     .clamp(bounds)
-    ...     .resize(size=dp_count, constant=imputed_value)
-    ...     .mean()
-    ...     .laplace()
-    ... )
-
-    >>> dp_mean = mean_query.release()
+    >>> sum_query = context.query().select(pl.col("score").dp.sum(bounds=bounds))
+    >>> dp_sum = sum_query.release().collect().item()
+    >>> dp_mean = dp_sum / max(1, dp_count)
 
     # /mean
