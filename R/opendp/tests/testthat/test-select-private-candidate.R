@@ -1,7 +1,7 @@
 library(opendp)
 enable_features("contrib")
 
-test_that("private candidate selectors support threshold selection", {
+test_that("private candidate selectors support threshold and best-of-k", {
   space <- c(vector_domain(atom_domain(.T = "f64")), symmetric_distance())
 
   m_count <- space |>
@@ -29,10 +29,23 @@ test_that("private candidate selectors support threshold selection", {
   expect_type(release[[2]], "double")
   expect_equal(m_threshold(d_in = 1L), 2 * m_scored_candidate(d_in = 1L))
 
+  m_best <- make_select_private_candidate_best(
+    m_scored_candidate,
+    mean_repetitions = 2.0,
+    distribution = "negative_binomial",
+    eta = 0.5
+  )
+
   m_legacy <- make_select_private_candidate(
     m_scored_candidate,
     stop_probability = 0.5,
     threshold = 23.0
   )
   expect_equal(m_legacy(d_in = 1L), 2 * m_scored_candidate(d_in = 1L))
+
+  release_best <- m_best(arg = c(10.0, 12.0, 15.0))
+  expect_type(release_best, "list")
+  expect_length(release_best, 2L)
+  expect_type(release_best[[1]], "double")
+  expect_type(release_best[[2]], "double")
 })

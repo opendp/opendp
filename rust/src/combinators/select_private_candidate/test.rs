@@ -8,8 +8,11 @@ use crate::{
     traits::{SaturatingCast, samplers::sample_discrete_laplace},
 };
 
-use super::make_select_private_candidate_at_least as select_at_least;
 use super::*;
+use super::{
+    make_select_private_candidate_at_least as select_at_least,
+    make_select_private_candidate_best as select_best,
+};
 
 fn make_test_scorer()
 -> Fallible<Measurement<AtomDomain<u32>, AbsoluteDistance<u32>, MaxDivergence, (f64, &'static str)>>
@@ -49,6 +52,50 @@ fn test_private_selection_with_nan() -> Fallible<()> {
 }
 
 #[test]
+fn test_private_selection_mean_one() -> Fallible<()> {
+    let scorer = make_test_scorer()?;
+    let thresholded = select_at_least(scorer.clone(), 1.0, 12.0, Repetitions::Geometric)?;
+    assert_eq!(thresholded.map(&1)?, scorer.map(&1)?);
+
+    for law in [
+        Repetitions::Geometric,
+        Repetitions::Logarithmic,
+        Repetitions::NegativeBinomial { eta: 0.5 },
+    ] {
+        let selected = select_best(scorer.clone(), 1.0, law)?;
+        assert!(selected.invoke(&10)?.is_some());
+        assert_eq!(selected.map(&1)?, scorer.map(&1)?);
+    }
+
+    Ok(())
+}
+
+#[test]
+fn test_private_selection_rejects_unsupported_combinations() -> Fallible<()> {
+    let m_max = make_test_scorer()?;
+    assert!(
+        select_best(
+            m_max.clone(),
+            2.0,
+            Repetitions::NegativeBinomial { eta: -1.0 }
+        )
+        .is_err()
+    );
+    assert!(
+        select_best(
+            m_max.clone(),
+            1.0,
+            Repetitions::NegativeBinomial { eta: -1.0 }
+        )
+        .is_err()
+    );
+    assert!(select_at_least(m_max.clone(), f64::NAN, 10.0, Repetitions::Geometric).is_err());
+    assert!(select_at_least(m_max, 2.0, f64::NAN, Repetitions::Geometric).is_err());
+
+    Ok(())
+}
+
+#[test]
 #[allow(deprecated)]
 fn test_private_selection_legacy_stopping_probability() -> Fallible<()> {
     let scorer = make_test_scorer()?;
@@ -76,14 +123,100 @@ fn test_select_at_least_includes_minimum() -> Fallible<()> {
 }
 
 #[test]
-fn test_geometric_threshold_map() -> Fallible<()> {
+fn test_generalized_threshold_selection() -> Fallible<()> {
     let scorer = make_test_scorer()?;
-    for (mean, factor) in [(1.0, 1.0), (100.0, 2.0)] {
-        let selected = select_at_least(scorer.clone(), mean, 12.0, Repetitions::Geometric)?;
-        assert_eq!(selected.map(&1)?, factor);
+    for eta in [-0.5, 0.0, 0.5, 1.0] {
+        let law = Repetitions::NegativeBinomial { eta };
+        let selected = select_at_least(scorer.clone(), 3.0, 12.0, law.clone())?;
+        let best = select_best(scorer.clone(), 3.0, law)?;
+        assert_eq!(best.map(&1)?, 2.0 + eta);
+        assert_eq!(selected.map(&1)?, if eta == 1.0 { 2.0 } else { 2.0 + eta });
     }
-    for mean in [0.0, f64::NAN, f64::INFINITY] {
-        assert!(select_at_least(scorer.clone(), mean, 12.0, Repetitions::Geometric).is_err());
+
+    Ok(())
+}
+
+#[test]
+fn test_selection_order_and_early_exit() -> Fallible<()> {
+    let candidates = [
+        (f64::NAN, "invalid"),
+        (2.0, "first passing"),
+        (3.0, "first maximum"),
+        (3.0, "last maximum"),
+        (f64::NAN, "invalid"),
+        (1.0, "last"),
+    ];
+    let mut draws = candidates.into_iter();
+    let selected = select_candidates(UBig::from(6u8), Some(2.0), || Ok(draws.next().unwrap()))?;
+    assert_eq!(selected, Some((2.0, "first passing")));
+    assert_eq!(draws.len(), 4);
+
+    let mut draws = candidates.into_iter();
+    let best = select_candidates(UBig::from(6u8), None, || Ok(draws.next().unwrap()))?;
+    assert_eq!(best, Some((3.0, "last maximum")));
+    assert_eq!(draws.len(), 0);
+
+    for threshold in [None, Some(0.0)] {
+        assert_eq!(
+            select_candidates(UBig::ONE, threshold, || Ok((f64::NAN, ())))?,
+            None
+        );
+        assert_eq!(
+            select_candidates(UBig::ZERO, threshold, || -> Fallible<(f64, ())> {
+                panic!("empty repetition budget must not invoke the measurement")
+            })?,
+            None
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn test_threshold_success_probability() -> Fallible<()> {
+    use crate::traits::samplers::{sample_standard_bernoulli, test::run_wilson_test};
+
+    let scorer = Measurement::new(
+        AtomDomain::<u32>::default(),
+        AbsoluteDistance::<u32>::default(),
+        MaxDivergence,
+        Function::new_fallible(|_| {
+            Ok((
+                if sample_standard_bernoulli()? {
+                    1.0
+                } else {
+                    0.0
+                },
+                (),
+            ))
+        }),
+        PrivacyMap::new(|_| 0.0),
+    )?;
+
+    let mean = 3.0_f64;
+    // eta=-1/2 has gamma=1/(2*mean-1)^2.
+    let gamma = (2.0 * mean - 1.0).recip().powi(2);
+    let nb_failure = (1.0 - ((1.0 + gamma) / 2.0).sqrt()) / (1.0 - gamma.sqrt());
+    for (law, probability) in [
+        (Repetitions::Geometric, 0.75),
+        (
+            Repetitions::NegativeBinomial { eta: -0.5 },
+            1.0 - nb_failure,
+        ),
+    ] {
+        let selected = select_at_least(scorer.clone(), mean, 1.0, law)?;
+        run_wilson_test(
+            || match selected.invoke(&0).unwrap() {
+                Some((score, _)) => {
+                    assert_eq!(score, 1.0);
+                    true
+                }
+                None => false,
+            },
+            probability,
+            10_000,
+            1e-6,
+            "threshold success probability",
+        );
     }
     Ok(())
 }

@@ -12,6 +12,8 @@ pub use cks20::*;
 mod geometric;
 pub use geometric::*;
 
+pub(crate) mod negative_binomial;
+
 mod psrn;
 pub use psrn::*;
 

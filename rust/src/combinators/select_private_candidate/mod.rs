@@ -2,9 +2,15 @@ use crate::{
     core::{Domain, Function, Measurement, Metric, MetricSpace, PrivacyMap},
     error::Fallible,
     measures::MaxDivergence,
-    traits::{CastInternalRational, InfMul, samplers::sample_bernoulli_rational},
+    traits::{
+        CastInternalRational, SInterval,
+        samplers::{
+            negative_binomial::sample_truncated_negative_binomial_rational,
+            sample_bernoulli_rational,
+        },
+    },
 };
-use dashu::rational::RBig;
+use dashu::{integer::UBig, rational::RBig};
 use opendp_derive::bootstrap;
 use std::fmt::Debug;
 
@@ -14,7 +20,16 @@ mod ffi;
 #[cfg(test)]
 mod test;
 
-/// Repetition law for private candidate selection.
+mod bounds;
+
+use bounds::solve_nb_x_from_mean;
+
+/// Repetition law for repeated private candidate selection.
+///
+/// `NegativeBinomial { eta }` uses the Papernot--Steinke truncated negative-binomial family,
+/// with `-1 < eta <= 1`, `eta = 1` corresponding to the geometric case and `eta = 0` corresponding to the
+/// logarithmic case. The rate is rounded conservatively to f64, so the actual
+/// mean may be substantially smaller than requested when eta is close to -1.
 #[derive(Clone, Debug)]
 pub enum Repetitions {
     NegativeBinomial { eta: f64 },
@@ -23,6 +38,26 @@ pub enum Repetitions {
 impl Repetitions {
     #[allow(non_upper_case_globals)]
     pub const Geometric: Self = Self::NegativeBinomial { eta: 1.0 };
+
+    #[allow(non_upper_case_globals)]
+    pub const Logarithmic: Self = Self::NegativeBinomial { eta: 0.0 };
+
+    // Resolve a law whose expected count is at most the requested mean.
+    fn resolve(self, mean: f64) -> Fallible<ResolvedRepetitions> {
+        match self {
+            Self::NegativeBinomial { eta } => {
+                if !(-1.0 < eta && eta <= 1.0) {
+                    return fallible!(MakeMeasurement, "eta must be in (-1, 1]");
+                }
+                if mean == 1.0 {
+                    return Ok(ResolvedRepetitions::FixedOne);
+                }
+
+                let x = solve_nb_x_from_mean(mean, eta)?;
+                Ok(ResolvedRepetitions::NegativeBinomial { eta, x, mean })
+            }
+        }
+    }
 }
 
 impl Default for Repetitions {
@@ -31,11 +66,75 @@ impl Default for Repetitions {
     }
 }
 
+fn make_select_private_candidate_impl<
+    DI: 'static + Domain,
+    MI: 'static + Metric,
+    TO: 'static + Debug,
+>(
+    measurement: Measurement<DI, MI, MaxDivergence, (f64, TO)>,
+    mean: f64,
+    threshold: Option<f64>,
+    distribution: Repetitions,
+) -> Fallible<Measurement<DI, MI, MaxDivergence, Option<(f64, TO)>>>
+where
+    (DI, MI): MetricSpace,
+{
+    if !mean.is_finite() || mean < 1.0 {
+        return fallible!(
+            MakeMeasurement,
+            "mean_repetitions must be finite and at least 1"
+        );
+    }
+    if threshold.is_some_and(|score| !score.is_finite()) {
+        return fallible!(MakeMeasurement, "min_score must be finite");
+    }
+    let repetitions = match (threshold, &distribution) {
+        (Some(_), Repetitions::NegativeBinomial { eta }) if *eta == 1.0 && mean > 1.0 => {
+            ResolvedRepetitions::GeometricThreshold {
+                mean,
+                stop_probability: RBig::ONE / mean.into_rational()?,
+            }
+        }
+        _ => distribution.resolve(mean)?,
+    };
+
+    let function = measurement.function.clone();
+    let privacy_map = new_privacy_map(measurement.privacy_map.clone(), &repetitions)?;
+
+    Measurement::new(
+        measurement.input_domain.clone(),
+        measurement.input_metric.clone(),
+        measurement.output_measure.clone(),
+        Function::new_fallible(move |arg| {
+            if let (
+                Some(min_score),
+                ResolvedRepetitions::GeometricThreshold {
+                    stop_probability, ..
+                },
+            ) = (threshold, &repetitions)
+            {
+                loop {
+                    let next = function.eval(arg)?;
+                    if next.0 >= min_score {
+                        return Ok(Some(next));
+                    }
+                    if sample_bernoulli_rational(stop_probability.clone())? {
+                        return Ok(None);
+                    }
+                }
+            }
+            select_candidates(repetitions.sample()?, threshold, || function.eval(arg))
+        }),
+        privacy_map,
+    )
+}
+
 /// Return the first private candidate whose score is at least `min_score`.
 ///
 /// The expected number of invocations is at most `mean_repetitions`.
-/// Geometric repetitions stop with probability 1 / mean_repetitions after each failure.
-/// A base measurement satisfying epsilon-DP yields a 2*epsilon-DP measurement.
+/// Geometric repetitions use a memoryless stop bit and the tighter conditional bound.
+/// Other laws use the corresponding best-selection bound on binary passing scores.
+/// Accepts base measurements under pure DP.
 pub fn make_select_private_candidate_at_least<
     DI: 'static + Domain,
     MI: 'static + Metric,
@@ -49,44 +148,28 @@ pub fn make_select_private_candidate_at_least<
 where
     (DI, MI): MetricSpace,
 {
-    if !mean_repetitions.is_finite() || mean_repetitions < 1.0 {
-        return fallible!(
-            MakeMeasurement,
-            "mean_repetitions must be finite and at least 1"
-        );
-    }
-    if !min_score.is_finite() {
-        return fallible!(MakeMeasurement, "min_score must be finite");
-    }
-    let Repetitions::NegativeBinomial { eta } = distribution;
-    if eta != 1.0 {
-        return fallible!(MakeMeasurement, "only geometric repetitions are supported");
-    }
+    make_select_private_candidate_impl(measurement, mean_repetitions, Some(min_score), distribution)
+}
 
-    let stop_probability = RBig::ONE / mean_repetitions.into_rational()?;
-    let function = measurement.function.clone();
-    let privacy_map = measurement.privacy_map.clone();
-    let factor = if mean_repetitions == 1.0 { 1.0 } else { 2.0 };
-
-    Measurement::new(
-        measurement.input_domain.clone(),
-        measurement.input_metric.clone(),
-        measurement.output_measure.clone(),
-        Function::new_fallible(move |arg| {
-            loop {
-                let next = function.eval(arg)?;
-                if next.0 >= min_score {
-                    return Ok(Some(next));
-                }
-                if stop_probability == RBig::ONE
-                    || sample_bernoulli_rational(stop_probability.clone())?
-                {
-                    return Ok(None);
-                }
-            }
-        }),
-        PrivacyMap::new_fallible(move |d_in| privacy_map.eval(d_in)?.inf_mul(&factor)),
-    )
+/// Return the highest-scoring private candidate among a random number of candidates.
+/// Ignores NaN scores, breaking ties in favor of the latest draw.
+/// Returns `None` if no valid score is drawn.
+///
+/// The `mean_repetitions` bounds the expected repetition count; `distribution` selects its law.
+/// Accepts base measurements under pure DP.
+pub fn make_select_private_candidate_best<
+    DI: 'static + Domain,
+    MI: 'static + Metric,
+    TO: 'static + Debug,
+>(
+    measurement: Measurement<DI, MI, MaxDivergence, (f64, TO)>,
+    mean_repetitions: f64,
+    distribution: Repetitions,
+) -> Fallible<Measurement<DI, MI, MaxDivergence, Option<(f64, TO)>>>
+where
+    (DI, MI): MetricSpace,
+{
+    make_select_private_candidate_impl(measurement, mean_repetitions, None, distribution)
 }
 
 #[bootstrap(
@@ -129,4 +212,74 @@ where
         threshold,
         Repetitions::Geometric,
     )
+}
+
+impl ResolvedRepetitions {
+    /// Sample exactly from the resolved repetition law.
+    fn sample(&self) -> Fallible<UBig> {
+        match self {
+            Self::GeometricThreshold { .. } => {
+                unreachable!("threshold selection samples stop bits")
+            }
+            Self::FixedOne => Ok(UBig::ONE),
+            Self::NegativeBinomial { eta, x, .. } => {
+                let x_r = RBig::try_from(*x)?;
+                sample_truncated_negative_binomial_rational(eta.into_rational()?, x_r)
+            }
+        }
+    }
+}
+
+// Select from an already sampled repetition budget.
+fn select_candidates<T>(
+    mut remaining: UBig,
+    threshold: Option<f64>,
+    mut draw: impl FnMut() -> Fallible<(f64, T)>,
+) -> Fallible<Option<(f64, T)>> {
+    let mut best = None;
+    while remaining > UBig::ZERO {
+        let next = draw()?;
+        if let Some(min_score) = threshold {
+            if next.0 >= min_score {
+                return Ok(Some(next));
+            }
+        } else {
+            best = choose(best, next);
+        }
+        remaining -= UBig::ONE;
+    }
+    Ok(best)
+}
+
+/// Keep the highest non-NaN score, breaking ties in favor of the latest draw.
+fn choose<T>(best: Option<(f64, T)>, next: (f64, T)) -> Option<(f64, T)> {
+    if next.0.is_nan() {
+        return best;
+    }
+
+    let Some(best) = best else { return Some(next) };
+    Some(if best.0 > next.0 { best } else { next })
+}
+
+#[derive(Clone, Debug)]
+enum ResolvedRepetitions {
+    GeometricThreshold { mean: f64, stop_probability: RBig },
+    FixedOne,
+    NegativeBinomial { eta: f64, x: f64, mean: f64 },
+}
+
+fn new_privacy_map<MI: 'static + Metric>(
+    base_map: PrivacyMap<MI, MaxDivergence>,
+    repetitions: &ResolvedRepetitions,
+) -> Fallible<PrivacyMap<MI, MaxDivergence>> {
+    let factor = match repetitions {
+        ResolvedRepetitions::FixedOne => return Ok(base_map),
+        ResolvedRepetitions::GeometricThreshold { .. } => SInterval::point(2.0)?,
+        ResolvedRepetitions::NegativeBinomial { eta, .. } => {
+            (SInterval::point(2.0)? + SInterval::point(*eta)?)?
+        }
+    };
+    Ok(PrivacyMap::new_fallible(move |d_in| {
+        (SInterval::point(base_map.eval(d_in)?)? * factor.clone())?.upper_f64()
+    }))
 }

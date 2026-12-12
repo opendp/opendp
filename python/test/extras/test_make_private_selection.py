@@ -48,6 +48,15 @@ def test_private_selection_threshold_composition():
     assert legacy.map(1) == 2 * m_scored_candidate.map(1)
 
 
+def test_private_selection_best_candidate():
+    m_plugin = make_laplace_scorer()
+    selected = dp.c.make_select_private_candidate_best(m_plugin, mean_repetitions=2.0)
+    score, candidate = selected(20.0)
+    assert isinstance(score, float)
+    assert candidate == "candidate"
+    assert selected.map(1.0) == 3.0
+
+
 def test_private_selection_no_answer():
     m_plugin = make_laplace_scorer()
     m_select = dp.c.make_select_private_candidate_at_least(
@@ -55,3 +64,21 @@ def test_private_selection_no_answer():
     )
     assert m_select(20.0) is None
     assert m_select.map(1.0) == 2.0
+
+
+def test_private_selection_distribution_arguments():
+    m_pure = make_laplace_scorer()
+    for select, kwargs in (
+        (dp.c.make_select_private_candidate_at_least, {"min_score": 0.0}),
+        (dp.c.make_select_private_candidate_best, {}),
+    ):
+        assert select(m_pure, 1.0, **kwargs).map(1.0) == 1.0
+        assert select(m_pure, 2.0, eta=-0.5, **kwargs).map(1.0) == 1.5
+        assert select(m_pure, 2.0, eta=0.0, **kwargs).map(1.0) == 2.0
+        for eta in (-1.0, 1.5, float("nan"), float("inf")):
+            with pytest.raises(Exception):
+                select(m_pure, 2.0, eta=eta, **kwargs)
+        with pytest.raises(Exception):
+            select(m_pure, 2.0, distribution="poisson", **kwargs)
+        with pytest.raises(Exception):
+            select(m_pure, 2.0, distribution="geometric", **kwargs)
