@@ -1,3 +1,4 @@
+use dashu::integer::UBig;
 use statrs::function::{erf, gamma::gamma_ur};
 
 use crate::error::Fallible;
@@ -238,4 +239,20 @@ pub fn assert_close_normal(est: f64, target: f64, se: f64, what: &str) {
 pub fn assert_close_binomial_mean(p_hat: f64, p: f64, n: usize, what: &str) {
     let se = (p * (1.0 - p) / (n as f64)).sqrt();
     assert_close_normal(p_hat, p, se, what);
+}
+
+pub(crate) fn histogram_ubig(
+    mut sampler: impl FnMut() -> Fallible<UBig>,
+    n: usize,
+    start: u64,
+    explicit_bins: usize,
+) -> Vec<u64> {
+    let mut observed = vec![0; explicit_bins + 1];
+    for _ in 0..n {
+        let sample = u64::try_from(sampler().unwrap()).unwrap();
+        assert!(sample >= start);
+        let idx = usize::try_from(sample - start).unwrap().min(explicit_bins);
+        observed[idx] += 1;
+    }
+    observed
 }

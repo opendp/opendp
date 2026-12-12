@@ -14,6 +14,30 @@ fn test_mean_certification() -> Fallible<()> {
 }
 
 #[test]
+fn test_poisson_generic_bound() -> Fallible<()> {
+    let base = Function::new(|_: &f64| 0.01);
+    let curve = RdpAccountant::poisson(2.0)?.curve(base)?;
+    let generic = 2.0 * (0.02f64).exp_m1() / 2.0;
+    let got = curve.eval(&3.0)?;
+    assert!(got >= generic - 1e-14 && got <= generic + 1e-14);
+    Ok(())
+}
+
+#[test]
+fn test_poisson_specialized_bound() -> Fallible<()> {
+    let base = Function::new(|_: &f64| 0.4);
+    let mean = 100.0;
+    let curve = RdpAccountant::poisson(mean)?.curve(base)?;
+    let alpha = 3.0;
+    let generic = mean * (0.8f64).exp_m1() / 2.0;
+    let specialized = 0.4 + mean * (1.0 / 3.0) * (2.0f64 / 3.0).powi(2) + mean.ln() / 2.0;
+    let got = curve.eval(&alpha)?;
+    assert!(got < generic);
+    assert!((got - specialized).abs() < 1e-12);
+    Ok(())
+}
+
+#[test]
 fn test_auxiliary_order_improves_bound() -> Fallible<()> {
     let base = Function::new(|a: &f64| a * 0.01);
     let x = solve_nb_x_from_mean(100.0, 1.0)?;
@@ -97,11 +121,45 @@ fn test_zero_privacy_loss() -> Fallible<()> {
     let accountants = [
         RdpAccountant::conditional(10.0)?,
         RdpAccountant::negative_binomial(1.0, x, 10.0)?,
+        RdpAccountant::poisson(10.0)?,
     ];
     for accountant in accountants {
         let curve = accountant.curve(base.clone())?;
         for alpha in [1.5, 2.0, 4.0, 100.0] {
             assert_eq!(curve.eval(&alpha)?, 0.0);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn test_poisson_empty_atom() -> Fallible<()> {
+    // Both directions of the exact three-point distribution, including
+    // the independent empty atom. Check the boundary and larger means.
+    for mean in [1.0_f64, 1.01, 2.0, 10.0, 100.0] {
+        let pmf = |p: f64| {
+            [
+                (-mean).exp(),
+                (-mean * p).exp() * (-mean * (1.0 - p)).exp_m1().abs(),
+                -(-mean * p).exp_m1(),
+            ]
+        };
+        for q in [0.5001_f64, 0.51, 0.6] {
+            let p = 0.5_f64;
+            let epsilon = (p / q).ln().abs().max(((1.0 - p) / (1.0 - q)).ln().abs());
+            let base = Function::new(move |_: &f64| epsilon + 1e-15);
+            let curve = RdpAccountant::poisson(mean)?.curve(base)?;
+            for alpha in [1.1, 2.0, 4.0, 16.0] {
+                for (p, q) in [(pmf(p), pmf(q)), (pmf(q), pmf(p))] {
+                    let moment: f64 = p
+                        .iter()
+                        .zip(q)
+                        .map(|(&p, q)| p * ((alpha - 1.0) * (p / q).ln()).exp())
+                        .sum();
+                    let actual = moment.ln() / (alpha - 1.0);
+                    assert!(curve.eval(&alpha)? + 1e-12 >= actual);
+                }
+            }
         }
     }
     Ok(())
@@ -126,6 +184,10 @@ fn test_overflow_fallback() -> Fallible<()> {
     });
     let curve = RdpAccountant::conditional(10.0)?.curve(base)?;
     assert!(curve.eval(&3.0)?.is_finite());
+    assert_eq!(curve.eval(&4.0)?, f64::INFINITY);
+
+    let base = Function::new(|_: &f64| 1000.0);
+    let curve = RdpAccountant::poisson(2.0)?.curve(base)?;
     assert_eq!(curve.eval(&4.0)?, f64::INFINITY);
     Ok(())
 }

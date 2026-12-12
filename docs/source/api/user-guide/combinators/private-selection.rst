@@ -130,7 +130,8 @@ and ``distribution`` determines the sampling distribution for the number of repe
 
 The default ``distribution="negative_binomial"`` supports ``-1 < eta <= 1``.
 Omit ``eta`` for geometric repetitions (``eta=1``), or set ``eta=0`` for logarithmic
-repetitions. Require finite ``mean_repetitions >= 1``.
+repetitions. Use ``distribution="poisson"`` only with a Renyi-DP measurement,
+and omit ``eta``. Both distributions require finite ``mean_repetitions >= 1``.
 The mean is an expectation bound, not a hard cap on invocations.
 The negative-binomial rate parameter is rounded conservatively to floating-point
 precision. In extreme cases, particularly when ``eta`` is very close to ``-1``,
@@ -194,8 +195,14 @@ not expose these through logging or other side effects.
             curve <- meas_best(d_in = 1.0)
             curve(4.0)
 
+The Poisson distribution requires Renyi-DP and a mean of at least one. Its privacy map uses
+a generic Poisson-composition bound at all orders, taking the tighter
+Papernot–Steinke bound where the latter's conditions hold. A bound may
+still be infinite at some orders.
+
 For negative-binomial repetitions, ``mean_repetitions=1`` invokes the base
-measurement exactly once, with its privacy map unchanged.
+measurement exactly once, with its privacy map unchanged. The Poisson distribution
+retains its usual random count at ``mean_repetitions=1``.
 
 The Gaussian user-measurement examples illustrate the mathematical privacy
 map; production implementations should use a cryptographically secure sampler.

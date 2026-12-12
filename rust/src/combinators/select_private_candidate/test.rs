@@ -104,6 +104,7 @@ fn test_private_selection_mean_one() -> Fallible<()> {
 #[test]
 fn test_private_selection_rejects_unsupported_combinations() -> Fallible<()> {
     let m_max = make_test_scorer()?;
+    assert!(select_best(m_max.clone(), 2.0, Repetitions::Poisson).is_err());
     assert!(
         select_best(
             m_max.clone(),
@@ -124,7 +125,7 @@ fn test_private_selection_rejects_unsupported_combinations() -> Fallible<()> {
 
     let m_rdp = make_rdp_test_scorer()?;
     for mean in [-1.0, 0.0, 0.5] {
-        assert!(select_best(m_rdp.clone(), mean, Repetitions::Geometric).is_err());
+        assert!(select_best(m_rdp.clone(), mean, Repetitions::Poisson).is_err());
     }
     assert!(select_at_least(m_rdp, 2.0, f64::NAN, Repetitions::Geometric).is_err());
     Ok(())
@@ -175,14 +176,19 @@ fn test_generalized_threshold_selection() -> Fallible<()> {
     let conditional = RdpAccountant::conditional(mean)?.curve(base.clone())?;
     assert_eq!(geometric.map(&1)?.eval(&4.0)?, conditional.eval(&4.0)?);
 
-    let law = Repetitions::NegativeBinomial { eta: -0.5 };
-    let accountant =
-        RdpAccountant::negative_binomial(-0.5, solve_nb_x_from_mean(mean, -0.5)?, mean)?;
-    let expected = accountant.curve(base)?.eval(&4.0)?;
-    let selected = select_at_least(scorer.clone(), mean, 12.0, law.clone())?;
-    let best = select_best(scorer, mean, law)?;
-    assert_eq!(selected.map(&1)?.eval(&4.0)?, expected);
-    assert_eq!(best.map(&1)?.eval(&4.0)?, expected);
+    for (law, accountant) in [
+        (
+            Repetitions::NegativeBinomial { eta: -0.5 },
+            RdpAccountant::negative_binomial(-0.5, solve_nb_x_from_mean(mean, -0.5)?, mean)?,
+        ),
+        (Repetitions::Poisson, RdpAccountant::poisson(mean)?),
+    ] {
+        let expected = accountant.curve(base.clone())?.eval(&4.0)?;
+        let selected = select_at_least(scorer.clone(), mean, 12.0, law.clone())?;
+        let best = select_best(scorer.clone(), mean, law)?;
+        assert_eq!(selected.map(&1)?.eval(&4.0)?, expected);
+        assert_eq!(best.map(&1)?.eval(&4.0)?, expected);
+    }
     Ok(())
 }
 
@@ -252,6 +258,7 @@ fn test_threshold_success_probability() -> Fallible<()> {
             Repetitions::NegativeBinomial { eta: -0.5 },
             1.0 - nb_failure,
         ),
+        (Repetitions::Poisson, -(-mean / 2.0).exp_m1()),
     ] {
         let selected = select_at_least(scorer.clone(), mean, 1.0, law)?;
         run_wilson_test(

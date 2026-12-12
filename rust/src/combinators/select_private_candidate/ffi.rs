@@ -85,6 +85,12 @@ fn parse_repetitions(distribution: &str, eta: Option<f64>) -> Fallible<Repetitio
         "negative_binomial" => Ok(Repetitions::NegativeBinomial {
             eta: eta.unwrap_or(1.0),
         }),
+        "poisson" => {
+            if eta.is_some() {
+                return fallible!(FFI, "eta must be omitted when distribution is \"poisson\"");
+            }
+            Ok(Repetitions::Poisson)
+        }
         _ => fallible!(FFI, "unrecognized distribution value: {}", distribution),
     }
 }
@@ -107,16 +113,17 @@ fn parse_eta(eta: *const AnyObject) -> Fallible<Option<f64>> {
 /// `mean_repetitions` bounds the expected number of invocations.
 /// Negative-binomial rate rounding may reduce the actual mean, especially near eta = -1.
 /// Only the selected output is accounted for, not intermediate releases, timing or failures.
-/// `distribution` is "negative_binomial".
+/// `distribution` is "negative_binomial" or "poisson".
 /// For negative binomial, `eta` must be in (-1, 1] and defaults to 1 (geometric).
+/// For Poisson, omit `eta` and use a Rényi-DP base measurement.
 /// Geometric threshold selection uses the tighter conditional-selection bound.
 ///
 /// # Arguments
 /// * `measurement` - A measurement releasing a pair of (score, candidate).
 /// * `mean_repetitions` - Upper bound on the expected number of invocations.
 /// * `min_score` - Minimum acceptable score.
-/// * `distribution` - Repetition distribution (negative_binomial).
-/// * `eta` - Shape parameter in (-1, 1], defaults to 1.
+/// * `distribution` - Repetition distribution (negative_binomial or poisson).
+/// * `eta` - Negative-binomial shape in (-1, 1], defaults to 1; omit for Poisson.
 fn make_select_private_candidate_at_least(
     measurement: &AnyMeasurement,
     mean_repetitions: f64,
@@ -162,15 +169,16 @@ pub extern "C" fn opendp_combinators__make_select_private_candidate_at_least(
 /// `mean_repetitions` bounds the expected number of invocations.
 /// Negative-binomial rate rounding may reduce the actual mean, especially near eta = -1.
 /// Only the selected output is accounted for, not intermediate releases, timing or failures.
-/// `distribution` is "negative_binomial".
+/// `distribution` is "negative_binomial" or "poisson".
 /// For negative binomial, `eta` must be in (-1, 1] and defaults to 1 (geometric).
+/// For Poisson, omit `eta` and use a Rényi-DP base measurement.
 /// NaN scores are ignored; ties favor the latest draw. Returns None if no valid score is drawn.
 ///
 /// # Arguments
 /// * `measurement` - A measurement releasing a pair of (score, candidate).
 /// * `mean_repetitions` - Upper bound on the expected number of invocations.
-/// * `distribution` - Repetition distribution (negative_binomial).
-/// * `eta` - Shape parameter in (-1, 1], defaults to 1.
+/// * `distribution` - Repetition distribution (negative_binomial or poisson).
+/// * `eta` - Negative-binomial shape in (-1, 1], defaults to 1; omit for Poisson.
 fn make_select_private_candidate_best(
     measurement: &AnyMeasurement,
     mean_repetitions: f64,
