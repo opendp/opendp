@@ -14,6 +14,8 @@ pub use geometric::*;
 
 pub(crate) mod negative_binomial;
 
+pub(crate) mod poisson;
+
 mod psrn;
 pub use psrn::*;
 

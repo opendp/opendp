@@ -6,7 +6,7 @@ use crate::{
         CastInternalRational, SInterval,
         samplers::{
             negative_binomial::sample_truncated_negative_binomial_rational,
-            sample_bernoulli_rational,
+            poisson::sample_poisson, sample_bernoulli_rational,
         },
     },
 };
@@ -27,12 +27,14 @@ use private::ResolvedRepetitions;
 
 /// Repetition law for repeated private candidate selection.
 ///
+/// `Poisson` uses a Poisson repetition count with mean `mean >= 1`.
 /// `NegativeBinomial { eta }` uses the Papernot--Steinke truncated negative-binomial family,
 /// with `-1 < eta <= 1`, `eta = 1` corresponding to the geometric case and `eta = 0` corresponding to the
 /// logarithmic case. The rate is rounded conservatively to f64, so the actual
 /// mean may be substantially smaller than requested when eta is close to -1.
 #[derive(Clone, Debug)]
 pub enum Repetitions {
+    Poisson,
     NegativeBinomial { eta: f64 },
 }
 
@@ -46,6 +48,7 @@ impl Repetitions {
     // Resolve a law whose expected count is at most the requested mean.
     fn resolve(self, mean: f64) -> Fallible<ResolvedRepetitions> {
         match self {
+            Self::Poisson => Ok(ResolvedRepetitions::Poisson { mean }),
             Self::NegativeBinomial { eta } => {
                 if !(-1.0 < eta && eta <= 1.0) {
                     return fallible!(MakeMeasurement, "eta must be in (-1, 1]");
@@ -228,6 +231,7 @@ impl ResolvedRepetitions {
                 unreachable!("threshold selection samples stop bits")
             }
             Self::FixedOne => Ok(UBig::ONE),
+            Self::Poisson { mean } => sample_poisson(RBig::try_from(*mean)?),
             Self::NegativeBinomial { eta, x, .. } => {
                 let x_r = RBig::try_from(*x)?;
                 sample_truncated_negative_binomial_rational(eta.into_rational()?, x_r)
@@ -279,6 +283,7 @@ mod private {
     pub enum ResolvedRepetitions {
         GeometricThreshold { mean: f64, stop_probability: RBig },
         FixedOne,
+        Poisson { mean: f64 },
         NegativeBinomial { eta: f64, x: f64, mean: f64 },
     }
 
@@ -309,6 +314,9 @@ impl private::Sealed for MaxDivergence {
             ResolvedRepetitions::NegativeBinomial { eta, .. } => {
                 (SInterval::point(2.0)? + SInterval::point(*eta)?)?
             }
+            ResolvedRepetitions::Poisson { .. } => {
+                return fallible!(MakeMeasurement, "Poisson selection requires Rényi DP");
+            }
         };
         Ok(PrivacyMap::new_fallible(move |d_in| {
             (SInterval::point(base_map.eval(d_in)?)? * factor.clone())?.upper_f64()
@@ -329,6 +337,7 @@ impl private::Sealed for RenyiDivergence {
             ResolvedRepetitions::NegativeBinomial { eta, x, mean } => {
                 RdpAccountant::negative_binomial(*eta, *x, *mean)?
             }
+            ResolvedRepetitions::Poisson { mean } => RdpAccountant::poisson(*mean)?,
         };
 
         Ok(PrivacyMap::new_fallible(move |d_in| {

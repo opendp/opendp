@@ -79,6 +79,10 @@ pub(super) enum RdpAccountant {
         factor: SInterval,
         log_mean: SInterval,
     },
+    Poisson {
+        mean: SInterval,
+        log_mean: SInterval,
+    },
 }
 
 impl RdpAccountant {
@@ -99,6 +103,14 @@ impl RdpAccountant {
         })
     }
 
+    pub(super) fn poisson(mean: f64) -> Fallible<Self> {
+        debug_assert!(mean >= 1.0 && mean.is_finite());
+        Ok(Self::Poisson {
+            mean: point(mean)?,
+            log_mean: point(mean)?.ln()?,
+        })
+    }
+
     // Called once per evaluation of the base privacy map at d_in.
     pub(super) fn curve(&self, base: Function<f64, f64>) -> Fallible<Function<f64, f64>> {
         Ok(match self.clone() {
@@ -107,6 +119,7 @@ impl RdpAccountant {
                 factor,
                 log_mean,
             } => selection_curve(base, log_inv_gamma, factor, log_mean)?,
+            Self::Poisson { mean, log_mean } => poisson_curve(base, mean, log_mean),
         })
     }
 }
@@ -204,4 +217,44 @@ fn selection_curve(
         };
         or_infinity(bound())
     }))
+}
+
+/// Poisson composition and Theorem 6 of Papernot--Steinke (mean >= 1).
+fn poisson_curve(
+    base: Function<f64, f64>,
+    mean: SInterval,
+    log_mean: SInterval,
+) -> Function<f64, f64> {
+    Function::new_fallible(move |alpha: &f64| {
+        if !valid_order(*alpha) {
+            return Ok(f64::INFINITY);
+        }
+        let eps = or_infinity(base.eval(alpha))?;
+        if eps == 0.0 || eps == f64::INFINITY {
+            return Ok(eps);
+        }
+        let d = (point(*alpha)? - point(1.0)?)?;
+        let specialized = || -> Fallible<f64> {
+            let inv = point(*alpha)?.recip()?;
+            let log = (-inv.clone()).ln_1p()?;
+            if point(eps)?.upper() > (-log.clone()).lower() {
+                return Ok(f64::INFINITY);
+            }
+            let delta = (inv * (d.clone() * log)?.exp()?)?;
+            let term = (point(eps)? + (mean.clone() * delta)?)?;
+            (term + (log_mean.clone() / d.clone())?)?.upper_f64()
+        };
+        let generic = || -> Fallible<f64> {
+            let exponent = (d.clone() * point(eps)?)?;
+            // exp(exponent) is certainly larger than f64::MAX / mean * d
+            // for exponent > 2300: mean is at least the smallest positive
+            // f64 and d is at most f64::MAX. Avoid backend exponent limits.
+            if exponent.lower() > point(2300.0)?.upper() {
+                return Ok(f64::INFINITY);
+            }
+            let moment = exponent.exp_m1()?;
+            ((mean.clone() * moment)? / d.clone())?.upper_f64()
+        };
+        Ok(or_infinity(generic())?.min(or_infinity(specialized())?))
+    })
 }

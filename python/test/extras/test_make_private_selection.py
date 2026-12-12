@@ -89,10 +89,15 @@ def test_private_selection_distribution_arguments():
         assert select(m_pure, 1.0, **kwargs).map(1.0) == 1.0
         assert select(m_pure, 2.0, eta=-0.5, **kwargs).map(1.0) == 1.5
         assert select(m_pure, 2.0, eta=0.0, **kwargs).map(1.0) == 2.0
-        assert math.isfinite(select(m_rdp, 2.0, **kwargs).map(1.0)(4.0))
+        for distribution in ("negative_binomial", "poisson"):
+            assert math.isfinite(
+                select(m_rdp, 2.0, distribution=distribution, **kwargs).map(1.0)(4.0)
+            )
         for eta in (-1.0, 1.5, float("nan"), float("inf")):
             with pytest.raises(Exception):
                 select(m_pure, 2.0, eta=eta, **kwargs)
+        with pytest.raises(Exception):
+            select(m_rdp, 2.0, distribution="poisson", eta=1.0, **kwargs)
         with pytest.raises(Exception):
             select(m_pure, 2.0, distribution="poisson", **kwargs)
         with pytest.raises(Exception):
