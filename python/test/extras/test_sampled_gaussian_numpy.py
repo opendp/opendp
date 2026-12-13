@@ -9,6 +9,7 @@ from opendp.extras.numpy._make_sampled_gaussian import (
     epsilon_a_helper,
     make_sampled_gaussian,
 )
+
 dp.enable_features("contrib", "honest-but-curious", "idealized-numerics")
 
 
@@ -29,6 +30,7 @@ def test_helper_no_sampling_is_plain_gaussian():
 def test_helper_rejects_alpha_at_most_one():
     with pytest.raises(ValueError):
         epsilon_a_helper(0.1, 0.5, 1)
+
 
 def test_combinator_curve():
     m = make_sampled_gaussian(make_clipped_sum(), q=0.1, sigma=1.0)

@@ -9,7 +9,6 @@ CAP = 256
 
 
 def epsilon_a_helper(q, rho, alpha):
-    
     """Rényi DP curve of the Poisson-subsampled Gaussian mechanism, at one order.
 
     Computes the integer-order formula of Mironov, Talwar and Zhang (2019),
@@ -48,7 +47,9 @@ def epsilon_a_helper(q, rho, alpha):
 
     # log A_a: log of the sum over k of C(a, k) (1 - q)^(a - k) q^k e^((k^2 - k) rho)
     log_terms = [
-        math.lgamma(a + 1) - math.lgamma(k + 1) - math.lgamma(a - k + 1)
+        math.lgamma(a + 1)
+        - math.lgamma(k + 1)
+        - math.lgamma(a - k + 1)
         + (a - k) * math.log1p(-q)
         + k * math.log(q)
         + (k * k - k) * rho
@@ -61,7 +62,6 @@ def epsilon_a_helper(q, rho, alpha):
 
 
 def make_sampled_gaussian(T, q, sigma):
-
     """Make a measurement that Poisson-subsamples rows, applies ``T``, and adds Gaussian noise.
 
     Each row of the input is kept independently with probability ``q``.
@@ -89,9 +89,13 @@ def make_sampled_gaussian(T, q, sigma):
     if not isinstance(T, dp.Transformation):
         raise ValueError("T must be a Transformation")
     if T.input_metric != dp.symmetric_distance():
-        raise ValueError(f"T's input metric must be symmetric distance, got {T.input_metric}")
+        raise ValueError(
+            f"T's input metric must be symmetric distance, got {T.input_metric}"
+        )
     if T.output_metric.type.origin != "L2Distance":
-        raise ValueError(f"T's output metric must be L2 distance, got {T.output_metric}")
+        raise ValueError(
+            f"T's output metric must be L2 distance, got {T.output_metric}"
+        )
     if not 0 <= q <= 1:
         raise ValueError(f"q ({q}) must be in [0, 1]")
     if not (sigma > 0 and math.isfinite(sigma)):
@@ -108,11 +112,18 @@ def make_sampled_gaussian(T, q, sigma):
 
     def privacy_map(d_in):
         if d_in == 1:
+
             def curve(alpha):
                 return epsilon_a_helper(q, rho, alpha)
+
             return curve
         else:
             raise ValueError("only d_in = 1 is supported")
 
-    return dp.m.make_user_measurement(input_domain=T.input_domain, input_metric=T.input_metric, output_measure=dp.renyi_divergence(),
-                                      function=function, privacy_map=privacy_map)
+    return dp.m.make_user_measurement(
+        input_domain=T.input_domain,
+        input_metric=T.input_metric,
+        output_measure=dp.renyi_divergence(),
+        function=function,
+        privacy_map=privacy_map,
+    )
