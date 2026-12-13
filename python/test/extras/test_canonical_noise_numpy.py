@@ -5,73 +5,10 @@ from opendp.extras.numpy.canonical import (
     one_sided_pvalue,
     one_sided_uniformly_most_powerful_tests,
 )
-import math
 import pytest
 
 np = pytest.importorskip("numpy")
 stats = pytest.importorskip("scipy.stats")
-scipy = pytest.importorskip("scipy")
-
-
-def approx_trials(n, prob=1, alpha=0):
-    # solve a quadratic form for this
-    a = prob**2
-    b = -((2 * n * prob) + ((stats.norm.ppf(q=alpha) ** 2) * prob * (1 - prob)))
-    c = n**2
-    n_trials = (-b + math.sqrt(b**2 - (4 * a * c))) / (2 * a)
-    return int(round(n_trials))
-
-
-# generate random samples from Tulap distribution using rejection sampling
-# used for more efficient sampling from the Tulap distribution in tests
-def sample_tulap_fast(n, shift, d_in, d_out):
-    """Fast inexact sampling from the Tulap distribution"""
-    epsilon, delta = d_out
-    b = math.exp(-epsilon)
-    q = (2 * delta * b) / (1 - b + 2 * delta * b)
-
-    # q represents truncation
-    if q >= 0:
-        alpha = 0.95
-        lcut = q / 2
-        rcut = q / 2
-
-        # calculate actual amount needed
-        q = lcut + rcut
-        n2 = approx_trials(n=n, prob=(1 - q), alpha=alpha)
-
-        # sample from the original Tulambda distribution
-        geos1 = stats.geom.rvs(size=n2, p=(1 - b))
-        geos2 = stats.geom.rvs(size=n2, p=(1 - b))
-        unifs = stats.uniform.rvs(
-            loc=-1 / 2, scale=1, size=n2
-        )  # range = [loc, loc+scale]
-        samples = shift + geos1 - geos2 + unifs  # numpy ndarray
-
-        # cut the tails based on the untampered CDF (i.e. no cuts)
-        probs = _cnd_cdf(samples, shift=shift, d_in=d_in, d_out=(epsilon, 0.0))
-        is_mid_bool = np.logical_and(
-            np.less_equal(lcut, probs), np.less_equal(probs, (1 - rcut))
-        ).astype(int)
-        is_mid = []
-        for i in range(len(is_mid_bool)):
-            if is_mid_bool[i] == 1:
-                is_mid.append(i)
-
-        mids = samples[is_mid]
-        length = len(mids)
-        while length < n:
-            diff = n - length
-            Zs = sample_tulap_fast(n=diff, shift=shift, d_in=d_in, d_out=d_out)
-            mids = np.concatenate((mids, Zs), axis=None)
-            length = len(mids)
-        return mids[:n]
-
-    geos1 = stats.geom.rvs(size=n2, p=(1 - b))
-    geos2 = stats.geom.rvs(size=n2, p=(1 - b))
-    unifs = stats.uniform.rvs(loc=-1 / 2, scale=1, size=n2)
-    samples = shift + (geos1 - geos2 + unifs) * d_in
-    return samples
 
 
 def test__tulap_cdf_positive_input():
@@ -112,11 +49,14 @@ def test__tulap_cdf_array_input():
     )
 
 
-def test__tulap_cdf_inf_handling():
-    """Test to ensure infinities are handled correctly"""
-    with pytest.warns():
-        result = _cnd_cdf(np.array([np.inf]), shift=0.0, d_in=1.0, d_out=(0.1, 1e-8))
-    assert not np.isinf(result).any(), "Result should not contain infinities"
+def test__tulap_cdf_limits():
+    t = np.array([-np.inf, -0.5, 0.0, 0.5, np.inf])
+    assert np.allclose(_cnd_cdf(t, 0.0, 1.0, (1000.0, 0.0)), [0, 0, 0.5, 1, 1])
+    assert np.allclose(_cnd_cdf(t, 0.0, 1.0, (1e-18, 0.0)), [0, 0.5, 0.5, 0.5, 1])
+    assert np.allclose(_cnd_cdf(t, 0.0, 1.0, (1.0, 1.0)), [0, 0, 0.5, 1, 1])
+    assert np.allclose(_cnd_cdf([-1.0, 1.0], 0.0, 1.0, (1e-18, 0.1)), [0.4, 0.6])
+    with pytest.raises(ValueError, match="d_in must be finite and positive"):
+        _cnd_cdf(0.0, 0.0, 0.0, (1.0, 0.0))
 
 
 def test_confidence_interval():
@@ -125,28 +65,39 @@ def test_confidence_interval():
     d_out = 0.1, 1e-8
 
     size = 1000
-    samples = sample_tulap_fast(n=10_000, shift=Z, d_in=d_in, d_out=d_out) / size
     tulap = BinomialCND(Z, d_in=d_in, d_out=d_out, size=size)
 
     alpha = 0.05
-    ci = tulap.confidence_interval(alpha=alpha)
-    # scipy functions give slightly different numbers on 1.13 vs 1.14
-    assert np.allclose(
-        ci,
-        [
-            0.06555402885319662,
-            0.13444597114680337,
-        ],
+    lower, upper = tulap.confidence_interval(alpha=alpha)
+    assert lower < Z / size < upper
+    assert tulap.p_value(lower, tail="right") == pytest.approx(alpha / 2, abs=1e-5)
+    assert tulap.p_value(upper, tail="left") == pytest.approx(alpha / 2, abs=1e-5)
+
+    one_sided_lower = tulap.confidence_interval(alpha=alpha, side="lower")
+    one_sided_upper = tulap.confidence_interval(alpha=alpha, side="upper")
+    assert one_sided_lower < Z / size < one_sided_upper
+    assert tulap.p_value(one_sided_lower, tail="right") == pytest.approx(
+        alpha, abs=1e-5
     )
+    assert tulap.p_value(one_sided_upper, tail="left") == pytest.approx(alpha, abs=1e-5)
 
-    empirical_alpha = (np.less(samples, ci[0]) | np.greater(samples, ci[1])).mean()  # type: ignore[index]
-    assert empirical_alpha < alpha
 
-    lower = tulap.confidence_interval(alpha=alpha, side="lower")
-    assert np.allclose(lower, 0.07261474401027863)
+def test_confidence_interval_binomial_coverage():
+    # At Z=0, theta=0.2 is accepted by the left-tail test.
+    # The old inversion incorrectly excluded it from the upper interval.
+    size, theta, alpha = 10, 0.2, 0.05
+    d_out = (10.0, 0.0)
+    cnd = BinomialCND(0.0, 1.0, d_out, size)
+    upper = cnd.confidence_interval(alpha, side="upper")
+    assert upper >= theta
+    assert cnd.p_value(upper, tail="left") == pytest.approx(alpha, abs=1e-5)
 
-    empirical_alpha = np.less(samples, lower).mean()
-    assert empirical_alpha < alpha
+    # Extreme observations may put the decision boundary outside [0, 1].
+    for z, endpoint in [(-0.5, 0.0), (size + 0.5, 1.0)]:
+        cnd = BinomialCND(z, 1.0, d_out, size)
+        assert cnd.confidence_interval(alpha, side="lower") == endpoint
+        assert cnd.confidence_interval(alpha, side="upper") == endpoint
+        assert cnd.confidence_interval(alpha) == (endpoint, endpoint)
 
 
 def test_oneside_pvalue():
@@ -163,25 +114,75 @@ def test_oneside_pvalue():
     )
     assert np.allclose(pvalue, 0.7616207531435369)
 
+    # A small left-tail probability must not be lost to subtraction from one.
+    cnd = BinomialCND(-50.0, 1.0, (1.0, 0.0), 10)
+    assert cnd.p_value(0.0, tail="left") == pytest.approx(np.exp(-50) / 2, abs=0)
+
+
+def test_pvalue_integer_subtraction():
+    cnd = BinomialCND(-2**63, 1.0, (1.0, 0.0), 10)
+    assert cnd.p_value(0.5, tail="left") == 0.0
+    assert cnd.p_value(0.5, tail="right") == pytest.approx(1.0)
+
 
 def test_twoside_pvalue():
     tulap = BinomialCND(1.0, d_in=1.0, d_out=(0.5, 1e-8), size=10)
     assert np.allclose(tulap.p_value(theta=0.5), 0.1841407488015684)
 
 
-def test_1s_ump_basic():
-    pytest.importorskip("scipy")
-    result = one_sided_uniformly_most_powerful_tests(
-        d_in=1.0, d_out=(0.1, 1e-7), size=10, theta=0.5, alpha=0.05, tail="left"
+def test_twoside_pvalue_preserves_observation():
+    cnd = BinomialCND(1e-18, 1e-20, (1.0, 0.0), 10)
+    # At this noise scale, the left tail includes count 0 and the right
+    # tail includes half the mass at count 2 and all higher counts.
+    expected = stats.binom.pmf(0, 10, 0.1) + (
+        stats.binom.pmf(2, 10, 0.1) / 2 + stats.binom.sf(2, 10, 0.1)
     )
-    # tail should be monotonically increasing
-    assert (np.diff(result) > 0).sum() == len(result) - 1
+    assert cnd.p_value(0.1) == pytest.approx(expected)
 
-    result = one_sided_uniformly_most_powerful_tests(
-        d_in=1.0, d_out=(0.1, 1e-7), size=10, theta=0.5, alpha=0.05, tail="right"
-    )
-    # tail should be monotonically increasing
-    assert (np.diff(result) < 0).sum() == len(result) - 1
+
+def test_pvalue_range():
+    cnd = BinomialCND(0.3, 1.0, (1.0, 0.0), 1)
+    pvalue = cnd.p_value(0.3)
+    assert pvalue <= 1.0
+    assert pvalue == pytest.approx(1.0)
+    cnd = BinomialCND(float("inf"), 1.0, (1.0, 0.0), 1)
+    pvalue = cnd.p_value(0.3, tail="left")
+    assert pvalue <= 1.0
+    assert pvalue == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("size, theta", [(-1, 0.5), (1.5, 0.5), (10, 1.1)])
+def test_invalid_binomial_parameters(size, theta):
+    cnd = BinomialCND(0.0, 1.0, (1.0, 0.0), size)
+    with pytest.raises(ValueError):
+        cnd.p_value(theta, tail="left")
+    with pytest.raises(ValueError):
+        one_sided_uniformly_most_powerful_tests(
+            1.0, (1.0, 0.0), size, theta, 0.05, "left"
+        )
+
+
+def test_invalid_inference_inputs():
+    cnd = BinomialCND(float("nan"), 1.0, (1.0, 0.0), 10)
+    with pytest.raises(ValueError, match="estimate"):
+        cnd.confidence_interval(0.05)
+    cnd = BinomialCND(0.0, 1.0, (1.0, 0.0), 10)
+    with pytest.raises(ValueError, match="alpha"):
+        cnd.confidence_interval(1.5)
+    with pytest.raises(ValueError, match="alpha"):
+        one_sided_uniformly_most_powerful_tests(
+            1.0, (1.0, 0.0), 10, 0.5, 0.0, "left"
+        )
+
+
+def test_1s_ump_basic():
+    pmf = stats.binom.pmf(np.arange(11), 10, 0.5)
+    for tail, direction in (("left", 1), ("right", -1)):
+        result = one_sided_uniformly_most_powerful_tests(
+            d_in=1.0, d_out=(0.1, 1e-7), size=10, theta=0.5, alpha=0.05, tail=tail
+        )
+        assert np.all(direction * np.diff(result) > 0)
+        assert np.dot(pmf, result) == pytest.approx(0.95)
 
 
 def test_canonical_context_no_transformation():
