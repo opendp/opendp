@@ -9,7 +9,6 @@ from opendp.extras.numpy._make_sampled_gaussian import (
     epsilon_a_helper,
     make_sampled_gaussian,
 )
-
 dp.enable_features("contrib", "honest-but-curious", "idealized-numerics")
 
 
@@ -32,22 +31,22 @@ def test_helper_rejects_alpha_at_most_one():
         epsilon_a_helper(0.1, 0.5, 1)
 
 def test_combinator_curve():
-    m = sgm_gaussian_combinator(make_clipped_sum(), q=0.1, sigma=1.0)
+    m = make_sampled_gaussian(make_clipped_sum(), q=0.1, sigma=1.0)
     assert m.map(1)(2.0) == pytest.approx(0.017037, abs=1e-4)
 
 
 def test_combinator_runs_on_data():
-    m = sgm_gaussian_combinator(make_clipped_sum(), q=0.1, sigma=1.0)
+    m = make_sampled_gaussian(make_clipped_sum(), q=0.1, sigma=1.0)
     out = m(np.zeros((100, 2)))
     assert len(out) == 2
 
 
 def test_combinator_runs_with_no_rows():
-    m = sgm_gaussian_combinator(make_clipped_sum(), q=0.1, sigma=1.0)
+    m = make_sampled_gaussian(make_clipped_sum(), q=0.1, sigma=1.0)
     out = m(np.zeros((0, 2)))
     assert len(out) == 2
 
 
 def test_combinator_rejects_bad_q():
     with pytest.raises(ValueError):
-        sgm_gaussian_combinator(make_clipped_sum(), q=1.5, sigma=1.0)
+        make_sampled_gaussian(make_clipped_sum(), q=1.5, sigma=1.0)
