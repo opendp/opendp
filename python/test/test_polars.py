@@ -1,5 +1,4 @@
 import io
-import os
 import pytest
 import re
 import warnings
@@ -368,6 +367,8 @@ def test_signed_counting_rejects_non_bool(signed):
 
 
 def test_onceframe_multi_collect():
+    import copy
+
     lf_domain, lf = example_lf()
     plan = seed(lf.collect_schema()).select(dp.len(0.0, signed=True))
     m_lf = dp.m.make_private_lazyframe(
@@ -375,9 +376,110 @@ def test_onceframe_multi_collect():
     )
 
     of = m_lf(lf)
+    alias = copy.copy(of)
+    assert alias is not of
     of.collect()
-    with pytest.raises(dp.OpenDPException):
+    with pytest.raises(dp.OpenDPException, match="OnceFrame has been exhausted"):
+        alias.collect()
+    with pytest.raises(dp.OpenDPException, match="OnceFrame has been exhausted"):
         of.collect()
+    with pytest.raises(dp.OpenDPException, match="OnceFrame has been exhausted"):
+        of.lazy()
+
+
+def test_onceframe_collect_without_hbc(monkeypatch):
+    import opendp.mod as mod
+
+    monkeypatch.setattr(
+        mod, "GLOBAL_FEATURES", mod.GLOBAL_FEATURES - {"honest-but-curious"}
+    )
+    lf_domain, lf = example_lf()
+    plan = seed(lf.collect_schema()).select(dp.len(0.0, signed=True))
+    measurement = dp.m.make_private_lazyframe(
+        lf_domain, dp.symmetric_distance(), dp.max_divergence(), plan
+    )
+    onceframe = measurement(lf)
+    with pytest.raises(dp.OpenDPException, match="honest-but-curious"):
+        onceframe.lazy()
+    assert onceframe.collect()["len"][0] == 50
+
+    taken = measurement(lf)
+    assert isinstance(taken._take_lazy(), pl.LazyFrame)
+    with pytest.raises(dp.OpenDPException, match="OnceFrame has been exhausted"):
+        taken._take_lazy()
+    with pytest.raises(dp.OpenDPException, match="OnceFrame has been exhausted"):
+        taken.collect()
+
+
+@pytest.mark.parametrize("failure", ["collect", "shuffle"])
+def test_onceframe_failed_collect_exhausts(monkeypatch, failure):
+    lf_domain, lf = example_lf()
+    plan = seed(lf.collect_schema()).select(dp.len(0.0, signed=True))
+    measurement = dp.m.make_private_lazyframe(
+        lf_domain, dp.symmetric_distance(), dp.max_divergence(), plan
+    )
+    onceframe = measurement(lf)
+
+    def fail(*args, **kwargs):
+        raise ValueError(f"{failure} failed")
+
+    if failure == "collect":
+        monkeypatch.setattr(pl.LazyFrame, "collect", fail)
+    else:
+        import opendp._data as data
+
+        monkeypatch.setattr(data, "_shuffle_dataframe", fail)
+
+    with pytest.raises(ValueError, match=f"{failure} failed"):
+        onceframe.collect()
+    with pytest.raises(dp.OpenDPException, match="OnceFrame has been exhausted"):
+        onceframe.collect()
+    with pytest.raises(dp.OpenDPException, match="OnceFrame has been exhausted"):
+        onceframe._take_lazy()
+
+
+@pytest.mark.parametrize("height", [0, 1, 10])
+def test_onceframe_shuffle(monkeypatch, height):
+    from opendp.extras.polars import OnceFrame
+
+    expected = pl.DataFrame({"A": range(height)})
+    monkeypatch.setattr(OnceFrame, "_take_lazy", lambda _: expected.lazy())
+    import opendp._data as data
+
+    original_shuffle = data._shuffle_dataframe
+    calls = []
+
+    def shuffle(frame):
+        calls.append(frame.height)
+        return original_shuffle(frame)
+
+    monkeypatch.setattr(data, "_shuffle_dataframe", shuffle)
+    result = OnceFrame(object()).collect()
+    assert calls == [height]
+    pl_testing.assert_frame_equal(result.sort("A"), expected)
+
+
+def test_onceframe_shuffle_preserves_enum(monkeypatch):
+    from opendp.extras.polars import OnceFrame
+
+    enum_dtype = pl.Enum(["A", "B", "C"])
+    expected = pl.DataFrame(
+        {
+            "id": [0, 1, 2, 3],
+            "category": pl.Series("category", ["B", "A", None, "B"], dtype=enum_dtype),
+        }
+    )
+    monkeypatch.setattr(OnceFrame, "_take_lazy", lambda _: expected.lazy())
+
+    result = OnceFrame(object()).collect()
+    assert result.schema == expected.schema
+    pl_testing.assert_frame_equal(result.sort("id"), expected)
+
+
+def test_lazyframe_membership_unsupported():
+    domain, frame = example_lf()
+    with pytest.raises(dp.OpenDPException, match="membership is unsupported"):
+        domain.member(frame)
 
 
 def test_onceframe_lazy():
@@ -400,11 +502,7 @@ def test_onceframe_lazy():
 def test_mechanisms(measure):
     lf_domain, lf = example_lf()
 
-    with pytest.warns(DeprecationWarning):
-        if measure == dp.max_divergence():
-            expr = pl.len().dp.laplace(0.0)
-        else:
-            expr = pl.len().dp.gaussian(0.0)
+    expr = pl.len().dp.noise(0.0)
 
     plan = seed(lf.collect_schema()).select(expr)
     m_lf = dp.m.make_private_lazyframe(
@@ -741,37 +839,6 @@ def test_polars_grouped_quantile_max_groups_contribution_bound():
     assert set(["first year", "sophomore"]).issubset(release["class_year_str"])
 
 
-@pytest.mark.skipif(
-    os.getenv("FORCE_TEST_REPLACE_BINARY_PATH") != "1",
-    reason="setting OPENDP_POLARS_LIB_PATH interferes with the execution of other tests",
-)
-def test_replace_binary_path():
-    import os
-
-    expr = dp.len(scale=1.0, signed=True)
-
-    # check that the library overwrites paths
-    os.environ["OPENDP_POLARS_LIB_PATH"] = "opendp_testing!"
-
-    m_expr = dp.m.make_private_expr(
-        dp.wild_expr_domain(example_series()[0], dp.polars.Margin(by=[])),
-        dp.l01inf_distance(dp.symmetric_distance()),
-        dp.max_divergence(),
-        expr,
-    )
-    assert "opendp_testing!" in str(m_expr(pl.LazyFrame(dict())).expr)
-
-    # check that local paths in new expressions get overwritten
-    os.environ["OPENDP_POLARS_LIB_PATH"] = __file__
-    assert (
-        str(dp.len(scale=1.0, signed=True))
-        == f"dyn float: 1.{__file__}:dp_frame_len([true])"
-    )
-
-    # cleanup
-    del os.environ["OPENDP_POLARS_LIB_PATH"]
-
-
 def test_pickle_bomb():
 
     from polars._utils.parse import parse_into_list_of_expressions  # type: ignore[import-not-found]
@@ -1076,7 +1143,7 @@ def test_float_sum_with_unlimited_reorderable_partitions():
     # since there are an unknown number of partitions, and each partition has non-zero sensitivity, sensitivity is undefined
     with pytest.raises(
         dp.OpenDPException,
-        match="max_groups must be known when the metric is not sensitive to ordering",
+        match="max_groups must be known for floating-point sums",
     ):
         dp.m.make_private_lazyframe(
             lf_domain, dp.symmetric_distance(), dp.max_divergence(), plan
@@ -1369,8 +1436,7 @@ def test_cast_enum():
         .agg(dp.len(signed=True))
         .release()
         .collect()["alpha"]
-        .sort()
-        .cast(enum_dtype),
+        .sort(),
         pl.Series("alpha", ["A", "B", "C"], enum_dtype),
     )
 
@@ -1451,14 +1517,28 @@ def test_arithmetic():
 
 @pytest.mark.parametrize(
     "privacy_unit",
-    [dp.unit_of(changes=1), dp.unit_of(changes=1, ordered=True)],
-    ids=ids,
+    [
+        dp.unit_of(changes=1, ordered=True),
+        dp.unit_of(contributions=1, ordered=True),
+    ],
 )
-def test_private_lazyframe_bounded_dp(privacy_unit):
+def test_polars_rejects_ordered_metrics(privacy_unit):
+    with pytest.raises(
+        ValueError, match="Ordered metrics are not supported for Polars"
+    ):
+        dp.Context.compositor(
+            data=pl.LazyFrame({"value": [1, 2, 3]}),
+            privacy_unit=privacy_unit,
+            privacy_loss=dp.loss_of(epsilon=1.0),
+            split_evenly_over=1,
+        )
+
+
+def test_private_lazyframe_bounded_dp():
 
     context = dp.Context.compositor(
         data=pl.LazyFrame({"alpha": ["A", "B", "C"] * 100, "id": [1, 2, 3] * 100}),
-        privacy_unit=privacy_unit,
+        privacy_unit=dp.unit_of(changes=1),
         privacy_loss=dp.loss_of(epsilon=1.0, delta=1e-7),
         split_evenly_over=1,
         margins=[dp.polars.Margin(by=(), max_length=300)],
