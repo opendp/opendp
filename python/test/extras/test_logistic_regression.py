@@ -386,7 +386,7 @@ def test_convergence_matches_sklearn(model_type, data, fit_intercept):
     from sklearn.linear_model import LogisticRegression
 
     reference = LogisticRegression(
-        C=1, max_iter=1000, tol=1e-8, fit_intercept=fit_intercept
+        max_iter=1000, tol=1e-8, fit_intercept=fit_intercept
     ).fit(data.X, data.y)
     model = model_type(
         max_iter=150, learning_rate=0.5, clip_norm=10, fit_intercept=fit_intercept
