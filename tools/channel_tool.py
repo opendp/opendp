@@ -21,12 +21,7 @@ from utils import (
     sys,
 )
 
-CHANGELOG_PATH = Path(__file__).parent.parent / "CHANGELOG.md"
 URL_BASE = "https://github.com/opendp/opendp/compare/"
-
-
-def get_changelog_lines():
-    return CHANGELOG_PATH.read_text().splitlines()
 
 
 def ensure_branch(branch):
@@ -117,12 +112,19 @@ def update_file(path, load, munge, dump, binary=False):
 
 def update_version(version):
     log(f"Updating version references to {version}")
+
+    root = Path(__file__).parent.parent
     python_version = get_python_version(version)
     r_version = get_r_version(version)
 
     # Main version file
-    with open("VERSION", "w") as f:
+    with open(root / "VERSION", "w") as f:
         print(version, file=f)
+
+    # robots.txt
+    with open(root / "docs/robots.txt", "a") as f:
+        stem_version = str(version).replace("-dev", "")
+        print(f"Disallow: /en/v{stem_version}/", file=f)
 
     # cargo versions
     # cargo doesn't like build metadata in dependency references, so we strip that for those.
@@ -135,14 +137,14 @@ def update_version(version):
         toml["build-dependencies"]["opendp_tooling"]["version"] = str(stripped_version)
         return toml
 
-    update_file("rust/Cargo.toml", tomlkit.load, munge_cargo_root, tomlkit.dump)
+    update_file(root / "rust/Cargo.toml", tomlkit.load, munge_cargo_root, tomlkit.dump)
 
     def munge_cargo_opendp_derive(toml):
         toml["dependencies"]["opendp_tooling"]["version"] = str(stripped_version)
         return toml
 
     update_file(
-        "rust/opendp_derive/Cargo.toml",
+        root / "rust/opendp_derive/Cargo.toml",
         tomlkit.load,
         munge_cargo_opendp_derive,
         tomlkit.dump,
@@ -162,12 +164,15 @@ def update_version(version):
         config.write(f)
 
     update_file(
-        "python/setup.cfg", load_python_config, munge_python_config, dump_python_config
+        root / "python/setup.cfg",
+        load_python_config,
+        munge_python_config,
+        dump_python_config,
     )
 
     # R Package
     log("Updating R/opendp/DESCRIPTION")
-    with ControlEditor(path="R/opendp/DESCRIPTION") as control:
+    with ControlEditor(path=str(root / "R/opendp/DESCRIPTION")) as control:
         # while it might not look like it, this mutates the DESCRIPTION file in-place
         next(iter(control.paragraphs))["Version"] = r_version
 
@@ -188,72 +193,6 @@ def configure(args):
         # stable has no tag
         version = version.finalize_version()
     update_version(version)
-
-
-def match_first_changelog_header(lines):
-    pattern = rf"^## \[(\d+\.\d+\.\d+(?:-\S+)?)\]\({re.escape(URL_BASE)}(\S+)\.\.\.\S+\) - \S+$"
-    matcher = re.compile(pattern)
-    for i, line in enumerate(lines):
-        match = matcher.match(line)
-        if match is not None:
-            return i, match
-    raise Exception("Didn't match pattern in CHANGELOG")
-
-
-def changelog(args):
-    log("*** UPDATING CHANGELOG ***")
-    version = get_version()
-    channel = infer_channel(version)
-    date = args.date or datetime.date.today()
-
-    log("Reading CHANGELOG")
-    changelog_lines = get_changelog_lines()
-    i, match = match_first_changelog_header(changelog_lines)
-    heading_version = semver.Version.parse(match.group(1))
-    diff_source = match.group(2)
-
-    if args.prepend:
-        if channel != "dev":
-            raise Exception("Can only prepend on dev channel")
-        # Check that the VERSION file has been bumped above the existing heading version.
-        if version.finalize_version() <= heading_version.finalize_version():
-            raise Exception(
-                f"Prepending new heading, but VERSION {version} hasn't been bumped above heading version {heading_version}"
-            )
-        new_heading_version = heading_version.finalize_version()
-        diff_target = f"v{heading_version.finalize_version()}"
-    else:
-        # Check that the VERSION file matches the existing heading version.
-        if version.finalize_version() != heading_version.finalize_version():
-            raise Exception(
-                f"VERSION {version} isn't compatible with heading version {heading_version}"
-            )
-        new_heading_version = version
-        diff_target = (
-            f"v{version}"
-            if channel == "stable"
-            else (channel if channel != "dev" else "HEAD")
-        )
-        if channel == "dev":
-            date = "TBD"
-
-    log(
-        f"Updating heading to {new_heading_version}, {diff_source}...{diff_target}, {date}"
-    )
-    changelog_lines[i] = (
-        f"## [{new_heading_version}]({URL_BASE}{diff_source}...{diff_target}) - {date}\n"
-    )
-    if args.prepend:
-        # Prepend a new heading for the current version.
-        diff_source = diff_target
-        log(f"Prepending new heading for {version}")
-        changelog_lines[i:i] = [
-            f"## [{version}]({URL_BASE}{diff_source}...HEAD) - TBD\n",
-            "\n",
-            "\n",
-        ]
-
-    CHANGELOG_PATH.write_text("\n".join(changelog_lines))
 
 
 def bump_version(args):
@@ -312,17 +251,6 @@ def _main(argv):
     )
     subparser.add_argument(
         "-i", "--counter", type=int, default=0, help="Intra-date version counter"
-    )
-
-    subparser = subparsers.add_parser("changelog", help="Update the CHANGELOG file")
-    subparser.set_defaults(func=changelog)
-    subparser.add_argument(
-        "-d", "--date", type=datetime.date.fromisoformat, help="Release date"
-    )
-    subparser.add_argument(
-        "--prepend",
-        action="store_true",
-        help="Prepend new empty heading (for dev only)",
     )
 
     subparser = subparsers.add_parser(
