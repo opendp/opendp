@@ -34,6 +34,22 @@ use polars_plan::{
 use serde::{Deserialize, Serialize};
 
 pub mod accuracy;
+pub(crate) mod options;
+pub mod preflight;
+
+/// Returns whether a dtype contains a data-dependent categorical encoding at any depth.
+pub(crate) fn contains_categorical(dtype: &polars::prelude::DataType) -> bool {
+    use polars::prelude::DataType;
+
+    match dtype {
+        DataType::Categorical(_, _) => true,
+        DataType::Array(inner, _) | DataType::List(inner) => contains_categorical(inner),
+        DataType::Struct(fields) => fields
+            .iter()
+            .any(|field| contains_categorical(field.dtype())),
+        _ => false,
+    }
+}
 
 #[cfg(test)]
 mod test;
@@ -189,33 +205,23 @@ pub(crate) fn apply_plugin<KW: OpenDPPlugin>(
         #[cfg(feature = "ffi")]
         Expr::Function {
             input: _, // ignore the input, as it is replaced with input_expr
-            function,
-        } => {
-            let lib = if let Ok(path) = std::env::var("OPENDP_POLARS_LIB_PATH") {
-                path.into()
-            } else if let FunctionExpr::FfiPlugin { lib, .. } = function {
-                lib
-            } else {
-                unreachable!("plugin expressions are always an FfiPlugin")
-            };
-
-            Expr::Function {
-                input: input_exprs,
-                function: FunctionExpr::FfiPlugin {
-                    flags: KW::function_options(),
-                    lib,
-                    symbol: KW::NAME.into(),
-                    kwargs: if KW::SHIM {
-                        Default::default()
-                    } else {
-                        serde_pickle::to_vec(&kwargs_new, Default::default())
-                            .expect("pickling does not fail")
-                            .as_slice()
-                            .into()
-                    },
+            function: FunctionExpr::FfiPlugin { lib, .. },
+        } => Expr::Function {
+            input: input_exprs,
+            function: FunctionExpr::FfiPlugin {
+                flags: KW::function_options(),
+                lib,
+                symbol: KW::NAME.into(),
+                kwargs: if KW::SHIM {
+                    Default::default()
+                } else {
+                    serde_pickle::to_vec(&kwargs_new, Default::default())
+                        .expect("pickling does not fail")
+                        .as_slice()
+                        .into()
                 },
-            }
-        }
+            },
+        },
         // handle the case where the expression is an AnonymousFunction from Rust
         Expr::AnonymousFunction { .. } => Expr::AnonymousFunction {
             input: input_exprs,
@@ -504,27 +510,62 @@ pub enum OnceFrameAnswer {
 
 pub(crate) struct ExtractLazyFrame;
 
+/// Extracts the DP plan once without executing it. Not HBC-gated; callers
+/// must follow the requirements documented on `OnceFrame::lazyframe`.
+pub(crate) struct TakeLazyFrame;
+
 pub type OnceFrame = Queryable<OnceFrameQuery, OnceFrameAnswer>;
+
+pub(crate) fn shuffle_dataframe(dataframe: DataFrame) -> Fallible<DataFrame> {
+    use crate::traits::samplers::Shuffle;
+    use polars::prelude::{IdxCa, IdxSize};
+
+    let n = IdxSize::try_from(dataframe.height())
+        .map_err(|_| err!(FailedFunction, "DataFrame is too large to shuffle"))?;
+    let mut indices = Vec::new();
+    indices
+        .try_reserve_exact(n as usize)
+        .map_err(|e| err!(FailedFunction, "Unable to allocate shuffle indices: {}", e))?;
+    indices.extend(0..n);
+    indices.shuffle()?;
+    dataframe
+        .take(&IdxCa::from_vec("".into(), indices))
+        .map_err(Into::into)
+}
 
 impl From<LazyFrame> for OnceFrame {
     fn from(value: LazyFrame) -> Self {
         let mut state = Some(value);
         Self::new_raw(move |_self: &Self, query: Query<OnceFrameQuery>| {
-            let Some(lazyframe) = state.clone() else {
-                return fallible!(FailedFunction, "OnceFrame has been exhausted");
-            };
             Ok(match query {
+                // Python owns lazy execution in FFI builds.
+                #[cfg(feature = "polars-ffi")]
+                Query::External(_) => {
+                    return fallible!(
+                        FailedFunction,
+                        "Rust-side OnceFrame collection is unsupported with polars-ffi"
+                    );
+                }
+                #[cfg(not(feature = "polars-ffi"))]
                 Query::External(q_external) => Answer::External(match q_external {
                     OnceFrameQuery::Collect => {
-                        let dataframe = lazyframe.collect()?;
-                        let n = dataframe.height();
-                        let dataframe = dataframe.sample_n_literal(n, false, true, None)?;
-                        state.take();
+                        let Some(lazyframe) = state.take() else {
+                            return fallible!(FailedFunction, "OnceFrame has been exhausted");
+                        };
+                        let dataframe = shuffle_dataframe(lazyframe.collect()?)?;
                         OnceFrameAnswer::Collect(dataframe)
                     }
                 }),
                 Query::Internal(q_internal) => Answer::Internal({
-                    if q_internal.downcast_ref::<ExtractLazyFrame>().is_some() {
+                    if q_internal.downcast_ref::<TakeLazyFrame>().is_some() {
+                        let Some(lazyframe) = state.take() else {
+                            return fallible!(FailedFunction, "OnceFrame has been exhausted");
+                        };
+                        Box::new(lazyframe)
+                    } else if q_internal.downcast_ref::<ExtractLazyFrame>().is_some() {
+                        let Some(lazyframe) = state.clone() else {
+                            return fallible!(FailedFunction, "OnceFrame has been exhausted");
+                        };
                         Box::new(lazyframe)
                     } else {
                         return fallible!(FailedFunction, "Unrecognized internal query");
@@ -560,7 +601,7 @@ impl OnceFrame {
     /// To ensure that row ordering is not observed:
     ///
     /// 1. Do not extend the compute plan with order-sensitive computations.
-    /// 2. Shuffle the output once collected ([in Polars sample all, with shuffling enabled](https://docs.rs/polars/latest/polars/frame/struct.DataFrame.html#method.sample_n_literal)).
+    /// 2. Shuffle the output once collected with a cryptographically secure uniform permutation.
     #[cfg(feature = "honest-but-curious")]
     pub fn lazyframe(&mut self) -> LazyFrame {
         let answer = self.eval_query(Query::Internal(&ExtractLazyFrame)).unwrap();

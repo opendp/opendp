@@ -21,7 +21,6 @@ from typing import (
     Sequence,
     Type,
     Union,
-    MutableMapping,
 )
 import importlib
 from inspect import signature
@@ -76,7 +75,7 @@ from opendp.mod import (
 from opendp.typing import _ELEMENTARY_TYPES, RuntimeType
 from opendp._lib import indent, import_optional_dependency
 from opendp.extras.polars import Bound, LazyFrameQuery, Margin
-from dataclasses import replace
+from deprecated.sphinx import deprecated
 
 __all__ = [
     "space_of",
@@ -495,25 +494,22 @@ class Context(object):
     d_mids     = {self.d_mids},
     d_out      = {self.d_out})"""
 
+    @deprecated(
+        version="0.17.0",
+        reason="Use context.query().deserialize(serialized_plan) instead.",
+    )
     def deserialize_polars_plan(self, serialized_plan: bytes) -> "LazyFrameQuery":
-        """
-        Given a serialized Polars plan, wraps it with a LazyFrameQuery.
-        See the :ref:`serialization documentation <lazyframe-serialization>`
-        for context and full example.
+        """Deserialize a Polars plan into a query bound to this context.
+
+        See the :ref:`serialization documentation <lazyframe-serialization>`.
 
         :param serialized_plan: A plan like that returned by ``query.polars_plan.serialize()``
         """
-        import io
-
-        pl = import_optional_dependency("polars")
-
-        new_plan = pl.LazyFrame.deserialize(io.BytesIO(serialized_plan))
         new_query = self.query()
         if not isinstance(new_query, LazyFrameQuery):
             raise ValueError("'data' of context must be a LazyFrame")
 
-        new_query.polars_plan = new_plan
-        return new_query
+        return new_query.deserialize(serialized_plan)
 
     @staticmethod
     def compositor(
@@ -550,16 +546,6 @@ class Context(object):
             domain = domain_of(data, infer=True)
 
         if margins:
-            # allows dictionaries of {[by]: [margin]}
-            if isinstance(margins, MutableMapping):
-                from warnings import warn
-
-                warn(
-                    'Margin dicts should be replaced with lists, with the key supplied as the "by" kwarg',
-                    DeprecationWarning,
-                )
-                margins = [replace(margin, by=by) for by, margin in margins.items()]
-
             for margin in margins:
                 domain = with_margin(domain, margin)
 
@@ -764,25 +750,27 @@ class Query(object):
             """
             constructor, is_partial = constructors[name]
 
-            # determine how many parameters are missing
-            param_diff = len(args)
-            for param in signature(constructor).parameters.values():
-                if param.name in kwargs:
-                    continue
-                if param.default is not param.empty:
-                    break
-                param_diff -= 1
+            sig = signature(constructor)
+            bound = sig.bind_partial(*args, **kwargs)
+            missing = [
+                param.name
+                for param in sig.parameters.values()
+                if param.name not in bound.arguments
+                and param.default is param.empty
+                and param.kind not in (param.VAR_POSITIONAL, param.VAR_KEYWORD)
+            ]
 
-            if param_diff == -1 and not isinstance(self._chain, PartialChain):
-                constructor = PartialChain.wrap(constructor)
-            elif param_diff < 0:
-                raise ValueError(f"{name} is missing {-param_diff} parameter(s).")
-            elif param_diff > 0:
-                raise ValueError(
-                    f"{name} has {param_diff} parameter(s) too many."
-                )  # pragma: no cover
+            if len(missing) == 1 and not isinstance(self._chain, PartialChain):
 
-            new_chain = constructor(*args, **kwargs)
+                def fill_param(value):
+                    bound.arguments[missing[0]] = value
+                    return constructor(*bound.args, **bound.kwargs)
+
+                new_chain = PartialChain(fill_param)
+            elif missing:
+                raise ValueError(f"{name} is missing {len(missing)} parameter(s).")
+            else:
+                new_chain = constructor(*args, **kwargs)
             if is_partial or not isinstance(self._chain, tuple):
                 new_chain = self._chain >> new_chain
 
@@ -1141,18 +1129,6 @@ class PartialChain(object):
             "At most one parameter may be missing at a time"
         )  # pragma: no cover
 
-    @classmethod
-    def wrap(cls, f):
-        """Wraps a constructor for a transformation or measurement to return a partial chain instead.
-
-        :param f: function to wrap
-        """
-
-        def _inner(*args, **kwargs):
-            return cls(f, *args, **kwargs)
-
-        return _inner
-
 
 def _check_sized_contributions(domain: Domain, input_metric: Metric, d_in) -> None:
     if (
@@ -1210,6 +1186,15 @@ def _normalize_compositor(
     """
     input_metric, d_in = privacy_unit
     output_measure, d_out = privacy_loss
+
+    if isinstance(domain, LazyFrameDomain) and str(input_metric.type) in {
+        "InsertDeleteDistance",
+        "HammingDistance",
+        "FrameDistance<InsertDeleteDistance>",
+    }:
+        raise ValueError(
+            "Ordered metrics are not supported for Polars. Use ordered=False."
+        )
 
     _check_sized_contributions(domain, input_metric, d_in)
 
