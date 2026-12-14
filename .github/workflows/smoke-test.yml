@@ -14,14 +14,70 @@ on:
 jobs:
   ci-rust-build:
     runs-on: ubuntu-22.04
+    outputs:
+      rust-changed: ${{ steps.rust-changes.outputs.changed }}
     defaults:
       run:
         working-directory: rust
     env:
       CARGO_TERM_COLOR: always
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 2 # Includes the PR merge commit's first parent.
 
+      - name: Identify Rust source tree
+        id: rust-source
+        run: echo "tree=$(git rev-parse HEAD:rust)" >> "$GITHUB_OUTPUT"
+
+      # PR checkouts use a merge commit with the base as its first parent.
+      - name: Check for Rust changes
+        id: rust-changes
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- \
+              rust/ \
+              docs/source/getting-started/code/quickstart-framework-rust/ \
+              .github/workflows/smoke-test.yml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            # A change or failed comparison requires running the Rust tests.
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Use the generated bindings list maintained in the root .gitignore.
+      - name: Identify generated binding paths
+        id: generated-bindings
+        run: |
+          {
+            echo 'paths<<EOF'
+            echo 'ci-build-cache/'
+            sed -n '/^# BEGIN GENERATED BINDINGS$/,/^# END GENERATED BINDINGS$/ { /^#/d; /^$/d; p; }' ../.gitignore
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore Rust libraries and generated Python/R bindings
+        id: rust-build-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.generated-bindings.outputs.paths }}
+          key: opendp-ci-rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust-source.outputs.tree }}-${{ hashFiles('.github/workflows/smoke-test.yml', '.gitignore') }}
+
+      ### Quick Python checks:
+
+      - name: Install pre-commit
+        run: python3 -m pip install --user pre-commit
+
+      - name: Run pre-commit checks
+        run: |
+          cd ../python
+          python3 -m pre_commit run --all-files
+
+      # Disk cleanup is needed for compilation, not pre-commit.
       - name: Free disk space
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: true      # 5.3GiB
@@ -32,92 +88,91 @@ jobs:
           large-packages: true  # 4.7GiB
           swap-storage: false   # no: having swap is useful
 
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
       ### Quick Rust checks:
 
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
         with:
           rustflags: ""
           cache-workspaces: rust
           components: rustfmt
 
       - name: Check Rust version
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
         run: cargo --version
 
       - name: Check Format
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
         # fix formatting with: cargo fmt --manifest-path=rust/Cargo.toml --all
         run: cargo fmt --manifest-path=Cargo.toml --all --check
 
-      ### Quick Python checks:
-
+      # Python is only needed when compiling the PyO3 bindings.
       - uses: actions/setup-python@v5
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
         with:
           python-version: '3.11'
 
-      - name: Install minimal dependencies
-        run: pip install ruff pre-commit
-
-      - name: Run pre-commit checks
-        run: |
-          cd ../python
-          pre-commit run --all-files
-
       ### Quick checks good? Then slow checks:
-
-      # Add rust caching following example:
-      #   https://github.com/actions/cache/blob/main/examples.md#rust---cargo
-      - uses: actions/cache@v5
-        with:
-          path: |
-            ~/.cargo/bin
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
       # Enables caching of compilation results via:
       #   https://github.com/marketplace/actions/sccache-action
       - name: Run sccache-cache
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
         uses: mozilla-actions/sccache-action@v0.0.10
         with:
           version: "v0.15.0"  # Ensure sccache binary supports cache v2 API
 
       - name: Build
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
         env:
           RUSTC_WRAPPER: "sccache"
           SCCACHE_GHA_ENABLED: "true"
         run: cargo build --verbose --all-features
 
       - name: Check sccache stats
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
         shell: bash
         run: sccache --show-stats
 
       - name: Check --no-default-features
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
         run: cargo check --verbose --no-default-features --features untrusted,bindings
 
       - name: Build (dynamic w/ polars)
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
         # Allow for pyo3 to run against multiple python versions
         env:
           PYO3_BUILD_EXTENSION_MODULE: "1"
         run: cargo build --verbose --features untrusted,polars-ffi
 
+      # The subsequent static build may replace libopendp.so, so stage the Polars build first.
+      - name: Stage dynamic library
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ../ci-build-cache
+          cp target/debug/libopendp.so ../ci-build-cache/libopendp.so
+
       - name: Upload (dynamic w/ polars)
         uses: actions/upload-artifact@v7
         with:
           name: dynamic_lib
-          path: rust/target/debug/libopendp.so
+          path: ci-build-cache/libopendp.so
 
       - name: Build (static w/o Polars)
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
         run: cargo build --verbose --features untrusted,ffi
+
+      - name: Stage static library
+        if: steps.rust-build-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ../ci-build-cache
+          cp target/debug/libopendp.a ../ci-build-cache/libopendp.a
 
       - name: Upload (static w/o Polars)
         uses: actions/upload-artifact@v7
         with:
           name: static_lib
-          path: rust/target/debug/libopendp.a
+          path: ci-build-cache/libopendp.a
 
       - name: Upload Python bindings
         uses: actions/upload-artifact@v7
@@ -133,6 +188,8 @@ jobs:
 
   ci-rust-test:
     needs: ci-rust-build
+    # Run on pushes and on PRs with relevant changes (or an uncertain diff).
+    if: ${{ github.event_name != 'pull_request' || needs.ci-rust-build.outputs.rust-changed != 'false' }}
     runs-on: ubuntu-22.04
     defaults:
       run:
@@ -187,7 +244,7 @@ jobs:
           - 'polars'
           - 'ibis'
           - 'mbi'
-          - 'ibis,mbi' # Install both. Unlike the others, these are not stacked.
+          - 'all'
 
     steps:
       - name: Checkout repository
@@ -215,9 +272,6 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
 
-      - name: Run pre-commit checks
-        run: pre-commit run --all-files
-
       - name: Download dynamic lib
         uses: actions/download-artifact@v7
         with:
@@ -240,6 +294,12 @@ jobs:
           NOT_SYNTH="not contingency and not synthetic"
           NOT_IBIS="not ibis"
           NOT_POLARS="not lazyframe and not polars and not pca and not rst"
+
+          # Run environment-independent subprocess checks only once, with all extras installed.
+          if [[ "${{ matrix.python-version }}" != '3.13' || "${{ matrix.extra-install }}" != 'ibis,mbi' ]]; then
+            export PYTEST_ADDOPTS="--ignore=test/test_subprocesses.py"
+          fi
+
           case "${{ matrix.extra-install }}" in
             PLACEHOLDER)          pytest -v -k "$NOT_IBIS and $NOT_SYNTH and $NOT_POLARS";;
             numpy)                pytest -v -k "$NOT_IBIS and $NOT_SYNTH and $NOT_POLARS";;
@@ -247,26 +307,20 @@ jobs:
             polars)               pytest -v -k "$NOT_IBIS and $NOT_SYNTH";;
             ibis)                 pytest -v -k "$NOT_SYNTH";;
             mbi)                  pytest -v -k "$NOT_IBIS";;
-            ibis,mbi)             coverage run -m pytest -v;;
+            all)                  coverage run -m pytest -v;;
 
             *)                    echo "unexpected extra-install"; exit 1;;
           esac
 
-      - name: Test replace-binary-path
-        if: matrix.extra-install == 'polars'
-        # Messes with envvars, so can't be run in parallel!
-        run: FORCE_TEST_REPLACE_BINARY_PATH=1 pytest -k 'test_replace_binary_path'
-
       - name: Test coverage
         # We only expect test coverage with all extra dependencies.
-        # "ibis,mbi" implies "polars" and "scikit-learn": see setup.cfg.
-        if: matrix.extra-install == 'ibis,mbi' && matrix.python-version == '3.13'
+        if: matrix.extra-install == 'all' && matrix.python-version == '3.13'
         run: |
           coverage report
           touch /tmp/coverage.txt
 
       - name: Upload coverage
-        if: matrix.extra-install == 'ibis,mbi' && matrix.python-version == '3.13'
+        if: matrix.extra-install == 'all' && matrix.python-version == '3.13'
         uses: actions/upload-artifact@v7
         with:
           name: coverage-report

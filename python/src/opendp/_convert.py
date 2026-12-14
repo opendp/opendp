@@ -208,6 +208,15 @@ def c_to_py(value: Any) -> Any:
 
         obj_type = object_type(value)
 
+        if obj_type in {"PrivacyProfile", "AnyOdometerQueryable", "AnyQueryable"}:
+            if not isinstance(value, AnyObjectPtr):
+                # Opaque wrappers escape conversion. Callback/nested pointers
+                # are borrowed, so give the wrapper an independently owned clone.
+                clone = lib.opendp_data__clone_opaque_object
+                clone.argtypes = [ctypes.POINTER(AnyObject)]
+                clone.restype = FfiResult
+                value = unwrap(clone(value), AnyObjectPtr)
+
         if obj_type == PrivacyProfile.__name__:
             return PrivacyProfile(value)
 
@@ -593,15 +602,11 @@ def _slice_to_vector(raw: FfiSlicePtr, type_name: RuntimeType) -> Sequence[Any]:
         from opendp._data import ffislice_of_anyobjectptrs
 
         raw = ffislice_of_anyobjectptrs(raw)
-        array = ctypes.cast(raw.contents.ptr, ctypes.POINTER(AnyObjectPtr))[
-            0 : raw.contents.len
-        ]
-        res = list(map(c_to_py, array))
-        # when the top-level AnyObject is freed, it recursively frees all anyobjects inside of it
-        # adjust the type of constituent AnyObjects so that __delete__ is not called when they are dropped
-        for elem in array:
-            elem.__class__ = ctypes.POINTER(AnyObject)
-        return res
+        # Elements belong to the source object, even if conversion raises.
+        array = ctypes.cast(
+            raw.contents.ptr, ctypes.POINTER(ctypes.POINTER(AnyObject))
+        )[0 : raw.contents.len]
+        return list(map(c_to_py, array))
 
     if inner_type_name == "ExtrinsicObject":
         array = ctypes.cast(raw.contents.ptr, ctypes.POINTER(ExtrinsicObject))[
@@ -735,9 +740,8 @@ def _slice_to_tuple(raw: FfiSlicePtr, type_name: RuntimeType) -> tuple[Any, ...]
 
     if inner_type_names == ["f64", "AnyObject"]:
         score = ctypes.cast(ptr_data[0], ctypes.POINTER(ctypes.c_double))
-        candidate_obj = ctypes.cast(ptr_data[1], AnyObjectPtr)
+        candidate_obj = ctypes.cast(ptr_data[1], ctypes.POINTER(AnyObject))
         candidate = c_to_py(c_to_py(candidate_obj))
-        candidate_obj.__class__ = ctypes.POINTER(AnyObject)  # type: ignore[assignment]
         return score.contents.value, candidate
 
     # tuple of instances of Python types
@@ -798,17 +802,12 @@ def _function_to_slice(raw: Function, type_name: RuntimeType) -> FfiSlicePtr:
 
 
 def _slice_to_hashmap(raw: FfiSlicePtr) -> MutableMapping:
-    slice_array = ctypes.cast(raw.contents.ptr, ctypes.POINTER(AnyObjectPtr))
-    keys: AnyObjectPtr = slice_array[0]
-    vals: AnyObjectPtr = slice_array[1]
-    result = dict(zip(c_to_py(keys), c_to_py(vals)))
-
-    # AnyObjectPtr.__del__ would free the memory behind keys and vals when this stack frame is popped.
-    # But that memory has a lifetime at least as long as raw, so it cannot be freed yet.
-    # Adjust the class to avoid calling AnyObjectPtr.__del__, which would free the backing memory.
-    keys.__class__ = ctypes.POINTER(AnyObject)  # type: ignore[assignment]
-    vals.__class__ = ctypes.POINTER(AnyObject)  # type: ignore[assignment]
-    return result
+    # These pointers may also come from a Python-owned input slice. Never
+    # assume ownership merely to inspect them, even on conversion failures.
+    slice_array = ctypes.cast(
+        raw.contents.ptr, ctypes.POINTER(ctypes.POINTER(AnyObject))
+    )
+    return dict(zip(c_to_py(slice_array[0]), c_to_py(slice_array[1])))
 
 
 def _lazyframe_to_slice(val) -> FfiSlicePtr:
@@ -963,64 +962,54 @@ def _dataframe_to_slice(val) -> FfiSlicePtr:
     if not isinstance(val, pl.DataFrame):
         raise ValueError("expected Polars DataFrame")  # pragma: no cover
 
-    slices = list(_series_to_slice(s) for s in val.get_columns())
-    raw = _wrap_in_slice(ctypes.pointer((FfiSlicePtr * val.width)(*slices)), val.width)
-    # extend the lifetime of each series' slice to that of the frame slice
-    raw.depends_on(slices)
-    return raw
+    exports = (_PolarsSeriesExport * val.width)()
+    val._df._export_columns(ctypes.addressof(exports))
+    return _wrap_in_slice(exports, val.width)
 
 
 def _slice_to_dataframe(raw: FfiSlicePtr):
+    from opendp._data import _series_exports_free
+
     pl = import_optional_dependency("polars")
-    slice_array = ctypes.cast(raw.contents.ptr, FfiSlicePtr)
-    series = [
-        _slice_to_series(FfiSlicePtr(ffislice))
-        for ffislice in slice_array[0 : raw.contents.len]
+    try:
+        return pl.DataFrame._import_columns(raw.contents.ptr, raw.contents.len)
+    finally:
+        _series_exports_free(ctypes.c_void_p(raw.contents.ptr), raw.contents.len)
+
+
+class _PolarsSeriesExport(ctypes.Structure):
+    # Descriptor storage only; native Polars imports consume the contents once.
+    # Layout: polars_ffi::version_0::SeriesExport (Polars 1.36 and 1.37).
+    _fields_ = [
+        ("field", ctypes.c_void_p),
+        ("arrays", ctypes.c_void_p),
+        ("len", ctypes.c_size_t),
+        ("release", ctypes.c_void_p),
+        ("private_data", ctypes.c_void_p),
     ]
-    return pl.DataFrame(series)
 
 
 def _series_to_slice(val) -> FfiSlicePtr:
-    from opendp._data import new_arrow_array, arrow_array_free
-
     pl = import_optional_dependency("polars")
     if not isinstance(val, pl.Series):
         raise ValueError("expected Polars Series")
 
-    raw = new_arrow_array(val.name)
-    slice_array = ctypes.cast(raw.contents.ptr, ctypes.POINTER(ctypes.c_void_p))
-    array_ptr, schema_ptr = slice_array[0:2]
-
-    # make the conversion through PyArrow's private API
-    # this changes the pointer's memory and is thus unsafe. In particular, `_export_to_c` can go out of bounds
-    # NOTE: consider changing to PyCapsule when available. https://github.com/pola-rs/polars/issues/12530
-    val.to_arrow()._export_to_c(array_ptr, schema_ptr)
-
-    # when freeing the slice, also free up the memory of what's left behind the slice
-    class ArrowArrayFFIBuffer(object):
-        def __init__(self, ptr) -> None:
-            self.ptr = ptr
-
-        def __del__(self) -> None:
-            arrow_array_free(self.ptr)
-
-    raw.depends_on(ArrowArrayFFIBuffer(raw.contents.ptr))
-    return raw
+    export = _PolarsSeriesExport()
+    val._s._export(ctypes.addressof(export))
+    return _wrap_in_slice(ctypes.pointer(export), 1)
 
 
 def _slice_to_series(raw: FfiSlicePtr):
+    from opendp._data import _series_exports_free
+
     pl = import_optional_dependency("polars")
-    pyarrow = import_optional_dependency("pyarrow")
-    slice_array = ctypes.cast(raw.contents.ptr, ctypes.POINTER(ctypes.c_void_p))
-    array_ptr, schema_ptr, name_ptr = slice_array[0:3]
-
-    arrow_array = pyarrow.Array._import_from_c(array_ptr, schema_ptr)
-    series = pl.from_arrow(arrow_array)
-
-    name_bytes = ctypes.cast(name_ptr, ctypes.c_char_p).value
-    if name_bytes is not None:
-        series = series.rename(name_bytes.decode())
-    return series
+    export = raw.contents.ptr
+    try:
+        # The import takes ownership of the SeriesExport buffers.
+        return pl.Series._import(export)
+    finally:
+        # The Rust allocation of the descriptor is distinct from its buffers.
+        _series_exports_free(ctypes.c_void_p(export), 1)
 
 
 def _slice_to_anyobject(raw: FfiSlicePtr):
@@ -1029,13 +1018,8 @@ def _slice_to_anyobject(raw: FfiSlicePtr):
     Used to return an Option<AnyObject> from Rust to Python.
     """
 
-    obj = ctypes.cast(raw.contents.ptr, AnyObjectPtr)
-    ret = c_to_py(obj)
-    # don't free obj, because it is owned by Rust
-    # c_to_py cares that the type is AnyObject, so this needs to happen after c_to_py
-    obj.__class__ = ctypes.POINTER(AnyObject)  # type: ignore[assignment]
-
-    return ret
+    obj = ctypes.cast(raw.contents.ptr, ctypes.POINTER(AnyObject))
+    return c_to_py(obj)
 
 
 def _wrap_in_slice(ptr, len_: int) -> FfiSlicePtr:
@@ -1050,8 +1034,6 @@ def _invoke_py_callback(c_arg, userdata):
     try:
         # 1. convert AnyObject to Python type
         py_arg = c_to_py(c_arg)
-        # don't free c_arg, because it is owned by Rust
-        c_arg.__class__ = ctypes.POINTER(AnyObject)
 
         # 2. invoke the user-supplied function
         py_out = func(py_arg)
@@ -1094,7 +1076,7 @@ def _wrap_py_func(func, TO):
 #   https://bugs.python.org/issue5710#msg85731
 #                                   (answer         , query       , is_internal  , userdata        )
 TransitionFnValue = ctypes.CFUNCTYPE(
-    ctypes.c_void_p, AnyObjectPtr, ctypes.c_bool, ctypes.py_object
+    ctypes.c_void_p, ctypes.POINTER(AnyObject), ctypes.c_bool, ctypes.py_object
 )
 
 
@@ -1115,8 +1097,6 @@ def _invoke_py_transition(c_query, c_is_internal: ctypes.c_bool, userdata):
         # 1. convert to Python type
         py_query = c_to_py(c_query)
         py_is_internal = c_is_internal
-        # don't free c_arg, because it is owned by Rust
-        c_query.__class__ = ctypes.POINTER(AnyObject)
 
         # 2. invoke the user-supplied function
         py_out = py_transition(py_query, py_is_internal)
