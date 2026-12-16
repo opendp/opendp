@@ -85,6 +85,8 @@ This file documents the version history of OpenDP. The links on each version num
 - Use f32 domain for polars float32 casts [#3048](https://github.com/opendp/opendp/pull/3048)
 - Mbi update to >= 2 [#2993](https://github.com/opendp/opendp/pull/2993)
 - The midpoint in bounded polars sums and means [#3357](https://github.com/opendp/opendp/pull/3357)
+- Default regularization in the sklearn reference test [#3358](https://github.com/opendp/opendp/pull/3358)
+- Resolve zero or empty input related errors for max and binary_search calls [#2978](https://github.com/opendp/opendp/pull/2978)
 
 ### Feat
 
@@ -94,6 +96,7 @@ This file documents the version history of OpenDP. The links on each version num
 - Sklearn api base class [#2843](https://github.com/opendp/opendp/pull/2843)
 - Optional d_in at the constructor [#3095](https://github.com/opendp/opendp/pull/3095)
 - Require `contrib` in `ibis.run_on_database` [#3033](https://github.com/opendp/opendp/pull/3033)
+- Dp logistic regression estimator extending dpestimator [#3113](https://github.com/opendp/opendp/pull/3113)
 
 ### Docs
 
@@ -115,17 +118,15 @@ This file documents the version history of OpenDP. The links on each version num
 - Sample_uniform_uint_below [#2120](https://github.com/opendp/opendp/pull/2120)
 - Sample_bernoulli_rational [#2112](https://github.com/opendp/opendp/pull/2112)
 
-### Use
-
-- Default regularization in the sklearn reference test [#3358](https://github.com/opendp/opendp/pull/3358)
-
-### Ci
+### CI
 
 - Cache rust build outputs and python/r bindings [#3273](https://github.com/opendp/opendp/pull/3273)
 - More tactical pre-commit placement [#3187](https://github.com/opendp/opendp/pull/3187)
 - Remove gctorture and redundant cache [#3145](https://github.com/opendp/opendp/pull/3145)
 - Ignore deprecation warning from vec removal [#3126](https://github.com/opendp/opendp/pull/3126)
 - Add fuzzy df  [#3069](https://github.com/opendp/opendp/pull/3069)
+- Use midpoint and fixed rng seed for flaky test [#3002](https://github.com/opendp/opendp/pull/3002)
+- Add xfail test for impute with large bounds [#3034](https://github.com/opendp/opendp/pull/3034)
 
 ### Chore
 
@@ -150,31 +151,12 @@ This file documents the version history of OpenDP. The links on each version num
 - Drop macos 14 build [#3230](https://github.com/opendp/opendp/pull/3230)
 - Update changelog script [#3151](https://github.com/opendp/opendp/pull/3151)
 - Remove line-end comments to fix build [#3045](https://github.com/opendp/opendp/pull/3045)
-
-### Update
-
 - Links in .tex [#3122](https://github.com/opendp/opendp/pull/3122)
 
 ### Refactor
 
 - Simplify vector sums and float error [#3090](https://github.com/opendp/opendp/pull/3090)
 - Sklearn semantics and logisticregression updates [#2918](https://github.com/opendp/opendp/pull/2918)
-
-### Add
-
-- Dp logistic regression estimator extending dpestimator [#3113](https://github.com/opendp/opendp/pull/3113)
-
-### Tests
-
-- Add xfail test for impute with large bounds [#3034](https://github.com/opendp/opendp/pull/3034)
-
-### Build
-
-- Use midpoint and fixed rng seed for flaky test [#3002](https://github.com/opendp/opendp/pull/3002)
-
-### Bug
-
-- Resolve zero or empty input related errors for max and binary_search calls [#2978](https://github.com/opendp/opendp/pull/2978)
 
 
 ## [0.16.0](https://github.com/opendp/opendp/compare/v0.15.1...v0.16.0) - 2026-10-05
