@@ -2,6 +2,187 @@
 
 This file documents the version history of OpenDP. The links on each version number will take you to a comparison showing the source changes from the previous version.
 
+## [0.17.0](https://github.com/opendp/opendp/compare/v0.16.0...v0.17.0) - 2026-12-16
+
+### Fix
+
+- Harden truncation matching [#3270](https://github.com/opendp/opendp/pull/3270)
+- Enforce permutation invariance in truncation [#3158](https://github.com/opendp/opendp/pull/3158)
+- Permutation-invariant expr checker [#3155](https://github.com/opendp/opendp/pull/3155)
+- Harden group-by construction [#3327](https://github.com/opendp/opendp/pull/3327)
+- Reject non-utc datetime for iso_year and ordinal_day [#3361](https://github.com/opendp/opendp/pull/3361)
+- Enforce r ffi ownership and callback lifetimes [#3176](https://github.com/opendp/opendp/pull/3176)
+- Nullable in domains in mbi [#3288](https://github.com/opendp/opendp/pull/3288)
+- Harden polars replace expr [#3214](https://github.com/opendp/opendp/pull/3214)
+- Reject negative privacy filter budgets [#3287](https://github.com/opendp/opendp/pull/3287)
+- Bind omitted context api arguments by parameter name [#3274](https://github.com/opendp/opendp/pull/3274)
+- Address localized r memory bugs [#3175](https://github.com/opendp/opendp/pull/3175)
+- Enforce python ffi ownership and callback lifetimes [#3177](https://github.com/opendp/opendp/pull/3177)
+- Preflight polars plan deserialization [#3186](https://github.com/opendp/opendp/pull/3186)
+- Compile polars tests with polars-ffi enabled [#3265](https://github.com/opendp/opendp/pull/3265)
+- Onceframe csprng uniform permutation [#3240](https://github.com/opendp/opendp/pull/3240)
+- Preserve logical dtypes through dataframe ffi [#3239](https://github.com/opendp/opendp/pull/3239)
+- Canonicalize dsl options [#3216](https://github.com/opendp/opendp/pull/3216)
+- Reject nested categorical private grouping keys [#3256](https://github.com/opendp/opendp/pull/3256)
+- Shuffle noise-threshold outputs before building hashmap [#3232](https://github.com/opendp/opendp/pull/3232)
+- Check cut input dtype [#3223](https://github.com/opendp/opendp/pull/3223)
+- Account for changed group keys in max_groups privacy bound [#3189](https://github.com/opendp/opendp/pull/3189)
+- Polars cast hardening [#3220](https://github.com/opendp/opendp/pull/3220)
+- Disable polars cse for private releases [#3233](https://github.com/opendp/opendp/pull/3233)
+- Lower visibility of `ibis` [#3169](https://github.com/opendp/opendp/pull/3169)
+- Polars time hardening [#3225](https://github.com/opendp/opendp/pull/3225)
+- Negative adaptive budget [#3245](https://github.com/opendp/opendp/pull/3245)
+- Check num_columns descriptor in make_np_sum [#3188](https://github.com/opendp/opendp/pull/3188)
+- Remove ordered metrics from polars [#3208](https://github.com/opendp/opendp/pull/3208)
+- Require idealized numerics for sos and variance [#3190](https://github.com/opendp/opendp/pull/3190)
+- Bounded nan membership [#3212](https://github.com/opendp/opendp/pull/3212)
+- Prevent panic in make_resize on large sizes and small datasets [#3147](https://github.com/opendp/opendp/pull/3147)
+- Require hbc for synthetic data extensions and table reuse [#3142](https://github.com/opendp/opendp/pull/3142)
+- Synthetic data edge cases [#2839](https://github.com/opendp/opendp/pull/2839)
+- Polars categorical and cut hardening [#3081](https://github.com/opendp/opendp/pull/3081)
+- Replace population amplification combinator with helper [#3071](https://github.com/opendp/opendp/pull/3071)
+- Opendp_derive documentation on docs.rs [#3131](https://github.com/opendp/opendp/pull/3131)
+- Improve float edge case usability [#3132](https://github.com/opendp/opendp/pull/3132)
+- Reject odd contribution bounds for fixed-size contexts [#3118](https://github.com/opendp/opendp/pull/3118)
+- Avoid retaining private invocation arguments in python releases [#3107](https://github.com/opendp/opendp/pull/3107)
+- Privacy accounting after failed adaptive invocations [#3116](https://github.com/opendp/opendp/pull/3116)
+- Defensive copy on user access to descriptors [#3110](https://github.com/opendp/opendp/pull/3110)
+- Remove deprecated dataframe and csv-string transformations [#3077](https://github.com/opendp/opendp/pull/3077)
+- Preserve valid grouping metadata across select projections [#3102](https://github.com/opendp/opendp/pull/3102)
+- Harden public key joins [#3097](https://github.com/opendp/opendp/pull/3097)
+- Polars expression coerced dtype inference and fill nan domains [#3103](https://github.com/opendp/opendp/pull/3103)
+- Bitvector randomized response leaks input length [#3079](https://github.com/opendp/opendp/pull/3079)
+- Snapshot privacy-relevant mbi inputs [#3111](https://github.com/opendp/opendp/pull/3111)
+- Reject unsafe polars datetime component extraction [#3099](https://github.com/opendp/opendp/pull/3099)
+- Reject floating-point grouping keys in dp releases [#3115](https://github.com/opendp/opendp/pull/3115)
+- Reject fallible polars exprs pow and qcut in stable group-by [#3096](https://github.com/opendp/opendp/pull/3096)
+- Delete make_sized_bounded_covariance and associated domains [#3100](https://github.com/opendp/opendp/pull/3100)
+- Respect pca replacement privacy budget [#3098](https://github.com/opendp/opendp/pull/3098)
+- Rewrite make_np_clamp [#3074](https://github.com/opendp/opendp/pull/3074)
+- Contribution bounds for computed grouping keys [#3087](https://github.com/opendp/opendp/pull/3087)
+- Sscp validation for nonzero origins [#3028](https://github.com/opendp/opendp/pull/3028)
+- Shuffle in resize [#3080](https://github.com/opendp/opendp/pull/3080)
+- Reject infinite-width bounds in make_impute_uniform_float [#2988](https://github.com/opendp/opendp/pull/2988)
+- Preserve l1 sensitivity for mbi selection [#3059](https://github.com/opendp/opendp/pull/3059)
+- Constant-time geometric boundary case [#3089](https://github.com/opendp/opendp/pull/3089)
+- Align thresholded noise releases with privacy accounting [#3058](https://github.com/opendp/opendp/pull/3058)
+- B-ary tree stability and finite dtype handling [#3068](https://github.com/opendp/opendp/pull/3068)
+- Correct theil-sen pairwise stability [#3046](https://github.com/opendp/opendp/pull/3046)
+- Mark non-strict cast outputs nullable [#3049](https://github.com/opendp/opendp/pull/3049)
+- Invalidate computed grouping margins and bounds on column changes [#3056](https://github.com/opendp/opendp/pull/3056)
+- Polars binary operation cmp error/null descriptor [#3051](https://github.com/opendp/opendp/pull/3051)
+- Uniform imputation with narrow floating bounds [#3088](https://github.com/opendp/opendp/pull/3088)
+- Preserve filtered context through fill operations [#3054](https://github.com/opendp/opendp/pull/3054)
+- Handle empty grouping keys in polars domain membership [#3053](https://github.com/opendp/opendp/pull/3053)
+- Reject negative noise distance in additive noise mechanisms [#3007](https://github.com/opendp/opendp/pull/3007)
+- Enforce full privacy budget when resolving queries in context api [#3075](https://github.com/opendp/opendp/pull/3075)
+- Correct bingham rejection sampling acceptance ratio [#3067](https://github.com/opendp/opendp/pull/3067)
+- Inverted covariance bounds [#3025](https://github.com/opendp/opendp/pull/3025)
+- Reject ordered metric bounded conversion [#3078](https://github.com/opendp/opendp/pull/3078)
+- Separate numpy csprng buffer reuse after fork [#3029](https://github.com/opendp/opendp/pull/3029)
+- Account for symmetric changes in group length bounds [#3057](https://github.com/opendp/opendp/pull/3057)
+- Preserve signed date physical dtype [#3052](https://github.com/opendp/opendp/pull/3052)
+- Use f32 domain for polars float32 casts [#3048](https://github.com/opendp/opendp/pull/3048)
+- Mbi update to >= 2 [#2993](https://github.com/opendp/opendp/pull/2993)
+
+### Feat
+
+- Add random permutation expression [#3154](https://github.com/opendp/opendp/pull/3154)
+- Allow adaptive composition with zero queries [#3130](https://github.com/opendp/opendp/pull/3130)
+- Distinguish finite overflow from other numerical errors [#3117](https://github.com/opendp/opendp/pull/3117)
+- Sklearn api base class [#2843](https://github.com/opendp/opendp/pull/2843)
+- Optional d_in at the constructor [#3095](https://github.com/opendp/opendp/pull/3095)
+- Require `contrib` in `ibis.run_on_database` [#3033](https://github.com/opendp/opendp/pull/3033)
+
+### Preserve
+
+- The midpoint in bounded polars sums and means [#3357](https://github.com/opendp/opendp/pull/3357)
+
+### Docs
+
+- Add missing \contrib banner to cdp_delta proof [#3359](https://github.com/opendp/opendp/pull/3359)
+- Update banner with links to summer program applications and the education wg survey [#3339](https://github.com/opendp/opendp/pull/3339)
+- Cleanup and lower prominence for security@opendp.org [#3263](https://github.com/opendp/opendp/pull/3263)
+- Remove dead links to oblivious and antigranular [#3172](https://github.com/opendp/opendp/pull/3172)
+- Remove "theory" link from docs readme. tweak others. [#3042](https://github.com/opendp/opendp/pull/3042)
+- Link to cookbook [#3011](https://github.com/opendp/opendp/pull/3011)
+- Elevate docs warnings to errors [#3014](https://github.com/opendp/opendp/pull/3014)
+- Update orphan cla page [#3062](https://github.com/opendp/opendp/pull/3062)
+- V0.16 migration notes [#2998](https://github.com/opendp/opendp/pull/2998)
+
+### Review
+
+- Conservative_continuous_gaussian_tail_to_alpha [#2125](https://github.com/opendp/opendp/pull/2125)
+- Conservative_discrete_laplacian_tail_to_alpha [#2124](https://github.com/opendp/opendp/pull/2124)
+- Sample_uniform_ubig_below [#2119](https://github.com/opendp/opendp/pull/2119)
+- Sample_uniform_uint_below [#2120](https://github.com/opendp/opendp/pull/2120)
+- Sample_bernoulli_rational [#2112](https://github.com/opendp/opendp/pull/2112)
+
+### Use
+
+- Default regularization in the sklearn reference test [#3358](https://github.com/opendp/opendp/pull/3358)
+
+### Ci
+
+- Cache rust build outputs and python/r bindings [#3273](https://github.com/opendp/opendp/pull/3273)
+- More tactical pre-commit placement [#3187](https://github.com/opendp/opendp/pull/3187)
+- Remove gctorture and redundant cache [#3145](https://github.com/opendp/opendp/pull/3145)
+- Ignore deprecation warning from vec removal [#3126](https://github.com/opendp/opendp/pull/3126)
+- Add fuzzy df  [#3069](https://github.com/opendp/opendp/pull/3069)
+
+### Chore
+
+- Bump polars_to_ibis to v0.4.0 [#3323](https://github.com/opendp/opendp/pull/3323)
+- Reduce python binary size by eliminating polars engine [#3139](https://github.com/opendp/opendp/pull/3139)
+- Channel_tool.py works from anywhere in repo [#3171](https://github.com/opendp/opendp/pull/3171)
+- Add an `[all]` extra [#3150](https://github.com/opendp/opendp/pull/3150)
+- Remove opendp apis deprecated in 0.14.x and earlier [#3194](https://github.com/opendp/opendp/pull/3194)
+- Defer core r vector deprecations [#3198](https://github.com/opendp/opendp/pull/3198)
+- Fix deprecation warnings in rust build [#3193](https://github.com/opendp/opendp/pull/3193)
+- Deprecate legacy vector transformations and aggregators [#3109](https://github.com/opendp/opendp/pull/3109)
+- Remove deprecated methods and props on margin [#3065](https://github.com/opendp/opendp/pull/3065)
+- Simplify, now that `add_note` is standard [#3009](https://github.com/opendp/opendp/pull/3009)
+- Signed=true is now the default; warning message retained if none [#3066](https://github.com/opendp/opendp/pull/3066)
+- Drop python 3.10 support [#2999](https://github.com/opendp/opendp/pull/2999)
+- Remove a lot of trailing whitespace [#2986](https://github.com/opendp/opendp/pull/2986)
+- Check precommits in ci [#2985](https://github.com/opendp/opendp/pull/2985)
+
+### Maintenance
+
+- Add macos-15 to build [#3250](https://github.com/opendp/opendp/pull/3250)
+- Drop macos 14 build [#3230](https://github.com/opendp/opendp/pull/3230)
+- Update changelog script [#3151](https://github.com/opendp/opendp/pull/3151)
+
+### Update
+
+- Links in .tex [#3122](https://github.com/opendp/opendp/pull/3122)
+
+### Refactor
+
+- Simplify vector sums and float error [#3090](https://github.com/opendp/opendp/pull/3090)
+- Sklearn semantics and logisticregression updates [#2918](https://github.com/opendp/opendp/pull/2918)
+
+### Add
+
+- Dp logistic regression estimator extending dpestimator [#3113](https://github.com/opendp/opendp/pull/3113)
+
+### Maintainance
+
+- Remove line-end comments to fix build [#3045](https://github.com/opendp/opendp/pull/3045)
+
+### Tests
+
+- Add xfail test for impute with large bounds [#3034](https://github.com/opendp/opendp/pull/3034)
+
+### Build
+
+- Use midpoint and fixed rng seed for flaky test [#3002](https://github.com/opendp/opendp/pull/3002)
+
+### Bug
+
+- Resolve zero or empty input related errors for max and binary_search calls [#2978](https://github.com/opendp/opendp/pull/2978)
+
+
 ## [0.16.0](https://github.com/opendp/opendp/compare/v0.15.1...v0.16.0) - 2026-10-05
 
 ### Migration
