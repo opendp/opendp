@@ -60,6 +60,20 @@ where
 
     let in_dtype = middle_domain.column.dtype();
     match in_dtype {
+        // Polars can overflow i64 nanoseconds on non-UTC datetimes.
+        DataType::Datetime(TimeUnit::Nanoseconds, Some(tz))
+            if tz != TimeZone::UTC
+                && matches!(
+                    temporal_function,
+                    TemporalFunction::IsoYear | TemporalFunction::OrdinalDay
+                ) =>
+        {
+            return fallible!(
+                MakeTransformation,
+                "{} is not supported on non-UTC Datetime columns",
+                temporal_function
+            );
+        }
         DataType::Time | DataType::Date | DataType::Datetime(TimeUnit::Nanoseconds, _) => {}
         DataType::Datetime(_, _) => {
             return fallible!(

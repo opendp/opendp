@@ -194,6 +194,39 @@ def test_private_lazyframe_mean(measure):
     pl_testing.assert_frame_equal(m_lf(lf).collect().sort("B"), expect)
 
 
+@pytest.mark.parametrize("aggregation", ["sum", "mean"])
+@pytest.mark.parametrize(
+    "dtype, atom_type, bounds, expected, value",
+    [
+        (pl.Int32, dp.i32, (1_200_000_000, 1_600_000_000), 1_400_000_000, None),
+        (pl.Int32, dp.i32, (-1_600_000_001, -1_200_000_000), -1_400_000_000, None),
+        (pl.Int64, dp.i64, (-9, 4), -2, None),
+        (pl.UInt32, dp.u32, (3_000_000_000, 3_400_000_000), 3_200_000_000, None),
+        (pl.Float32, dp.f32, (1.0, 2.0), 1.5, float("nan")),
+        (pl.Float64, dp.f64, (1.0, 2.0), 1.5, None),
+    ],
+)
+def test_private_lazyframe_midpoint(
+    aggregation, dtype, atom_type, bounds, expected, value
+):
+    lf = pl.LazyFrame({"A": pl.Series([value], dtype=dtype)})
+    domain = dp.with_margin(
+        dp.lazyframe_domain(
+            [
+                dp.series_domain("A", dp.option_domain(dp.atom_domain(T=atom_type))),
+            ]
+        ),
+        Margin(invariant="lengths", max_length=1),
+    )
+    expr = getattr(pl.col("A").dp, aggregation)(bounds, scale=0.0)
+    plan = seed(lf.collect_schema()).select(expr)
+    measurement = dp.m.make_private_lazyframe(
+        domain, dp.symmetric_distance(), dp.max_divergence(), plan, 1.0
+    )
+
+    assert measurement(lf).collect().item() == expected
+
+
 def test_cast():
     lf_domain, lf = example_lf()
     m_lf = dp.t.make_stable_lazyframe(
@@ -933,12 +966,14 @@ def test_cut():
             privacy_unit=dp.unit_of(contributions=1),
             privacy_loss=dp.loss_of(epsilon=10000.0),
             split_evenly_over=1,
-            margins=[dp.polars.Margin(by=by, invariant="keys")],
         )
+    # Use public keys in the stabilized Enum encoding.
+    keys = pl.DataFrame({"x": [0, 1, 2, 3]}, schema={"x": pl.UInt8})
     actual = (
         context.query()
         .group_by(*by)
         .agg(dp.len(signed=True))
+        .with_keys(keys)
         .release()
         .collect()
         .sort("x")
@@ -985,12 +1020,13 @@ def test_cut_direct_enum_group_by():
         privacy_unit=dp.unit_of(contributions=1),
         privacy_loss=dp.loss_of(epsilon=10000.0),
         split_evenly_over=1,
-        margins=[dp.polars.Margin(by=[by], invariant="keys")],
     )
+    keys = pl.DataFrame({"x": ["low", "high"]}, schema={"x": pl.Enum(["low", "high"])})
     actual = (
         context.query()
         .group_by(by)
         .agg(dp.len(signed=True))
+        .with_keys(keys)
         .release()
         .collect()
         .with_columns(pl.col("x").cast(pl.String))
@@ -999,6 +1035,26 @@ def test_cut_direct_enum_group_by():
     pl_testing.assert_frame_equal(
         actual, pl.DataFrame({"x": ["high", "low"], "len": [1, 2]})
     )
+
+
+def test_cut_truncation_bounds():
+    by = pl.col("x").cut([1.0], labels=["low", "high"])
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"id": [1, 1, 1], "x": [2.0, 0.5, 0.5]}),
+        privacy_unit=dp.unit_of(contributions=1, identifier="id"),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+        split_evenly_over=1,
+    )
+    keys = pl.DataFrame({"x": ["low", "high"]}, schema={"x": pl.Enum(["low", "high"])})
+    query = (
+        context.query()
+        .truncate_per_group(1, by=[by])
+        .truncate_num_groups(2, by=[by], keep="sample")
+        .group_by(by)
+        .agg(dp.len(signed=True))
+        .with_keys(keys)
+    )
+    assert query.summarize()["scale"][0] == pytest.approx(2.0)
 
 
 @pytest.mark.xfail(raises=AssertionError)

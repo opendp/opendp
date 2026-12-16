@@ -17,7 +17,7 @@ def match_num_groups_predicate(
     if partition_by != [identifier]:  # |\label{line:check_identifier}|
         raise "num_groups truncation must use the identifier in the over clause"
 
-    if not isinstance(options.method, RankMethod.Dense):  # |\label{line:check_method}|
+    if options.method != RankMethod.Dense:  # |\label{line:check_method}|
         raise "num_groups truncation's rank must be dense"
 
     if len(input) != 1:  # |\label{line:check_input}|
@@ -29,21 +29,26 @@ def match_num_groups_predicate(
     if isinstance(input_item, Expr.Function) and isinstance(
         input_item.function, FunctionExpr.AsStruct
     ):  # |\label{line:extract_grouping_columns}|
-        # If the first field is a hash of the second field,
-        # then interpret the grouping columns as the hash input.
-        # The second field disambiguates hash collisions when ranking.
-        if isinstance(input_item, Expr.Function) and isinstance(
-            input_item.function, FunctionExpr.Hash
-        ):  # |\label{line:check_hash}|
-            hash_input = input_item.input
-            if hash_input.get(0) == input.get(1):
-                if not isinstance(hash_input.get(0), Expr.Function) or not isinstance(
-                    hash_input.get(0).function, FunctionExpr.AsStruct
-                ):
-                    raise f"expected hash input to be a struct, found {hash_input}"
-                input = hash_input.get(0)
+        fields = input_item.input
+        # Hash and key fields may have distinct aliases to avoid name collisions.
+        if fields:
+            first = strip_alias(fields[0])
+            second = strip_alias(fields[1]) if len(fields) > 1 else None
+            if isinstance(first, Expr.Function) and isinstance(
+                first.function, FunctionExpr.Hash
+            ):  # |\label{line:check_hash}|
+                if (first.input[0] if first.input else None) == second:
+                    # |\label{line:check_hash_shape}|
+                    if (
+                        len(fields) != 2
+                        or len(first.input) != 1
+                        or not isinstance(second, Expr.Function)
+                        or not isinstance(second.function, FunctionExpr.AsStruct)
+                    ):
+                        raise "hashed rank requires two fields and one struct-valued hash input"
 
-        by = set(input_item.input)
+                    fields = second.input
+        by = set(fields)
     else:
         by = {input_item}
 
