@@ -152,6 +152,7 @@ This file documents the version history of OpenDP. The links on each version num
 - Add macos-15 to build [#3250](https://github.com/opendp/opendp/pull/3250)
 - Drop macos 14 build [#3230](https://github.com/opendp/opendp/pull/3230)
 - Update changelog script [#3151](https://github.com/opendp/opendp/pull/3151)
+- Remove line-end comments to fix build [#3045](https://github.com/opendp/opendp/pull/3045)
 
 ### Update
 
@@ -165,10 +166,6 @@ This file documents the version history of OpenDP. The links on each version num
 ### Add
 
 - Dp logistic regression estimator extending dpestimator [#3113](https://github.com/opendp/opendp/pull/3113)
-
-### Maintainance
-
-- Remove line-end comments to fix build [#3045](https://github.com/opendp/opendp/pull/3045)
 
 ### Tests
 
