@@ -84,6 +84,7 @@ This file documents the version history of OpenDP. The links on each version num
 - Preserve signed date physical dtype [#3052](https://github.com/opendp/opendp/pull/3052)
 - Use f32 domain for polars float32 casts [#3048](https://github.com/opendp/opendp/pull/3048)
 - Mbi update to >= 2 [#2993](https://github.com/opendp/opendp/pull/2993)
+- The midpoint in bounded polars sums and means [#3357](https://github.com/opendp/opendp/pull/3357)
 
 ### Feat
 
@@ -93,10 +94,6 @@ This file documents the version history of OpenDP. The links on each version num
 - Sklearn api base class [#2843](https://github.com/opendp/opendp/pull/2843)
 - Optional d_in at the constructor [#3095](https://github.com/opendp/opendp/pull/3095)
 - Require `contrib` in `ibis.run_on_database` [#3033](https://github.com/opendp/opendp/pull/3033)
-
-### Preserve
-
-- The midpoint in bounded polars sums and means [#3357](https://github.com/opendp/opendp/pull/3357)
 
 ### Docs
 
