@@ -15,20 +15,20 @@ If you're interested in the underlying algorithm, we've also
 """
 
 from typing import Iterable
+
+import numpy as np
+from sklearn.linear_model import LinearRegression as LR
+
 from opendp.extras.sklearn.linear_model._make_private_theil_sen import (
     make_private_theil_sen as _make_private_theil_sen,
 )  # noqa: F401
-from opendp._lib import import_optional_dependency
 from opendp.extras.numpy import array2_domain
 from opendp.metrics import symmetric_distance
 from opendp.mod import Measure
 
-# Keep low-level constructors importable without sklearn. Autodoc can supply
-# its mocked sklearn dependency here to document the estimator as well.
-if import_optional_dependency("sklearn", raise_error=False) is not None:
-    from opendp.extras.sklearn.linear_model._logistic_regression import (
-        LogisticRegression,
-    )
+from opendp.extras.sklearn.linear_model._logistic_regression import (
+    LogisticRegression,
+)
 
 __all__ = ["LinearRegression", "LogisticRegression"]
 
@@ -109,9 +109,6 @@ class LinearRegression:
         >>> lin_reg.predict([[10]])
         array([...])
         """
-        np = import_optional_dependency("numpy")
-        from sklearn.linear_model import LinearRegression as LR
-
         X = np.array(X)
         slope, intercept = self.measurement(np.stack([X[:, 0], y], axis=1))
 
