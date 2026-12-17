@@ -39,3 +39,4 @@ Disallow: /en/v0.16.0/
 Disallow: /en/v0.17.0/
 Disallow: /en/v0.17.0-nightly.20261216.1/
 Disallow: /en/v0.17.0-beta.20261216.1/
+Disallow: /en/v0.17.0/
