@@ -1,28 +1,22 @@
 # type: ignore
-def make_randomized_response_bool(prob: f64, constant_time: bool):
-    input_domain = AtomDomain(bool)
-    input_metric = DiscreteMetric()
-    output_measure = MaxDivergence()
+def make_randomized_response_bool(prob: f64):
+    # exactly the binary64 values in [0.5, 1], compared as bit patterns
+    bits = prob.to_bits()
+    if not (HALF_BITS <= bits <= ONE_BITS):  # |\label{line:range}|
+        raise Exception("probability must be within [0.5, 1]")
 
-    if prob < 0.5 or prob > 1:  # |\label{line:range}|
-        raise Exception("probability must be in [0.5, 1]")
-
+    threshold = bernoulli_u64_threshold_from_bits(bits)  # |\label{line:threshold}|
     if prob == 1.0:
         c = float("inf")
-    else:
-        c = prob.inf_div((1).neg_inf_sub(prob)).inf_ln()
+    else:  # directed (interval) arithmetic, rounded up
+        c = upper(ln(prob / (1 - prob)))  # |\label{line:epsilon}|
+
+    def function(arg: bool, tape: u64) -> bool:  # |\label{line:fn}|
+        return arg if tape < threshold else not arg
 
     def privacy_map(d_in: u32) -> f64:  # |\label{line:map}|
-        if d_in == 0:
-            return 0
-        else:
-            return c
+        return 0.0 if d_in == 0 else c
 
-    def function(arg: bool) -> bool:  # |\label{line:fn}|
-        sample = not sample_bernoulli_float(prob, constant_time)
-
-        return arg ^ sample
-
-    return Measurement(
-        input_domain, function, input_metric, output_measure, privacy_map
-    )
+    return CertifiedMeasurement(
+        AtomDomain(bool), DiscreteDistance(), MaxDivergence(), function, privacy_map
+    ).into_measurement()  # |\label{line:erase}|
