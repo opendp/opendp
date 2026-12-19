@@ -4,34 +4,8 @@ Working with Tabular Data
 =========================
 
 
-OpenDP uses `Polars <https://pola.rs/>`_ to work with dataframes.
-This functionality is not enabled by default.
-
-
-.. tab-set::
-
-    .. tab-item:: Python
-        :sync: python
-
-        Add ``[polars]`` to the package installation to enable Polars functionality.
-
-        .. prompt:: bash
-
-            pip install 'opendp[polars]'
-
-        This installs the specific version of the Python Polars package that is compatible with the OpenDP Library.
-
-    .. tab-item:: R
-        :sync: r
-
-        OpenDP does not currently support Polars in R.
-        For the current status of this, see `issue #1872 <https://github.com/opendp/opendp/issues/1872>`_.
-
-    .. tab-item:: Rust
-        :sync: rust
-
-        Add ``"polars"`` to the features of the ``opendp`` dependency in your ``Cargo.toml``.
-
+This tutorial applies the :doc:`../typical-workflow` to survey data.
+Here, each person can contribute multiple rows.
 
 Dataset Description
 -------------------
@@ -105,7 +79,9 @@ We'll use ``scan_csv`` to load data, but Polars can also read a number of `other
 
     .. code:: pycon
 
+      >>> import opendp.prelude as dp
       >>> import polars as pl
+      >>> dp.enable_features("contrib")
       >>> lazyframe = pl.scan_csv(
       ...     dp.examples.get_france_lfs_path(),
       ... )
@@ -175,17 +151,9 @@ the unit of privacy would be 1 since each individual would contribute at most on
 (Later in this tutorial we'll make this simpler by using the identifier column ``PIDENT``
 to define the privacy unit.)
 
-The ``privacy_loss`` is the greatest privacy loss an individual in the dataset can experience.
-There are different models of differential privacy.
-Pure DP, used here, has only a single parameter, epsilon (ε).
-Later in the documentation we'll introduce other models of differential privacy
-with other parameters. These other models give us flexibility and may help us use our
-privacy budget more efficiently.
-
-Finally, how many queries can we make?
-Placing a limit on the number of queries is essential if we want to bound privacy loss.
-There are two options: ``split_evenly_over`` is best if your queries are all similar.
-Alternatively, ``split_by_weights`` lets you give more of your budget to more important queries.
+As in :doc:`../typical-workflow`, the total privacy budget is ε = 1.
+Here we split it evenly among ten queries.
+Use ``split_by_weights`` to give more of the budget to more important queries.
 
 Later examples in this tutorial will also introduce the idea of "margins".
 
