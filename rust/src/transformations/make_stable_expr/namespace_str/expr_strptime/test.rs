@@ -3,6 +3,7 @@ use std::str::FromStr;
 use chrono::NaiveTime;
 
 use crate::domains::{AtomDomain, LazyFrameDomain, SeriesDomain};
+use crate::error::ErrorVariant;
 use crate::metrics::{FrameDistance, SymmetricDistance};
 use crate::transformations::make_stable_lazyframe;
 
@@ -226,5 +227,131 @@ fn test_strptime_naive_datetime_remains_supported() -> Fallible<()> {
     )?;
     let out = t.invoke(&data)?.collect()?;
     assert_eq!(out.column("timestamp")?.null_count(), 1);
+    Ok(())
+}
+
+#[test]
+fn test_format_uses_full_month() {
+    assert!(format_uses_full_month("%B"));
+    assert!(format_uses_full_month("%Y-%B-%d"));
+    assert!(format_uses_full_month("%%%B"));
+    assert!(!format_uses_full_month("%%B"));
+    assert!(!format_uses_full_month("%%%%B"));
+    assert!(!format_uses_full_month("%b"));
+    assert!(!format_uses_full_month("%h"));
+    assert!(!format_uses_full_month("%m"));
+    assert!(!format_uses_full_month("%Y-%m-%d%"));
+}
+
+#[test]
+fn test_strptime_rejects_full_month_exact() -> Fallible<()> {
+    let domain = LazyFrameDomain::new(vec![SeriesDomain::new(
+        "date",
+        AtomDomain::<String>::default(),
+    )])?;
+    let data = df!("date" => ["2020-Feb-01"])?.lazy();
+
+    let cases = [
+        (DataType::Date, "%Y-%B-%d"),
+        (DataType::Date, "%Y-%%%B-%d"),
+        (
+            DataType::Datetime(TimeUnit::Microseconds, None),
+            "%Y-%B-%d %H:%M:%S",
+        ),
+        (
+            DataType::Datetime(TimeUnit::Milliseconds, None),
+            "%Y-%B-%d %H:%M:%S",
+        ),
+    ];
+
+    for (dtype, format) in cases {
+        let expr = col("date").str().strptime(
+            dtype.clone(),
+            StrptimeOptions {
+                format: Some(format.into()),
+                strict: false,
+                exact: true,
+                cache: true,
+            },
+            lit("null"),
+        );
+        let err = make_stable_lazyframe(
+            domain.clone(),
+            FrameDistance(SymmetricDistance),
+            data.clone().select([expr]),
+        )
+        .map(|_| ())
+        .unwrap_err();
+        assert_eq!(
+            err.variant,
+            ErrorVariant::MakeTransformation,
+            "expected MakeTransformation for dtype {dtype:?} and format {format}"
+        );
+        assert!(
+            err.message
+                .as_deref()
+                .is_some_and(|msg| msg.contains("exact=false")),
+            "expected error message to suggest exact=false, got: {:?}",
+            err.message
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn test_strptime_allows_full_month_non_exact_and_other_formats() -> Fallible<()> {
+    let domain = LazyFrameDomain::new(vec![SeriesDomain::new(
+        "value",
+        AtomDomain::<String>::default(),
+    )])?;
+
+    let cases = [
+        (DataType::Date, "%Y-%B-%d", false, "2020-Feb-01", 0),
+        (
+            DataType::Datetime(TimeUnit::Microseconds, None),
+            "%Y-%B-%d %H:%M:%S",
+            false,
+            "2020-Feb-01 00:00:00",
+            0,
+        ),
+        (
+            DataType::Datetime(TimeUnit::Milliseconds, None),
+            "%Y-%B-%d %H:%M:%S",
+            false,
+            "2020-Feb-01 00:00:00",
+            0,
+        ),
+        (DataType::Date, "%Y-%m-%%B-%d", true, "2020-02-%B-01", 0),
+        (DataType::Date, "%Y-%m-%%%%B-%d", true, "2020-02-%%B-01", 0),
+        (DataType::Date, "%Y-%b-%d", true, "2020-Feb-01", 0),
+        (DataType::Date, "%Y-%h-%d", true, "2020-Feb-01", 0),
+        (DataType::Date, "%Y-%m-%d", true, "2020-02-01", 0),
+        (DataType::Time, "%B %H:%M:%S", true, "January 01:02:03", 0),
+    ];
+
+    for (dtype, format, exact, input, expected_nulls) in cases {
+        let data = df!("value" => [input])?.lazy();
+        let expr = col("value").str().strptime(
+            dtype.clone(),
+            StrptimeOptions {
+                format: Some(format.into()),
+                strict: false,
+                exact,
+                cache: true,
+            },
+            lit("null"),
+        );
+        let t = make_stable_lazyframe(
+            domain.clone(),
+            FrameDistance(SymmetricDistance),
+            data.clone().select([expr]),
+        )?;
+        let out = t.invoke(&data)?.collect()?;
+        assert_eq!(
+            out.column("value")?.null_count(),
+            expected_nulls,
+            "unexpected null count for dtype {dtype:?}, format {format}, exact={exact}"
+        );
+    }
     Ok(())
 }
