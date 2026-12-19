@@ -115,6 +115,26 @@ where
         }
     }
 
+    // Polars 0.52 (predating https://github.com/pola-rs/polars/pull/28388) can panic with
+    // slice-bounds errors when parsing short inputs with %B and exact=true, even when strict=false.
+    // Remove this restriction once OpenDP upgrades to a Polars version containing that fix.
+    if strptime_options.exact
+        && matches!(
+            to_type_lit,
+            DataType::Date
+                | DataType::Datetime(TimeUnit::Microseconds | TimeUnit::Milliseconds, None)
+        )
+        && strptime_options
+            .format
+            .as_deref()
+            .is_some_and(format_uses_full_month)
+    {
+        return fallible!(
+            MakeTransformation,
+            "str.strptime with exact=true and the %B format directive is not currently supported for Date or timezone-naive Datetime output due to a potential panic in Polars; use exact=false instead"
+        );
+    }
+
     // Polars infers a UTC timezone when the format contains an offset (e.g.
     // %z), even when the requested dtype has no timezone. Reject such formats
     // rather than certify a different dtype or execute timezone-aware parsing.
@@ -150,4 +170,18 @@ where
             }),
             StabilityMap::new(Clone::clone),
         )?
+}
+
+fn format_uses_full_month(format: &str) -> bool {
+    let mut bytes = format.bytes();
+    while let Some(b) = bytes.next() {
+        if b == b'%' {
+            match bytes.next() {
+                Some(b'%') => continue,
+                Some(b'B') => return true,
+                Some(_) | None => continue,
+            }
+        }
+    }
+    false
 }
