@@ -167,3 +167,43 @@ fn test_leap_second() -> Fallible<()> {
 
     Ok(())
 }
+
+#[test]
+fn test_non_utc_datetime_component() -> Fallible<()> {
+    let metric = FrameDistance(SymmetricDistance);
+    for (tz_name, allow_iso_ordinal) in [
+        (None, true),
+        (Some("UTC"), true),
+        (Some("Etc/UTC"), false),
+        (Some("Europe/Paris"), false),
+        (Some("America/New_York"), false),
+    ] {
+        let tz = TimeZone::opt_try_new(tz_name)?;
+        let dtype = DataType::Datetime(TimeUnit::Nanoseconds, tz.clone());
+        let data =
+            df!("t" => Series::new("t".into(), [i64::MIN, 0, i64::MAX]).cast(&dtype)?)?.lazy();
+        let domain = LazyFrameDomain::new(vec![SeriesDomain::new(
+            "t",
+            DatetimeDomain {
+                time_unit: TimeUnit::Nanoseconds,
+                time_zone: tz,
+            },
+        )])?;
+
+        for (expr, expected_ok) in [
+            (col("t").dt().iso_year(), allow_iso_ordinal),
+            (col("t").dt().ordinal_day(), allow_iso_ordinal),
+            (col("t").dt().year(), true),
+            (col("t").dt().hour(), true),
+        ] {
+            let t =
+                make_stable_lazyframe(domain.clone(), metric.clone(), data.clone().select([expr]));
+            if expected_ok {
+                assert_eq!(t?.invoke(&data)?.collect()?.height(), 3);
+            } else {
+                assert!(t.is_err());
+            }
+        }
+    }
+    Ok(())
+}
