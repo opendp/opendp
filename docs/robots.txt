@@ -37,3 +37,4 @@ Disallow: /en/v0.15.0/
 Disallow: /en/v0.15.1/
 Disallow: /en/v0.16.0/
 Disallow: /en/v0.17.0/
+Disallow: /en/v0.17.0-nightly.20261220.1/
