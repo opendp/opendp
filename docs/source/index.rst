@@ -39,16 +39,12 @@ Who is using OpenDP?
 Some of the applications of OpenDP in healthcare, government, and tech include:
 
 ..
-  These are also interesting for us, but maybe don't belong on the public list?
+  These are also interesting, but aren't mature enough to advertise.
 
   dpmm: Differentially Private Marginal Models, a Library for Synthetic Tabular Data Generation
   "dpmm is a Python library that implements state-of-the-art Differentially Private Marginal Models for generating synthetic tabular data."
   https://arxiv.org/abs/2506.00322
   https://github.com/sassoftware/dpmm
-
-  EEO Toolkit
-  "This is a library for processing scanned or digital EEO-1, EEO-4, and EEO-5 PDF reports as required by 141 of the Acts of 2024 (Massachusetts Salary Range Transparency Law)."
-  https://github.com/CASP-Systems-BU/eeo-toolkit
 
   Munzir (مُنذِر) — Sovereign Heat Early Warning & Occupational Resilience Platform
   "A calibrated, explainable, privacy-preserving multi-hazard early warning system designed for UAE public health, municipal authorities, and occupational safety directors to detect microclimate heat stress, sub-clinical organ damage, and compound environmental hazards days before peak hospital impact."
@@ -72,8 +68,13 @@ Some of the applications of OpenDP in healthcare, government, and tech include:
   "This repository provides a privacy-first toolkit for media mix modeling (MMM) that demonstrates how to build effective marketing analytics while respecting individual privacy through formal privacy-preserving mechanisms."
   https://github.com/Dennis-J-Carroll/privacy-first-media-mix-modeling-toolkit
 
+  Omniscope from Visokio
+  "the block adds Laplace noise to individual numeric and date values rather than doing DP aggregate queries"
+  https://visokio.com/
+  https://github.com/visokio/omniscope-custom-blocks
+
+* The `Complex Analytics and Scalable Processing (CASP) Research Lab <https://sites.bu.edu/casp/>`_ at Boston University developed a pipeline with OpenDP to `summarize Massachusetts salary transparency reports <https://github.com/CASP-Systems-BU/eeo-toolkit>`_.
 * `FLAME (Federated Learning and Analysis in Medicine) <https://privateaim.de/flame>`_ from `PrivateAIM (Privacy-Preserving Analytics in Medicine) <https://privateaim.de/>`_ in Germany used OpenDP in their `node-storage-service <https://github.com/PrivateAIM/node-storage-service>`_.
-* `Omniscope from Visokio <https://visokio.com/>`_ used OpenDP for `private analytics <https://github.com/visokio/omniscope-custom-blocks>`_.
 * `P2PFL <https://github.com/p2pfl/p2pfl>`_ used OpenDP for federated learning over P2P networks.
 * `Philterd <https://philterd.ai/>`_ used OpenDP to `release PII count aggregations with DP <https://github.com/philterd/philter-diffuse>`_.
 * Researchers at Hebrew University and the University of Waterloo used OpenDP for `Repairing Privately Generated Synthetic Data with Integrity and Statistical Constraints <https://github.com/ItayChairmanHuji/PrivateSyntheticDataRepair/blob/main/full_version.pdf>`_.
