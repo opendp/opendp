@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use syn::{ItemFn, Meta};
 
-use crate::{Argument, Function, TypeRecipe};
+use crate::{Argument, Function, TypeRecipe, supporting_elements::reconcile_supporting_elements};
 
 pub mod arguments;
 pub mod docstring;
@@ -67,10 +67,20 @@ pub fn reconcile_function(
     mut doc_comments: BootstrapDocstring,
     signature: BootstrapSignature,
 ) -> Result<Function> {
+    let supporting_elements = doc_comments.supporting_elements.map(|parsed| {
+        reconcile_supporting_elements(
+            parsed,
+            &signature.generics,
+            &bootstrap.generics.0,
+            &doc_comments.generics,
+        )
+    });
+
     Ok(Function {
         name: bootstrap.name.unwrap_or(signature.name),
         features: bootstrap.features.0,
         description: doc_comments.description,
+        supporting_elements,
         args: reconcile_arguments(
             &mut bootstrap.arguments.0,
             &mut doc_comments.arguments,

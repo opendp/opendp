@@ -49,7 +49,8 @@ mod ffi;
 ///
 /// # Generics
 /// * `MI` - Input Metric.
-/// * `TIA` - Atomic Input Type. Type of elements in the input vector
+/// * `MO` - Output Measure.
+/// * `T` - Atomic Input Type. Type of elements in the input vector.
 pub fn make_private_quantile<MI: 'static + UnboundedMetric, MO: TopKMeasure, T: Number>(
     input_domain: VectorDomain<AtomDomain<T>>,
     input_metric: MI,

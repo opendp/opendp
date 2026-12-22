@@ -2,7 +2,7 @@ use std::{collections::HashMap, fs, iter::once};
 
 use crate::{
     Argument, Function, TypeRecipe, Value,
-    codegen::{flatten_type_recipe, tab_r},
+    codegen::{flatten_type_recipe, supporting_elements::render_r_supporting_elements, tab_r},
 };
 
 use super::BLOCKLIST;
@@ -206,7 +206,20 @@ fn generate_doc_block(
     hierarchy: &HashMap<String, Vec<String>>,
 ) -> String {
     let title = generate_constructor_title(&func.name);
-    let description = (func.description.as_ref())
+    let supporting_elements = func
+        .supporting_elements
+        .as_ref()
+        .map(render_r_supporting_elements);
+    let raw_description = match (
+        func.description.as_deref().filter(|s| !s.is_empty()),
+        supporting_elements.as_deref(),
+    ) {
+        (Some(desc), Some(se)) => Some(format!("{desc}\n\n{se}")),
+        (Some(desc), None) => Some(desc.to_string()),
+        (None, Some(se)) => Some(se.to_string()),
+        (None, None) => None,
+    };
+    let description = raw_description
         .map(|v| {
             v.split("\n")
                 .map(escape_latex)
