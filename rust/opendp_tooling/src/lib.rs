@@ -7,6 +7,14 @@ pub mod proven;
 // logic for generating bindings from the core structures below
 pub mod codegen;
 
+// structured representation of Supporting Elements metadata
+pub mod supporting_elements;
+
+pub use supporting_elements::{
+    AssociatedOwner, GenericRole, ParsedSupportingElements, SupportingElement,
+    SupportingElementParam, SupportingElements, SupportingElementsKind, TypeExpr,
+};
+
 #[derive(Debug)]
 pub struct Deprecation {
     since: String,
@@ -19,6 +27,8 @@ pub struct Function {
     pub name: String,
     // plaintext description of the function used to generate documentation
     pub description: Option<String>,
+    // structured supporting elements parsed from the function return type
+    pub supporting_elements: Option<SupportingElements>,
     // required feature flags to execute function
     pub features: Vec<String>,
     // arguments and generics

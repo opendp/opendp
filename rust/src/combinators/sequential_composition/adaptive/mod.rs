@@ -64,7 +64,7 @@ use super::CompositionMeasure;
 /// # Generics
 /// * `DI` - Input Domain.
 /// * `MI` - Input Metric
-/// * `MO` - Output Metric
+/// * `MO` - Output Measure.
 /// * `TO` - Output Type.
 pub fn make_adaptive_composition<
     DI: Domain + 'static,

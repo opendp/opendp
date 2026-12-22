@@ -7,6 +7,7 @@ use crate::{Argument, TypeRecipe};
 
 pub mod python;
 pub mod r;
+pub(crate) mod supporting_elements;
 
 pub fn write_bindings(base_dir: PathBuf, files: HashMap<PathBuf, String>) {
     for (file_path, file_contents) in files {

@@ -9,7 +9,7 @@ use syn::{
 };
 
 use crate::{
-    Deprecation,
+    Deprecation, ParsedSupportingElements, SupportingElement, SupportingElementsKind, TypeExpr,
     proven::filesystem::{get_src_dir, make_proof_link},
 };
 
@@ -22,6 +22,7 @@ pub struct BootstrapDocstring {
     pub generics: HashMap<String, String>,
     pub returns: Option<String>,
     pub deprecated: Option<Deprecation>,
+    pub supporting_elements: Option<ParsedSupportingElements>,
 }
 
 #[derive(Debug, FromMeta, Clone)]
@@ -80,9 +81,7 @@ impl BootstrapDocstring {
             return Err(Error::custom(msg));
         }
 
-        if let Some(sup_elements) = parse_sig_output(output)? {
-            doc_sections.insert("Supporting Elements".to_string(), sup_elements);
-        }
+        let supporting_elements = parse_sig_output(output)?;
 
         let mut description = Vec::from_iter(doc_sections.remove("Description"));
 
@@ -110,7 +109,6 @@ impl BootstrapDocstring {
         // can add more sections here...
         add_section_to_description(HONEST_SECTION);
         add_section_to_description("Citations");
-        add_section_to_description("Supporting Elements");
         add_section_to_description("Proof Definition");
 
         Ok(BootstrapDocstring {
@@ -129,6 +127,7 @@ impl BootstrapDocstring {
                 .unwrap_or_else(HashMap::new),
             returns: doc_sections.remove("Returns"),
             deprecated,
+            supporting_elements,
         })
     }
 }
@@ -230,132 +229,171 @@ fn parse_docstring_sections(attrs: Vec<Attribute>) -> Result<HashMap<String, Str
         .collect())
 }
 
-/// Parses the return type into a markdown-formatted summary
-fn parse_sig_output(output: &ReturnType) -> Result<Option<String>> {
+/// Parses the return type into structured Supporting Elements metadata.
+fn parse_sig_output(output: &ReturnType) -> Result<Option<ParsedSupportingElements>> {
     match output {
         ReturnType::Default => Ok(None),
-        ReturnType::Type(_, ty) => parse_supporting_elements(&*ty),
+        ReturnType::Type(_, ty) => parse_supporting_elements(ty),
     }
 }
 
-fn parse_supporting_elements(ty: &Type) -> Result<Option<String>> {
-    let PathSegment { ident, arguments } = match &ty {
+fn extract_type_args<'a>(
+    type_name: &syn::Ident,
+    arguments: &'a syn::PathArguments,
+    expected: usize,
+) -> Result<Vec<&'a Type>> {
+    let syn::PathArguments::AngleBracketed(ab) = arguments else {
+        let msg = if expected == 1 {
+            format!("{type_name} needs an angle-bracketed argument")
+        } else {
+            format!("{type_name} needs angle-bracketed arguments")
+        };
+        return Err(Error::custom(msg).with_span(arguments));
+    };
+
+    if ab.args.len() != expected {
+        let noun = if expected == 1 {
+            "argument"
+        } else {
+            "arguments"
+        };
+        return Err(Error::custom(format!(
+            "{type_name} needs {expected} angle-bracketed {noun}"
+        ))
+        .with_span(&ab.args));
+    }
+
+    ab.args
+        .iter()
+        .map(|arg| match arg {
+            syn::GenericArgument::Type(ty) => Ok(ty),
+            other => Err(
+                Error::custom(format!("argument to {type_name} must be a type")).with_span(other),
+            ),
+        })
+        .collect()
+}
+
+pub(crate) fn syn_type_to_type_expr(ty: &Type) -> TypeExpr {
+    match ty {
+        Type::Path(TypePath { qself: None, path }) => {
+            let mut segments = Vec::with_capacity(path.segments.len());
+            let mut final_args = Vec::new();
+            let last_idx = path.segments.len().saturating_sub(1);
+
+            for (idx, seg) in path.segments.iter().enumerate() {
+                segments.push(seg.ident.to_string());
+                match &seg.arguments {
+                    syn::PathArguments::None => {}
+                    syn::PathArguments::AngleBracketed(ab) if idx == last_idx => {
+                        let mut parsed_args = Vec::with_capacity(ab.args.len());
+                        for arg in &ab.args {
+                            match arg {
+                                syn::GenericArgument::Type(inner) => {
+                                    parsed_args.push(syn_type_to_type_expr(inner));
+                                }
+                                _ => return TypeExpr::Other(pprint_syn_type(ty)),
+                            }
+                        }
+                        final_args = parsed_args;
+                    }
+                    _ => return TypeExpr::Other(pprint_syn_type(ty)),
+                }
+            }
+
+            TypeExpr::Path {
+                segments,
+                args: final_args,
+            }
+        }
+        Type::Tuple(tuple) => TypeExpr::Tuple(
+            tuple
+                .elems
+                .iter()
+                .map(syn_type_to_type_expr)
+                .collect::<Vec<_>>(),
+        ),
+        Type::Group(group) => syn_type_to_type_expr(&group.elem),
+        Type::Paren(paren) => syn_type_to_type_expr(&paren.elem),
+        other => TypeExpr::Other(pprint_syn_type(other)),
+    }
+}
+
+fn pprint_syn_type(ty: &Type) -> String {
+    quote::quote!(#ty)
+        .to_string()
+        .replace(' ', "")
+        .replace(',', ", ")
+}
+
+fn parse_supporting_elements(ty: &Type) -> Result<Option<ParsedSupportingElements>> {
+    let PathSegment { ident, arguments } = match ty {
         syn::Type::Path(TypePath {
             path: Path { segments, .. },
             ..
         }) => segments.last().ok_or_else(|| {
-            Error::custom("return type cannot be an empty path").with_span(&segments)
+            Error::custom("return type cannot be an empty path").with_span(segments)
         })?,
         _ => return Ok(None),
     };
 
-    // syn doesn't have a pretty printer but we don't need to add a dep...
-    let pprint = |ty| {
-        quote::quote!(#ty)
-            .to_string()
-            .replace(" ", "")
-            .replace(",", ", ")
+    let make_elem = |label: &str, ty: &Type| SupportingElement {
+        label: label.to_string(),
+        ty: syn_type_to_type_expr(ty),
     };
 
     match ident {
-        i if i == "Fallible" => parse_supporting_elements(match arguments {
-            syn::PathArguments::AngleBracketed(ab) => {
-                if ab.args.len() != 1 {
-                    return Err(Error::custom("Fallible needs one angle-bracketed argument")
-                        .with_span(&ab.args));
-                }
-                match ab.args.first().expect("unreachable due to if statement") {
-                    syn::GenericArgument::Type(ty) => ty,
-                    arg => {
-                        return Err(
-                            Error::custom("argument to Fallible must to be a type").with_span(&arg)
-                        );
-                    }
-                }
-            }
-            arg => {
-                return Err(
-                    Error::custom("Fallible needs an angle-bracketed argument").with_span(arg)
-                );
-            }
-        }),
-        i if i == "Transformation" || i == "Measurement" || i == "Function" => match arguments {
-            syn::PathArguments::AngleBracketed(ab) => {
-                let num_args = if i == "Function" { 2 } else { 4 };
-
-                if ab.args.len() != num_args {
-                    return Err(Error::custom(format!(
-                        "{i} needs {num_args} angle-bracketed arguments"
-                    ))
-                    .with_span(&ab.args));
-                }
-
-                let [input_domain, output_domain] = [&ab.args[0], &ab.args[1]];
-
-                let input_label = match i {
-                    i if i == "Transformation" => "Domain:",
-                    i if i == "Measurement" => "Domain:",
-                    i if i == "Odometer" => "Domain:",
-                    i if i == "Function" => "Type:  ",
-                    _ => unreachable!(),
-                };
-
-                let output_label = match i {
-                    i if i == "Transformation" => "Domain:",
-                    i if i == "Measurement" => "Type:  ",
-                    i if i == "Function" => "Type:  ",
-                    _ => unreachable!(),
-                };
-
-                let mut lines = vec![
-                    format!("* Input {}   `{}`", input_label, pprint(input_domain)),
-                    format!("* Output {}  `{}`", output_label, pprint(output_domain)),
-                ];
-
-                if i != "Function" {
-                    let output_distance = match i {
-                        i if i == "Transformation" => "Metric: ",
-                        i if i == "Measurement" => "Measure:",
-                        _ => unreachable!(),
-                    };
-                    let [input_metric, output_metmeas] = [&ab.args[2], &ab.args[3]];
-                    lines.extend([
-                        format!("* Input Metric:   `{}`", pprint(input_metric)),
-                        format!("* Output {} `{}`", output_distance, pprint(output_metmeas)),
-                    ]);
-                }
-
-                Ok(Some(lines.join("\n")))
-            }
-            arg => {
-                return Err(
-                    Error::custom("Fallible needs an angle-bracketed argument").with_span(arg)
-                );
-            }
-        },
-        i if i == "Odometer" => match arguments {
-            syn::PathArguments::AngleBracketed(ab) => {
-                let [input_domain, input_metric, output_measure, query, answer] =
-                    <[&_; 5]>::try_from(ab.args.iter().collect::<Vec<&_>>()).map_err(|_| {
-                        Error::custom(format!("Odometer needs 5 angle-bracketed arguments"))
-                    })?;
-
-                let lines = vec![
-                    format!("* Input Domain    `{}`", pprint(input_domain)),
-                    format!("* Input Metric    `{}`", pprint(input_metric)),
-                    format!("* Output Measure  `{}`", pprint(output_measure)),
-                    format!("* Query           `{}`", pprint(query)),
-                    format!("* Answer          `{}`", pprint(answer)),
-                ];
-
-                Ok(Some(lines.join("\n")))
-            }
-            arg => {
-                return Err(
-                    Error::custom("Fallible needs an angle-bracketed argument").with_span(arg)
-                );
-            }
-        },
+        i if i == "Fallible" => {
+            let args = extract_type_args(i, arguments, 1)?;
+            parse_supporting_elements(args[0])
+        }
+        i if i == "Measurement" => {
+            let args = extract_type_args(i, arguments, 4)?;
+            Ok(Some(ParsedSupportingElements {
+                kind: SupportingElementsKind::Measurement,
+                elements: vec![
+                    make_elem("Input Domain:", args[0]),
+                    make_elem("Input Metric:", args[1]),
+                    make_elem("Output Measure:", args[2]),
+                    make_elem("Output Type:", args[3]),
+                ],
+            }))
+        }
+        i if i == "Transformation" => {
+            let args = extract_type_args(i, arguments, 4)?;
+            Ok(Some(ParsedSupportingElements {
+                kind: SupportingElementsKind::Transformation,
+                elements: vec![
+                    make_elem("Input Domain:", args[0]),
+                    make_elem("Input Metric:", args[1]),
+                    make_elem("Output Domain:", args[2]),
+                    make_elem("Output Metric:", args[3]),
+                ],
+            }))
+        }
+        i if i == "Odometer" => {
+            let args = extract_type_args(i, arguments, 5)?;
+            Ok(Some(ParsedSupportingElements {
+                kind: SupportingElementsKind::Odometer,
+                elements: vec![
+                    make_elem("Input Domain:", args[0]),
+                    make_elem("Input Metric:", args[1]),
+                    make_elem("Output Measure:", args[2]),
+                    make_elem("Query:", args[3]),
+                    make_elem("Answer:", args[4]),
+                ],
+            }))
+        }
+        i if i == "Function" => {
+            let args = extract_type_args(i, arguments, 2)?;
+            Ok(Some(ParsedSupportingElements {
+                kind: SupportingElementsKind::Function,
+                elements: vec![
+                    make_elem("Input Type:", args[0]),
+                    make_elem("Output Type:", args[1]),
+                ],
+            }))
+        }
         _ => Ok(None),
     }
 }

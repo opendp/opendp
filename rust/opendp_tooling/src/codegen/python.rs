@@ -7,6 +7,7 @@ use crate::{Argument, Function, TypeRecipe, Value};
 use crate::codegen::tab_py;
 
 use super::flatten_type_recipe;
+use super::supporting_elements::render_python_supporting_elements;
 
 /// Top-level function to generate Python bindings, including all modules.
 pub fn generate_bindings(modules: &HashMap<String, Vec<Function>>) -> HashMap<PathBuf, String> {
@@ -350,17 +351,35 @@ fn generate_docstring(
         Err(_) => "".to_string(),
     };
 
+    let ret_arg = generate_docstring_return_arg(&func.ret);
+    let post_markdown = match &func.supporting_elements {
+        Some(se) => {
+            let rendered = render_python_supporting_elements(se);
+            let directives = if doc_args.is_empty() {
+                if ret_arg.is_empty() {
+                    format!("{raises}{example_block}")
+                } else {
+                    format!(
+                        "{}\n{raises}{example_block}",
+                        ret_arg.trim_start_matches('\n')
+                    )
+                }
+            } else {
+                format!("{doc_args}{ret_arg}\n{raises}{example_block}")
+            };
+            format!("{rendered}\n\n{directives}")
+        }
+        None => format!("{doc_args}{ret_arg}\n{raises}{example_block}"),
+    };
+
     format!(
         r#"r"""{description}
 .. end-markdown
 
-{doc_args}{ret_arg}
-{raises}{example_block}
+{post_markdown}
 """"#,
         description = description,
-        doc_args = doc_args,
-        ret_arg = generate_docstring_return_arg(&func.ret),
-        raises = raises
+        post_markdown = post_markdown
     )
 }
 

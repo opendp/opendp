@@ -2,7 +2,7 @@ from pathlib import Path
 from json import loads
 import pytest
 import re
-from opendp import measurements, transformations
+from opendp import combinators, measurements, transformations
 
 
 @pytest.mark.parametrize(
@@ -132,7 +132,7 @@ def test_doctest_empty_lines(path: Path):
     lines = path.read_text().splitlines()
     errors = []
     for i, line in enumerate(lines):
-        if re.search(r">>>\s*$", line):
+        if re.search(r"^\s*>>>\s*$", line):
             errors.append(
                 f'line {i + 1}: wrap with "code::" block and drop empty ">>>".'
             )
@@ -260,3 +260,82 @@ def test_extras_docstring_installs(py_path):
 This module requires extra installs: ``pip install 'opendp[{extra}]'``
 """.strip()
     assert expected in actual, f"expected not in actual: {expected=}\n{actual=}"
+
+
+@pytest.mark.parametrize(
+    "module,function",
+    [
+        (m, getattr(m, name))
+        for m in [measurements, transformations, combinators]
+        for name in m.__all__
+        if name.startswith("make_")
+    ],
+    ids=lambda x: x.__name__,
+)
+def test_supporting_elements_after_end_markdown(module, function):
+    doc = function.__doc__ or ""
+    if "**Supporting Elements:**" not in doc:
+        return
+    end_md_idx = doc.index(".. end-markdown")
+    se_idx = doc.index("**Supporting Elements:**")
+    assert se_idx > end_md_idx, (
+        f"{module.__name__}.{function.__name__}: Supporting Elements must appear after .. end-markdown"
+    )
+
+
+def test_supporting_elements_make_noisy_top_k():
+    doc = measurements.make_noisy_top_k.__doc__ or ""
+    assert "**Supporting Elements:**" in doc
+    assert (
+        "* Input Domain:   :py:func:`VectorDomain <opendp.domains.vector_domain>`\\ "
+        "<:py:func:`AtomDomain <opendp.domains.atom_domain>`\\ <``TIA``>>"
+    ) in doc
+    assert (
+        "* Input Metric:   :py:func:`LInfDistance <opendp.metrics.linf_distance>`\\ <``TIA``>"
+    ) in doc
+    assert "* Output Measure: ``MO``" in doc
+    assert "* Output Type:    ``Vec<usize>``" in doc
+    assert "Where (see :ref:`Typing <typing-user-guide>`):" in doc
+    assert "* ``TIA``:" in doc
+    assert "* ``MO`` (:py:class:`~opendp.mod.Measure`):" in doc
+
+
+def test_supporting_elements_make_sum():
+    doc = transformations.make_sum.__doc__ or ""
+    assert (
+        "* Input Domain:  :py:func:`VectorDomain <opendp.domains.vector_domain>`\\ "
+        "<:py:func:`AtomDomain <opendp.domains.atom_domain>`\\ <``T``>>"
+    ) in doc
+    assert "* Input Metric:  ``MI``" in doc
+    assert (
+        "* Output Domain: :py:func:`AtomDomain <opendp.domains.atom_domain>`\\ <``T``>"
+    ) in doc
+    assert (
+        "* Output Metric: :py:func:`AbsoluteDistance <opendp.metrics.absolute_distance>`\\ <``T``>"
+    ) in doc
+
+
+def test_supporting_elements_make_fully_adaptive_composition():
+    doc = combinators.make_fully_adaptive_composition.__doc__ or ""
+    for label in [
+        "* Input Domain:",
+        "* Input Metric:",
+        "* Output Measure:",
+        "* Query:",
+        "* Answer:",
+    ]:
+        assert label in doc, f"missing `{label}` in make_fully_adaptive_composition"
+    for sym in ["``DI``", "``MI``", "``MO``", "``TO``"]:
+        assert f"* {sym}" in doc, f"missing `{sym}` explanation"
+
+
+def test_supporting_elements_make_adaptive_composition_mo_is_measure():
+    doc = combinators.make_adaptive_composition.__doc__ or ""
+    assert "* ``MO`` (:py:class:`~opendp.mod.Measure`): Output Measure." in doc
+    assert "Output Metric" not in doc
+
+
+def test_supporting_elements_make_private_quantile_explains_t():
+    doc = measurements.make_private_quantile.__doc__ or ""
+    assert "* ``T``: Atomic Input Type." in doc
+    assert "* ``MO`` (:py:class:`~opendp.mod.Measure`): Output Measure." in doc
