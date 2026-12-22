@@ -65,6 +65,7 @@ from opendp.mod import (
     _PartialConstructor,
     Odometer,
     OdometerQueryable,
+    OpenDPException,
     Queryable,
     Transformation,
     Measure,
@@ -572,15 +573,44 @@ class Context(object):
             d_out=d_out,
         )
 
-    def __call__(self, query: Measurement):
-        """Executes the given query on the context."""
-        answer = self.queryable(query)
+    def __call__(self, query: Measurement, *, _check_query_budget: bool = False):
+        """Executes the given query on the context.
 
-        # pop won't fail if queryable returned an answer
-        self.d_mids_consumed.append(
-            query.map(self.d_in) if self.d_mids is None else self.d_mids.pop(0)  # type: ignore[arg-type]
-        )
-        return answer
+        :param query: Measurement to execute.
+        :param _check_query_budget: Internal option to report a delegated Query budget violation as ValueError.
+        """
+        if self.d_mids is None:
+            answer = self.queryable(query)
+            self.d_mids_consumed.append(query.map(self.d_in))
+            return answer
+
+        # Mirror the adaptive compositor's pre-invocation checks. Reserve the
+        # allocation before invocation because even a failed release may spend it.
+        domain, metric = self.query_space or self.accountant.input_space
+        # Error variants match the Rust compositor.
+        if query.input_domain != domain:
+            raise OpenDPException(
+                "DomainMismatch", "query input domain differs from context"
+            )
+        if query.input_metric != metric:
+            raise OpenDPException(
+                "MetricMismatch", "query input metric differs from context"
+            )
+        if query.output_measure != self.accountant.output_measure:
+            raise OpenDPException(
+                "MeasureMismatch", "query output measure differs from context"
+            )
+        if len(self.d_mids) == 0:
+            raise OpenDPException("FailedFunction", "out of queries")
+        if not query.check(self.d_in, self.d_mids[0]):
+            if _check_query_budget:
+                raise ValueError(
+                    f"Resolved measurement exceeds the requested privacy budget {self.d_mids[0]}."
+                )
+            raise OpenDPException("FailedFunction", "insufficient budget for query")
+
+        self.d_mids_consumed.append(self.d_mids.pop(0))
+        return self.queryable(query)
 
     def query(self, **kwargs) -> Union["Query", LazyFrameQuery]:
         """Starts a new Query to be executed in this context.
@@ -890,12 +920,15 @@ class Query(object):
         allow_transformations: bool = False,
         bounds: Optional[tuple[float, float]] = None,
         T: Optional[Union[Type[float], Type[int]]] = None,
+        *,
+        _check_budget: bool = True,
     ) -> Union[Transformation, Measurement, Odometer]:
         """Resolve the query into a transformation, measurement or odometer.
 
         :param allow_transformations: If true, allow the response to be a transformation.
         :param bounds: Search for a potentially missing parameter of interest within these bounds.
         :param T: The type of the parameter to search for. Either ``float`` or ``int``.
+        :param _check_budget: Internal option to skip validation when the context checks the same budget.
         """
         # resolve a partial chain into a measurement, by fixing the input and output distances
         if isinstance(self._chain, PartialChain):
@@ -912,7 +945,8 @@ class Query(object):
             return chain
         chain = _cast_measure(chain, self._output_measure, self._d_out)
         if (
-            isinstance(chain, Measurement)
+            _check_budget
+            and isinstance(chain, Measurement)
             and self._d_in is not None
             and self._d_out is not None
         ):
@@ -944,10 +978,17 @@ class Query(object):
         if self._context is not None and data is not None:
             raise ValueError("Cannot specify data when the query is part of a context.")
 
-        measurement = self.resolve(bounds=bounds, T=T)
+        # Delegate budget validation when the context checks the same bound.
+        check_budget = not (
+            self._context is not None
+            and self._context.d_mids
+            and self._d_in == self._context.d_in
+            and self._d_out == self._context.d_mids[0]
+        )
+        measurement = self.resolve(bounds=bounds, T=T, _check_budget=check_budget)
 
         if self._context is not None:
-            answer = self._context(measurement)
+            answer = self._context(measurement, _check_query_budget=not check_budget)
         elif data is not None:
             answer = measurement(data)
         else:
