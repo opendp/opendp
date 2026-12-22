@@ -1,0 +1,86 @@
+name: Hax Verification
+
+# Machine-checks the certified constructors: see rust/proofs/README.md.
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths: &paths
+      # what the extraction reaches (see the `Source:` lines of rust/proofs/Opendp/Extraction/)
+      - rust/src/core/**
+      - rust/src/domains/**
+      - rust/src/error/**
+      - rust/src/measures/**
+      - rust/src/metrics/**
+      - rust/src/traits/**
+      - rust/src/measurements/randomized_response/**
+      # proofs, pins and dependencies
+      - rust/proofs/**
+      - rust/hax.toml
+      - rust/lakefile.toml
+      - rust/lake-manifest.json
+      - rust/lean-toolchain
+      - rust/Cargo.toml
+      - rust/Cargo.lock
+      - .github/workflows/hax.yml
+  pull_request:
+    paths: *paths
+
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: rust
+    env:
+      HAX_BIN: ${{ github.workspace }}/.hax/bin
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          rustflags: ""
+          cache-workspaces: rust
+
+      - name: Cache cargo-hax and its tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            .hax
+            ~/.cache/hax
+          key: hax-${{ runner.os }}-${{ hashFiles('rust/hax.toml') }}
+
+      - name: Install cargo-hax and the pinned Charon and Aeneas
+        run: |
+          [ -x "$HAX_BIN/cargo-hax" ] || cargo install --locked cargo-hax --version 0.5.0 --root "$HAX_BIN/.."
+          PATH="$HAX_BIN:$PATH" cargo hax tools install
+
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache the Lean build
+        uses: actions/cache@v4
+        with:
+          path: rust/.lake
+          key: lake-${{ runner.os }}-${{ hashFiles('rust/lake-manifest.json', 'rust/lean-toolchain') }}
+
+      - name: Fetch prebuilt Mathlib
+        run: lake exe cache get
+
+      - name: Verify
+        run: proofs/verify.sh
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hax-verify-logs
+          path: rust/.lake/verify/

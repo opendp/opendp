@@ -7,7 +7,9 @@ use crate::{
     traits::{ExactIntCast, Float, InfDiv},
 };
 
-use super::{fill_bytes, sample_geometric_buffer, sample_uniform_ubig_below};
+use super::{
+    fill_bytes, sample_from_uniform_bytes, sample_geometric_buffer, sample_uniform_ubig_below,
+};
 
 #[cfg(test)]
 mod test;
@@ -21,6 +23,71 @@ pub fn sample_standard_bernoulli() -> Fallible<bool> {
     let mut buffer = [0u8; 1];
     fill_bytes(&mut buffer)?;
     Ok(buffer[0] & 1 == 1)
+}
+
+pub(crate) const BERNOULLI_U64_DENOMINATOR: u128 = 1u128 << 64;
+
+/// Round a binary64 probability upward to a multiple of 2^-64.
+/// Multiplication by a power of two is exact for binary64 inputs.
+pub(crate) fn bernoulli_u64_threshold(prob: f64) -> u128 {
+    debug_assert!((0.0..=1.0).contains(&prob));
+    (prob * BERNOULLI_U64_DENOMINATOR as f64).ceil() as u128
+}
+
+/// `ceil(value * 2^64)`, where `value` is the binary64 number with bit pattern `bits`:
+/// `bernoulli_u64_threshold`, in integer arithmetic (see `traits::binary64`).
+///
+/// # Proof Definition
+/// For `bits` encoding a value in `[0, 1]` (either zero, or a positive float at most 1),
+/// returns `ceil(value * 2^64)`. Integer arithmetic only: no floating-point rounding.
+#[cfg(feature = "contrib")]
+pub(crate) fn bernoulli_u64_threshold_from_bits(bits: u64) -> u128 {
+    // the sign of -0.0 does not change its value
+    let magnitude = bits & !(1u64 << 63);
+    let biased_exponent = (magnitude >> 52) as u32;
+    let fraction = magnitude & ((1u64 << 52) - 1);
+    // value = significand * 2^(exponent_field - 1075), for normal and subnormal values
+    let (significand, exponent_field) = if biased_exponent == 0 {
+        (fraction, 1u32)
+    } else {
+        (fraction | (1u64 << 52), biased_exponent)
+    };
+    // value * 2^64 = significand * 2^(exponent_field - 1011)
+    if exponent_field >= 1011 {
+        u128::from(significand) << (exponent_field - 1011)
+    } else {
+        let shift = 1011 - exponent_field;
+        if shift < 64 {
+            (u128::from(significand) + (1u128 << shift) - 1) >> shift
+        } else if significand == 0 {
+            // 0 <= significand < 2^53 < 2^shift
+            0
+        } else {
+            1
+        }
+    }
+}
+
+/// A Bernoulli outcome from one uniform u64 tape: `tape < threshold`.
+///
+/// # Proof Definition
+/// For `threshold <= 2^64` and `tape` uniform on u64, returns `true` with probability `threshold / 2^64`.
+#[cfg(feature = "contrib")]
+pub(crate) fn bernoulli_u64_from_tape(tape: u64, threshold: u128) -> bool {
+    u128::from(tape) < threshold
+}
+
+/// Recover the exact grid probability for a threshold returned by `bernoulli_u64_threshold`.
+pub(crate) fn bernoulli_u64_probability(threshold: u128) -> f64 {
+    threshold as f64 / BERNOULLI_U64_DENOMINATOR as f64
+}
+
+/// # Proof Definition
+/// For a threshold in [0, 2^64], return true with probability threshold / 2^64
+/// by comparing one uniform u64 draw against the threshold, or fail due to insufficient entropy.
+pub(crate) fn sample_bernoulli_u64(threshold: u128) -> Fallible<bool> {
+    debug_assert!(threshold <= BERNOULLI_U64_DENOMINATOR);
+    Ok(u128::from(sample_from_uniform_bytes::<u64, 8>()?) < threshold)
 }
 
 #[proven]
