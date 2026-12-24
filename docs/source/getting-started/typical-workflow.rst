@@ -21,7 +21,36 @@ A differentially private analysis in OpenDP typically has the following steps:
     :width: 60%
     :alt: Diagram representing typical data flow with OpenDP, from a raw CSV to a differentially private release.
 
-We'll illustrate these steps by releasing a differentially private mean of a small vector of random numbers.
+We'll estimate the average score on a test worth 100 points.
+Each student takes the test once, so each row represents one student.
+
+OpenDP uses `Polars <https://pola.rs/>`_ to work with dataframes.
+This functionality is not enabled by default.
+
+
+.. tab-set::
+
+    .. tab-item:: Python
+        :sync: python
+
+        Add ``[polars]`` to the package installation to enable Polars functionality.
+
+        .. prompt:: bash
+
+            pip install 'opendp[polars]'
+
+        This installs the specific version of the Python Polars package that is compatible with the OpenDP Library.
+
+    .. tab-item:: R
+        :sync: r
+
+        OpenDP does not currently support Polars in R.
+        For the current status of this, see `issue #1872 <https://github.com/opendp/opendp/issues/1872>`_.
+
+    .. tab-item:: Rust
+        :sync: rust
+
+        Add ``"polars"`` to the features of the ``opendp`` dependency in your ``Cargo.toml``.
 
 1. Identify the Unit of Privacy
 -------------------------------
@@ -85,7 +114,9 @@ The next step is to identify public information about the data set. This could i
 * Information that is publicly available from other sources
 * Information from other DP releases
 
-Frequently we'll specify bounds on data, based on prior knowledge of the domain.
+The grading scale tells us that scores range from 0 to 100.
+Suppose the school also has a public enrollment cap of 2,000 students.
+This gives us an upper bound on the number of rows without revealing how many students took the test.
 
 .. tab-set::
 
@@ -105,7 +136,11 @@ On the other hand, using public information significantly improves the utility o
 4. Mediate Access to Data
 -------------------------
 
-Ideally, at this point, you have not yet accessed the sensitive data set. This is the only point in the process where we access the sensitive data set. To ensure that your specified differential privacy protections are maintained, the OpenDP Library should mediate all access to the sensitive data set.
+For this example, we generate synthetic scores in a Polars ``LazyFrame``.
+The ``Margin`` gives OpenDP the row bound it needs to check for overflow when summing scores.
+With real data, a trusted curator should load the data and give analysts
+access through the OpenDP ``Context``. See :doc:`tabular-data/index` for
+guidance on loading data from a file.
 
 .. tab-set::
 
@@ -119,16 +154,21 @@ Ideally, at this point, you have not yet accessed the sensitive data set. This i
             :end-before: /mediate
 
         ``dp.Context.compositor`` creates an adaptive composition measurement.
-        You can now submit up to three queries to ``context``, in the form of measurements.
+        You can now submit up to two queries to ``context``, in the form of measurements.
 
-Since the privacy loss budget is at most ε = 1, and we are partitioning our budget evenly amongst three queries, then each query will be calibrated to satisfy ε = 1/3.
+Splitting the total budget of ε = 1 evenly gives each query ε = 0.5.
 
 
 5. Submit DP Queries
 --------------------
 
 You can now create differentially private releases.
-Here's a differentially private count:
+First, estimate the number of students. The query summary shows the noise
+scale and accuracy without spending privacy budget. With ``alpha=0.05``,
+the noisy count is within about 6.43 of the true count with at least
+95% probability. Calling ``release()``
+spends the first half of the budget. Use ``collect().item()`` to get the
+single value from the result.
 
 .. tab-set::
 
@@ -141,7 +181,10 @@ Here's a differentially private count:
             :start-after: count
             :end-before: /count
 
-Here's a differentially private mean:
+Next, release a noisy sum of the scores using the public bounds.
+Divide by the noisy count to estimate the mean. The noisy count can be
+zero or negative, so we use a denominator of at least one.
+This calculation uses only the two releases and spends no additional privacy budget.
 
 .. tab-set::
 
