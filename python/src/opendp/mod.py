@@ -1315,19 +1315,19 @@ class PrivacyProfile(object):
 
 
 class _PartialConstructor(object):
-    """ """
+    """Defer construction until the input domain and metric are known."""
+
+    # Only serializable constructors supply metadata at runtime.
+    __opendp_dict__: dict[str, Any]
 
     def __init__(self, constructor):
         self.constructor = constructor
-        self.__opendp_dict__ = {}  # Not needed at runtime, but the definition prevents mypy errors.
 
     def __call__(self, input_domain: Domain, input_metric: Metric):
         return self.constructor(input_domain, input_metric)
 
     def __rshift__(self, other):
-        return _PartialConstructor(
-            lambda input_domain, input_metric: self(input_domain, input_metric) >> other
-        )  # pragma: no cover
+        return _chain_partial(self, other)
 
     def __rrshift__(self, other):
         if isinstance(other, tuple):
@@ -1338,6 +1338,19 @@ class _PartialConstructor(object):
         raise TypeError(
             f"Cannot chain {type(self)} with {type(other)}"
         )  # pragma: no cover
+
+
+def _chain_partial(left: _PartialConstructor, right) -> _PartialConstructor:
+    # Keep the operands so deserialization can rebuild the deferred computation.
+    output = _PartialConstructor(
+        lambda input_domain, input_metric: left(input_domain, input_metric) >> right
+    )
+    output.__opendp_dict__ = {
+        _FUNCTION_FLAG: "_chain_partial",
+        _MODULE_FLAG: "mod",
+        _KWARGS_FLAG: {"left": left, "right": right},
+    }
+    return output
 
 
 class UnknownTypeException(Exception):
