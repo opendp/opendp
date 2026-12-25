@@ -48,6 +48,11 @@ reference:
   contents:
   - has_concept("domains")
 
+- title: Extras
+  desc: The `extras` module provides pure-R helper functions for composing constructors and postprocessing.
+  contents:
+  - has_concept("extras")
+
 - title: Measurements
   desc: The `measurements` module provides functions that apply calibrated noise to data to ensure differential privacy.
   contents:
@@ -87,4 +92,4 @@ reference:
 - title: Other
   desc: This should be empty if correctly configured. Please file an issue if any functions are listed here.
   contents:
-  - lacks_concepts(c("accuracy", "combinators", "core", "data", "domains", "measurements", "measures", "metrics", "mod", "transformations", "typing"))
+  - lacks_concepts(c("accuracy", "combinators", "core", "data", "domains", "extras", "measurements", "measures", "metrics", "mod", "transformations", "typing"))
