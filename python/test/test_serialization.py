@@ -73,6 +73,7 @@ def test_serializable_equal(dp_obj):
     [
         dp.user_domain("trivial_user_domain", lambda: True),
         dp.m.new_privacy_profile(lambda x: x),
+        dp.t.then_clamp((0, 10)) >> dp._PartialConstructor(dp.t.make_sum),
     ],
     ids=lambda arg: str(arg),
 )
@@ -93,6 +94,20 @@ def test_not_json_serializable(dp_obj):
         Exception, match=r"keys must be str, int, float, bool or None, not tuple"
     ):
         dp.serialize(dp_obj)
+
+
+@pytest.mark.parametrize(
+    "partial",
+    [
+        dp.t.then_clamp((0, 10)) >> dp.t.then_sum(),
+        dp.t.then_clamp((0, 10)) >> dp.t.then_resize(4, 2) >> dp.t.then_sum(),
+    ],
+)
+def test_partial_chain_round_trip(partial):
+    restored = dp.deserialize(dp.serialize(partial))
+    space = dp.vector_domain(dp.atom_domain(T=int)), dp.symmetric_distance()
+    data = [-1, 4, 12]
+    assert (space >> restored)(data) == (space >> partial)(data)
 
 
 def test_version_mismatch_warning():
