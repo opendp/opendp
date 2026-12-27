@@ -127,14 +127,28 @@ where
             global_scale,
         )
     });
-    let m_aggs = make_composition(m_expr_aggs.collect::<Fallible<_>>()?)?;
-
-    let f_comp = m_aggs.function.clone();
-    let privacy_map = m_aggs.privacy_map.clone();
+    let m_expr_aggs = m_expr_aggs.collect::<Fallible<Vec<_>>>()?;
+    let (f_comp, privacy_map) = if m_expr_aggs.is_empty() {
+        if group_by_keys.is_empty() || margin.invariant.is_none() || key_sanitizer.is_some() {
+            return fallible!(
+                MakeMeasurement,
+                "Grouping without aggregates requires invariant keys and no key filter or join."
+            );
+        }
+        // Only the invariant key set is released. There are no statistics to compose.
+        let measure = output_measure.clone();
+        (
+            Function::new(|_| Vec::new()),
+            PrivacyMap::new_fallible(move |_| measure.compose(Vec::new())),
+        )
+    } else {
+        let m_aggs = make_composition(m_expr_aggs)?;
+        (m_aggs.function.clone(), m_aggs.privacy_map.clone())
+    };
 
     // 3: prepare for release of `keys`
-    let (dp_exprs, null_exprs): (_, Vec<Option<Expr>>) = m_aggs
-        .invoke(&input)?
+    let (dp_exprs, null_exprs): (_, Vec<Option<Expr>>) = f_comp
+        .eval(&input)?
         .into_iter()
         .map(|plan| (plan.expr, plan.fill))
         .unzip();

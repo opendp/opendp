@@ -64,6 +64,20 @@ def test_expr_domain():
     dp.wild_expr_domain(series_domains, dp.polars.Margin(by=by, invariant="keys"))
 
 
+def test_invariant_keys_no_aggs():
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"alpha": ["a", "a", "b"]}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=0.0),
+        margins=[Margin(by=["alpha"], invariant="keys")],
+    )
+
+    query = context.query(epsilon=0.0).group_by("alpha").agg()
+    assert query.resolve().map(context.d_in) == 0.0
+    result = query.release().collect().sort("alpha")
+    assert result.to_dict(as_series=False) == {"alpha": ["a", "b"]}
+
+
 def test_domains():
     example_lf(margin=["B"])
     example_lf(margin=["B"], invariant="keys", max_length=50)
