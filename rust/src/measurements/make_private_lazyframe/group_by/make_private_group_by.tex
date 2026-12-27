@@ -10,7 +10,7 @@
 \maketitle
 
 \contrib
-Proves soundness of \texttt{fn make\_private\_group\_by} in \asOfCommit{mod.rs}{0db9c6036}.
+Proves soundness of \texttt{fn make\_private\_group\_by} in \asOfCommit{mod.rs}{2a2ad43e2}.
 
 \section{Hoare Triple}
 \subsection*{Precondition}
@@ -77,8 +77,20 @@ for releasing the per-partition aggregations \texttt{aggs}.
 Each measurement's input domain is the wildcard expression domain,
 used to prepare computations that will be applied over data grouped by \texttt{group\_by}.
 
-By the postcondition of \texttt{make\_basic\_composition},
-\texttt{m\_exprs} is a valid measurement that prepares a batch of expressions that,
+If there are no aggregates (line \ref{line:keys-alone}), the constructor requires at least
+one grouping key, an invariant key set in the domain after \texttt{t\_prior},
+and no key filter or join.
+The domain therefore fixes the set of observed keys across neighboring inputs.
+Grouping produces one row per distinct key without any group statistics.
+Under the existing unordered output semantics, the result is the same for both inputs.
+The list of aggregate expressions is constant and empty.
+The privacy map still checks the input distance bounds (line \ref{line:privacy-map}).
+When those checks succeed, composing the empty list of losses returns the initial
+value of the sum, zero in each component. The usual checks on key types and order
+still apply.
+
+Otherwise, by the postcondition of \texttt{make\_composition},
+\texttt{m\_aggs} is a valid measurement that prepares a batch of expressions that,
 when executed via \texttt{f\_comp}, satisfies the privacy guarantee of \texttt{f\_privacy\_map}.
 
 Now that we've prepared the necessary prerequisites for releasing the aggregations,
@@ -91,7 +103,7 @@ we switch to releasing the keys.
     \item When filtering, a threshold may be passed into the constructor, and we must determine a suitable column to filter/threshold against.
 \end{itemize}
 
-By the definition of \texttt{m\_aggs}, invokation returns a list of expressions and fill expressions.
+Evaluating \texttt{f\_comp} yields the expressions and their fill expressions, both empty in the keys-only case.
 These will be used for the filtering sanitization and join sanitization, respectively.
 
 \subsubsection{Reconcile information when filtering}
