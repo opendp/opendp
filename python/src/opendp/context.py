@@ -1243,7 +1243,18 @@ def _normalize_compositor(
             d_mids=_scale_weights(scale, weights),
         )
 
-    scale = binary_search_param(_scale_ac, d_in=d_in, d_out=d_out, T=float)
+    # Scaling zero leaves every allocation unchanged, so the search has no boundary.
+    if weights and d_out in (0.0, (0.0, 0.0)):
+        # Multiplying by zero erased the signs of the original weights.
+        if split_by_weights is not None and (
+            any(w < 0 for w in split_by_weights) or not any(split_by_weights)
+        ):
+            raise ValueError(
+                "Weights must be nonnegative with at least one positive weight."
+            )
+        scale = 1.0
+    else:
+        scale = binary_search_param(_scale_ac, d_in=d_in, d_out=d_out, T=float)
 
     # return the accountant and d_mids
     return _scale_ac(scale), _scale_weights(scale, weights), None

@@ -176,6 +176,36 @@ def test_context_init_split_by_weights():
         context.query().count().laplace().release(data=[1, 2, 3])
 
 
+@pytest.mark.parametrize(
+    "split", [{"split_evenly_over": 2}, {"split_by_weights": [1, 2]}]
+)
+@pytest.mark.parametrize(
+    "loss", [dp.loss_of(epsilon=0), dp.loss_of(epsilon=0.0, delta=0.0)]
+)
+def test_split_zero_budget(split, loss):
+    context = dp.Context.compositor(
+        data=[1, 2],
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=loss,
+        **split,
+    )
+    assert context.accountant.map(context.d_in) == loss[1]
+    with pytest.raises(ValueError, match="exceeds the requested privacy budget"):
+        context.query().count().laplace(1.0).release()
+    assert context.remaining_privacy_loss() == [loss[1], loss[1]]
+
+
+@pytest.mark.parametrize("weights", [[0, 0], [1, -1]])
+def test_split_zero_budget_invalid_weights(weights):
+    with pytest.raises(ValueError, match="Weights must be nonnegative"):
+        dp.Context.compositor(
+            data=[1, 2],
+            privacy_unit=dp.unit_of(contributions=1),
+            privacy_loss=dp.loss_of(epsilon=0.0),
+            split_by_weights=weights,
+        )
+
+
 def test_context_init_split_evenly_over():
     context = dp.Context.compositor(
         data=[1, 2, 3],
