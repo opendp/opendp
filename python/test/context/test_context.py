@@ -206,6 +206,23 @@ def test_split_zero_budget_invalid_weights(weights):
         )
 
 
+def test_split_zero_budget_in_child_context():
+    context = dp.Context.compositor(
+        data=[1, 2],
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+        split_evenly_over=2,
+    )
+
+    child = context.query().compositor(split_evenly_over=2, d_out=0.0).release()
+    assert child.remaining_privacy_loss() == [0.0, 0.0]
+    with pytest.raises(ValueError, match="exceeds the requested privacy budget"):
+        child.query().count().laplace(10.0).release()
+
+    inherited = context.query().compositor(split_evenly_over=2).release()
+    assert inherited.remaining_privacy_loss() == [0.25, 0.25]
+
+
 def test_context_init_split_evenly_over():
     context = dp.Context.compositor(
         data=[1, 2, 3],

@@ -994,7 +994,7 @@ class Query(object):
         :param alpha: Optional parameter to split delta between zCDP conversion and δ-approximate in approx-ZCDP
         """
 
-        d_out = d_out or self._d_out
+        d_out = self._d_out if d_out is None else d_out
 
         if d_out is None:
             raise ValueError(
