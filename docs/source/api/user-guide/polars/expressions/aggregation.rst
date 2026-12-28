@@ -177,8 +177,8 @@ which allows negative noisy outputs that are not clamped to zero.
 This applies to all counting queries (``dp.len``, expression
 ``len``, ``count``, ``null_count`` and ``n_unique``).
 
-For now, omitting ``signed`` (or passing ``None``) retains unsigned output
-and emits a warning. The default will change to ``True`` in a future release.
+If you omit ``signed`` or pass ``None``, OpenDP returns signed counts and
+emits a ``FutureWarning``. Pass ``signed=False`` for unsigned counts.
 
 For example:
 
