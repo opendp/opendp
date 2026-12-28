@@ -171,9 +171,9 @@ class DPExpr(object):
         When signed=True, the exact UInt32 count is cast to Int64 before noise is added,
         so negative noisy outputs are preserved.
 
-        Omitting signed (or passing None) currently uses False and emits a warning.
-        The default will change to True in a future release; pass True or False
-        explicitly to opt in or retain unsigned output without a warning.
+        Omitting ``signed`` or passing ``None`` uses ``True`` and emits a ``FutureWarning``.
+        Pass ``signed=False`` for unsigned (``UInt32``) counts.
+        Passing either ``True`` or ``False`` explicitly avoids the warning.
 
         :param scale: parameter for the noise distribution.
         :param signed: if True, the output type is Int64 and negative noisy results are preserved.
@@ -225,9 +225,9 @@ class DPExpr(object):
         When signed=True, the exact UInt32 count is cast to Int64 before noise is added,
         so negative noisy outputs are preserved.
 
-        Omitting signed (or passing None) currently uses False and emits a warning.
-        The default will change to True in a future release; pass True or False
-        explicitly to opt in or retain unsigned output without a warning.
+        Omitting ``signed`` or passing ``None`` uses ``True`` and emits a ``FutureWarning``.
+        Pass ``signed=False`` for unsigned (``UInt32``) counts.
+        Passing either ``True`` or ``False`` explicitly avoids the warning.
 
         :param scale: parameter for the noise distribution.
         :param signed: if True, the output type is Int64 and negative noisy results are preserved.
@@ -275,9 +275,9 @@ class DPExpr(object):
         When signed=True, the exact UInt32 count is cast to Int64 before noise is added,
         so negative noisy outputs are preserved.
 
-        Omitting signed (or passing None) currently uses False and emits a warning.
-        The default will change to True in a future release; pass True or False
-        explicitly to opt in or retain unsigned output without a warning.
+        Omitting ``signed`` or passing ``None`` uses ``True`` and emits a ``FutureWarning``.
+        Pass ``signed=False`` for unsigned (``UInt32``) counts.
+        Passing either ``True`` or ``False`` explicitly avoids the warning.
 
         :param scale: parameter for the noise distribution.
         :param signed: if True, the output type is Int64 and negative noisy results are preserved.
@@ -329,9 +329,9 @@ class DPExpr(object):
         When signed=True, the exact UInt32 count is cast to Int64 before noise is added,
         so negative noisy outputs are preserved.
 
-        Omitting signed (or passing None) currently uses False and emits a warning.
-        The default will change to True in a future release; pass True or False
-        explicitly to opt in or retain unsigned output without a warning.
+        Omitting ``signed`` or passing ``None`` uses ``True`` and emits a ``FutureWarning``.
+        Pass ``signed=False`` for unsigned (``UInt32``) counts.
+        Passing either ``True`` or ``False`` explicitly avoids the warning.
 
         :param scale: parameter for the noise distribution.
         :param signed: if True, the output type is Int64 and negative noisy results are preserved.
@@ -577,9 +577,9 @@ def dp_len(scale: float | None = None, signed: bool | None = None):
     When signed=True, the exact UInt32 count is cast to Int64 before noise is added,
     so negative noisy outputs are preserved.
 
-    Omitting signed (or passing None) currently uses False and emits a warning.
-    The default will change to True in a future release; pass True or False
-    explicitly to opt in or retain unsigned output without a warning.
+    Omitting ``signed`` or passing ``None`` uses ``True`` and emits a ``FutureWarning``.
+    Pass ``signed=False`` for unsigned (``UInt32``) counts.
+    Passing either ``True`` or ``False`` explicitly avoids the warning.
 
     :param scale: parameter for the noise distribution.
     :param signed: if True, the output type is Int64 and negative noisy results are preserved.
