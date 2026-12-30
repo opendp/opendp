@@ -74,6 +74,26 @@ def test_numpy_readonly_vector():
     assert not data.flags.writeable
 
 
+@pytest.mark.parametrize("readonly", [True, False])
+def test_numpy_masked_vector(readonly):
+    values = np.array([3, 99, 7], dtype=np.int32)
+    values.flags.writeable = not readonly
+    data = np.ma.masked_equal(values, 99, copy=False)
+
+    with pytest.raises(TypeError, match="masked values"):
+        dp.as_array()(data)
+    with pytest.warns(UserWarning, match="masked values"):
+        assert not dp.vector_domain(dp.atom_domain(T=dp.i32)).member(data)
+
+    np.testing.assert_array_equal(dp.as_array()(data.filled(0)), [3, 0, 7])
+    np.testing.assert_array_equal(dp.as_array()(data.compressed()), [3, 7])
+
+
+def test_numpy_vector_with_no_masked_values():
+    data = np.ma.array([3, 7], mask=[False, False], dtype=np.int32)
+    np.testing.assert_array_equal(dp.as_array()(data), [3, 7])
+
+
 def test_numpy_ndarray_validation():
     type_name = RuntimeType("NDArray", ["i32"])
 

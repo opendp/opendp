@@ -652,6 +652,10 @@ def _numpy_to_slice(val, type_name: RuntimeType) -> FfiSlicePtr:
     if val.dtype != np.dtype(np_dtype):
         raise TypeError(f"Expected dtype {np.dtype(np_dtype)}, got {val.dtype}.")
 
+    # ascontiguousarray drops the mask and exposes the underlying values.
+    if np.ma.is_masked(val):
+        raise TypeError("Fill or remove masked values before converting to a vector.")
+
     contiguous = np.ascontiguousarray(val)
     # ascontiguousarray can return a read-only view, which as_ctypes rejects.
     if not contiguous.flags.writeable:
