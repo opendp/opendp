@@ -82,7 +82,8 @@ class Fixed(Algorithm):
         :param d_in: distance between adjacent input datasets
         :param d_out: upper bound on the privacy loss
         :param marginals: prior marginal releases
-        :param model: warm-start fit of ``MarkovRandomField``
+        :param model: prior fit whose domain covers earlier measurements.
+            Reuse its potentials only if it covers the current columns.
         """
         import_optional_dependency("mbi")
         from mbi import Domain, MarkovRandomField  # type: ignore[import-untyped,import-not-found]
@@ -113,8 +114,11 @@ class Fixed(Algorithm):
         ) -> tuple[Marginals, MarkovRandomField]:
             all_marginals = marginals.add(*new_releases)
 
-            if model is None:
+            if model is None or not model.domain.supports(input_domain.columns):
                 model_domain = Domain.fromdict(get_cardinalities(input_domain))
+                if model is not None:
+                    # Earlier measurements can refer to columns omitted by this query.
+                    model_domain = model_domain.merge(model.domain)
                 potentials = None
             else:
                 model_domain = model.domain
