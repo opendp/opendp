@@ -123,6 +123,19 @@ def test_serializable_polars(dp_obj):
     assert serialized == dp.serialize(deserialized)
 
 
+@pytest.mark.parametrize("field", ["max_length", "max_groups"])
+def test_margin_numpy_limit(field):
+    np = pytest.importorskip("numpy")
+    # Public sample caps for three survey years.
+    caps = np.array([1200, 1600, 2000], dtype=np.uint32)
+    limit = caps.max() if field == "max_length" else np.count_nonzero(caps, axis=0)
+    margin = Margin(by=["A"], **{field: limit})
+    domain = dp.with_margin(lf_domain, margin)
+
+    assert dp.deserialize(dp.serialize(domain)) == domain
+    assert dp.serialize(margin) == dp.serialize(Margin(by=["A"], **{field: int(limit)}))
+
+
 @pytest.mark.parametrize("kind", ["frame", "expression"])
 @pytest.mark.parametrize("change", ["grouping", "invariant", "key_type"])
 def test_margin_snapshot(kind, change):

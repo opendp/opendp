@@ -11,6 +11,8 @@ from __future__ import annotations
 import ctypes
 from copy import deepcopy
 from dataclasses import asdict
+from numbers import Integral
+from operator import index
 from typing import (
     Any,
     Literal,
@@ -1872,7 +1874,14 @@ class _Encoder(json.JSONEncoder):
         from opendp.extras.polars import Margin
 
         if isinstance(obj, Margin):
-            return {_MARGIN_FLAG: self.default(asdict(obj))}
+            fields = asdict(obj)
+            # NumPy integer limits work in the native domain but need Python
+            # integers for JSON. Keep the existing encoding of built-in types.
+            for name in ("max_length", "max_groups"):
+                limit = fields[name]
+                if isinstance(limit, Integral) and not isinstance(limit, int):
+                    fields[name] = index(limit)
+            return {_MARGIN_FLAG: self.default(fields)}
 
         # OpenDP specific:
         if hasattr(obj, "__opendp_dict__"):
