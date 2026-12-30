@@ -420,6 +420,35 @@ def test_contingency_table_delta():
     )
 
 
+@pytest.mark.parametrize("as_numpy", [False, True])
+@pytest.mark.parametrize("first_ns", [1000, 1001, -1001])
+def test_public_timestamp_precision(as_numpy, first_ns):
+    pytest.importorskip("mbi")
+    import polars as pl
+
+    times = pl.Series("t", [1, 2] * 100, dtype=pl.Datetime("us"))
+    labels = pl.Series("t", [first_ns, None, 2000], dtype=pl.Datetime("ns"))
+    context = dp.Context.compositor(
+        data=times.to_frame().lazy(),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+
+    def make():
+        return context.query(epsilon=1.0).contingency_table(
+            keys={"t": labels.to_numpy() if as_numpy else labels},
+            algorithm=Fixed(queries=[Count(("t",))]),
+        )
+
+    if first_ns != 1000:
+        # A fractional microsecond must not be rounded onto another group.
+        with pytest.raises(ValueError, match="timestamp precision"):
+            make()
+    else:
+        result = make().release()
+        assert result.keys["t"].to_physical().to_list() == [1, None, 2]
+
+
 @pytest.mark.parametrize("public", [False, True])
 @pytest.mark.parametrize("zone", [None, "America/New_York"])
 def test_oneway_keeps_distinct_timestamps(monkeypatch, public, zone):

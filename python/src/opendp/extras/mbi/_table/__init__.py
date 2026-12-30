@@ -259,6 +259,17 @@ def make_contingency_table(
         for col, keyset in (keys or dict()).items()
     }
 
+    # A cast from ns to us can silently move a public key onto another group.
+    # Compare only the supplied labels, before any appended null cell.
+    for col, values in (keys or {}).items():
+        labels = keys_pl[col]
+        if isinstance(labels.dtype, pl.Datetime):
+            original = pl.Series(col, values)
+            if isinstance(original.dtype, pl.Datetime) and not original.equals(
+                labels.head(len(original)).cast(original.dtype)
+            ):
+                raise ValueError(f'keys for "{col}" lose timestamp precision')
+
     cuts_pl: dict[str, pl.Series] = {
         col: _validate_cuts(pl.Series(col, cutset, dtype=schema.get(col)))
         for col, cutset in (cuts or {}).items()
