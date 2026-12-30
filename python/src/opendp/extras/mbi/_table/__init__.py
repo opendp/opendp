@@ -229,13 +229,14 @@ def make_contingency_table(
     """Return a measurement that releases a :class:`.ContingencyTable`,
     as well as the noise scale and optional threshold for one-way marginals.
 
+    Supplied keys for Categorical columns are matched and returned as strings.
+
     :param input_domain: domain of input data
     :param input_metric: how to compute distance between datasets
     :param output_measure: how to measure privacy of release
     :param d_in: bounds on distances between adjacent input datasets
     :param d_out: upper bound on the privacy loss
-    :param keys: dictionary of column names and unique categories. Supplied keys for
-        Categorical columns are matched and returned as strings.
+    :param keys: dictionary of column names and unique categories
     :param cuts: dictionary of column names and left-open bin edges
     :param table: ContingencyTable from prior release
     :param algorithm: configuration for internal estimation algorithm
