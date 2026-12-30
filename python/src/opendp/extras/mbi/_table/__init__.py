@@ -397,8 +397,11 @@ def make_contingency_table(
             replace(model.potentials, domain=mbi_domain) if same_domain else None
         )
 
-        # Fixed needs the prior domain even when new columns rule out a warm start.
-        current_model = model if same_domain or type(algorithm) is Fixed else None
+        # Fixed uses the prior domain even when new columns rule out a warm
+        # start. Keep the warm-start contract for custom implementations.
+        make_marginals = algorithm.make_marginals
+        uses_fixed = getattr(make_marginals, "__func__", None) is Fixed.make_marginals
+        current_model = model if same_domain or uses_fixed else None
         if algorithm.needs_model:
             current_model = algorithm.estimator(
                 mbi_domain, current_marginals.flatten(), potentials=potentials
@@ -420,7 +423,7 @@ def make_contingency_table(
             MO="FrameDistance<SymmetricDistance>",
         )
 
-        m_marginals = algorithm.make_marginals(
+        m_marginals = make_marginals(
             input_domain=t_index.output_domain,
             input_metric=t_index.output_metric,
             output_measure=inner_measure,

@@ -285,10 +285,31 @@ def test_contingency_table_reuse_requires_hbc(monkeypatch):
             )
 
 
+class _CustomFixed(Fixed):
+    pass
+
+
+class _WarmStartFixed(Fixed):
+    def make_marginals(self, *args, input_domain, model, **kwargs):
+        # A custom implementation expects a warm start to cover its inputs.
+        if model is not None:
+            assert model.domain.supports(input_domain.columns)
+        return super().make_marginals(
+            *args, input_domain=input_domain, model=model, **kwargs
+        )
+
+
 @pytest.mark.parametrize(
-    "algorithm", [AIM(), Fixed(queries=[Count(("B", "C"))])], ids=["aim", "fixed"]
+    "algorithm, columns",
+    [
+        (AIM(), ("B", "C")),
+        (Fixed(queries=[Count(("B", "C"))]), ("B", "C")),
+        (_CustomFixed(queries=[Count(("B", "C"))]), ("B", "C")),
+        (_WarmStartFixed(queries=[Count(("B", "C"))]), ("A", "B", "C")),
+    ],
+    ids=["aim", "fixed", "inherited", "overridden"],
 )
-def test_make_contingency_table_multi_fit(algorithm):
+def test_make_contingency_table_multi_fit(algorithm, columns):
     pytest.importorskip("mbi")
     import polars as pl  # type: ignore[import-not-found]
 
@@ -318,7 +339,7 @@ def test_make_contingency_table_multi_fit(algorithm):
     # expand the contingency table to also include ("B", "C")
     table2: ContingencyTable = (
         context.query(rho=0.05)
-        .select("B", "C")
+        .select(*columns)
         .contingency_table(
             keys={"C": list(range(20))}, table=table, algorithm=algorithm
         )
