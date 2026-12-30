@@ -699,6 +699,8 @@ def _domain_from_dtype(dtype) -> Domain:
         return array_domain(_domain_from_dtype(dtype.inner), dtype.size)
 
     T = {
+        pl.UInt8: "u8",
+        pl.UInt16: "u16",
         pl.UInt32: "u32",
         pl.UInt64: "u64",
         pl.Int8: "i8",
