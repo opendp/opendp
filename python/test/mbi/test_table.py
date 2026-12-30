@@ -420,6 +420,46 @@ def test_contingency_table_delta():
     )
 
 
+@pytest.mark.parametrize("public", [False, True])
+@pytest.mark.parametrize("zone", [None, "America/New_York"])
+def test_oneway_keeps_distinct_timestamps(monkeypatch, public, zone):
+    pytest.importorskip("mbi")
+    import polars as pl
+    from opendp.domains import _lazyframe_from_domain
+
+    # Adjacent nanoseconds, or the two occurrences of 01:30 on Nov 2, 2025.
+    early, late = (1, 2) if zone is None else (1762061400000000, 1762065000000000)
+    dtype = pl.Datetime("ns" if zone is None else "us", zone)
+    times = pl.Series("t", [late, None, early], dtype=dtype)
+    frame = times.to_frame().lazy()
+    domain = dp.domain_of(frame, infer=True)
+    # Supply fixed released counts so the check is independent of random noise.
+    counts = pl.DataFrame({"t": times.gather([1, 0, 2]), "len": [-1, 7, 3]})
+    monkeypatch.setattr(dp.polars.OnceFrame, "collect", lambda self: counts)
+
+    measure = dp.max_divergence()
+    oneway, _, _ = _make_oneway_marginals(
+        domain,
+        dp.frame_distance(dp.symmetric_distance()),
+        measure if public else dp.approximate(measure),
+        d_in=[dp.polars.Bound(per_group=1)],
+        d_out=1.0 if public else (1.0, 1e-7),
+        keys={"t": times} if public else {},
+        plan=_lazyframe_from_domain(domain),
+        unknown_only=False,
+        has_prior_total=False,
+        release_total=False,
+    )
+    keys, (release,) = oneway(frame)
+    if public:
+        assert release.noisy_measurement.tolist() == [7, -1, 3]
+    else:
+        assert keys["t"].dtype == dtype
+        assert keys["t"].to_physical().to_list() == [early, late, None]
+        assert release.noisy_measurement.tolist() == [3, 7]
+        assert release.query == SelectPrefixQuery(2)
+
+
 def test_make_oneway_marginals_releases_total():
     pytest.importorskip("mbi")
     import polars as pl  # type: ignore[import-not-found]

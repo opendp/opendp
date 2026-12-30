@@ -4,7 +4,6 @@ from math import sqrt
 from dataclasses import dataclass, field, replace
 from typing import (
     Any,
-    Iterator,
     Literal,
     Mapping,
     Optional,
@@ -617,35 +616,28 @@ def _make_oneway_marginals(
                 )
 
             for name, count in zip(names, counts):
-                count = count.sort(name)
-                lookup = dict(zip(count[name], count["len"]))
-
+                # Keep keys in Polars. Python datetimes can lose nanoseconds or
+                # compare equal across the two occurrences of a repeated hour.
                 if name in keys:
-                    values_iter: Iterator[int] = (lookup[k] for k in keys[name])
-                    values = np.fromiter(values_iter, dtype=np.int64)
+                    values = keys[name].replace_strict(
+                        count[name], count["len"], return_dtype=pl.Int64
+                    )
                     lm_counts.append(
-                        LinearMeasurement(values, clique=[name], stddev=std)
+                        LinearMeasurement(values.to_numpy(), clique=[name], stddev=std)
                     )
                 else:
-                    dtype = count[name].dtype
-                    observed_keys = [key for key in lookup if key is not None]
-
+                    observed = count.drop_nulls(name).sort(name)
                     # Null represents both actual nulls and values omitted by
                     # private key discovery. Keep it as a latent final cell.
-                    new_keys[name] = pl.Series(
-                        name, [*observed_keys, None], dtype=dtype
-                    )
+                    new_keys[name] = _with_null(observed[name])
 
-                    if observed_keys:
-                        values = np.fromiter(
-                            (lookup[key] for key in observed_keys), dtype=np.int64
-                        )
+                    if observed.height:
                         lm_counts.append(
                             LinearMeasurement(
-                                values,
+                                observed["len"].cast(pl.Int64).to_numpy(),
                                 clique=[name],
                                 stddev=std,
-                                query=SelectPrefixQuery(len(observed_keys)),
+                                query=SelectPrefixQuery(observed.height),
                             )
                         )
 
