@@ -192,6 +192,52 @@ def test_contingency_table_cut_enum_indexing(oneway, with_null):
     assert table.project(["A"]).shape == (2,)
 
 
+@pytest.mark.parametrize("oneway", ["unkeyed", "all"])
+def test_contingency_table_categorical_keys(oneway):
+    pytest.importorskip("mbi")
+    import polars as pl
+
+    # The public order differs from the input order. Unlisted labels and
+    # missing values share the null cell.
+    region = pl.Series("region", ["west", "other", "east", None], dtype=pl.Categorical)
+    context = dp.Context.compositor(
+        data=region.to_frame().lazy(),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    table = (
+        context.query(epsilon=1.0)
+        .contingency_table(
+            keys={"region": ["east", "west"]},
+            algorithm=Fixed(queries=[Count(("region",))], oneway=oneway),
+        )
+        .release()
+    )
+
+    assert table.keys["region"].to_list() == ["east", "west", None]
+    assert table.schema == {"region": pl.String}
+    assert table.project(["region"]).shape == (3,)
+
+
+def test_contingency_table_categorical_requires_keys_per_column():
+    pytest.importorskip("mbi")
+    import polars as pl
+
+    data = pl.LazyFrame({"region": ["west", "east"], "city": ["A", "B"]}).cast(
+        pl.Categorical
+    )
+    context = dp.Context.compositor(
+        data=data,
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0, delta=1e-7),
+    )
+    with pytest.raises(dp.OpenDPException, match="Categories are data-dependent"):
+        context.query(epsilon=1.0, delta=1e-7).contingency_table(
+            keys={"region": ["east", "west"]},
+            algorithm=Fixed(queries=[Count(("region", "city"))]),
+        ).release()
+
+
 def test_contingency_table_int_cuts():
     pytest.importorskip("mbi")
     from mbi import Domain, LinearMeasurement  # type: ignore[import-untyped,import-not-found]
@@ -976,12 +1022,17 @@ def test_oneway_split_zero_unknown_keys():
         )
 
 
-def test_table_extension_removes_need_for_new_oneway_phase():
+@pytest.mark.parametrize("categorical", [False, True])
+def test_table_extension_removes_need_for_new_oneway_phase(categorical):
     pytest.importorskip("mbi")
     import polars as pl  # type: ignore[import-not-found]
 
+    labels = ["b", "a", "c"] if categorical else [0, 1, 2]
+    values = pl.Series(
+        "A", labels * 10, dtype=pl.Categorical if categorical else pl.Int64
+    )
     context = dp.Context.compositor(
-        data=pl.LazyFrame({"A": [0, 1, 2] * 10, "B": [0, 1] * 15}),
+        data=pl.LazyFrame({"A": values, "B": [0, 1] * 15}),
         privacy_unit=dp.unit_of(contributions=1),
         privacy_loss=dp.loss_of(epsilon=2.0),
     )
@@ -990,7 +1041,7 @@ def test_table_extension_removes_need_for_new_oneway_phase():
         context.query(epsilon=1.0)
         .select("A")
         .contingency_table(
-            keys={"A": [0, 1, 2]},
+            keys={"A": labels},
             algorithm=Fixed(queries=[Count(("A",))]),
         )
         .release()
@@ -1006,7 +1057,8 @@ def test_table_extension_removes_need_for_new_oneway_phase():
         )
         .release()
     )
-    assert table2.schema == {"A": pl.Int64, "B": pl.Int64}
+    assert table2.schema == {"A": pl.String if categorical else pl.Int64, "B": pl.Int64}
+    assert table2.keys["A"].to_list() == [*labels, None]
 
 
 def test_integer_cuts_reject_precision_loss():

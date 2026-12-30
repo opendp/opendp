@@ -234,7 +234,8 @@ def make_contingency_table(
     :param output_measure: how to measure privacy of release
     :param d_in: bounds on distances between adjacent input datasets
     :param d_out: upper bound on the privacy loss
-    :param keys: dictionary of column names and unique categories
+    :param keys: dictionary of column names and unique categories. Supplied keys for
+        Categorical columns are matched and returned as strings.
     :param cuts: dictionary of column names and left-open bin edges
     :param table: ContingencyTable from prior release
     :param algorithm: configuration for internal estimation algorithm
@@ -254,6 +255,22 @@ def make_contingency_table(
     algorithm = _check_and_snapshot_algorithm(algorithm)
     plan = _lazyframe_from_domain(input_domain)
     schema = plan.collect_schema()
+
+    # Group and index by the supplied labels instead of category codes.
+    # Only cast literal column names so a selector cannot change other columns.
+    public_keys = set(keys or {})
+    if table is not None:
+        public_keys.update(table.keys)
+    casts = [
+        pl.col(c).cast(pl.String, strict=False)
+        for c, dtype in schema.items()
+        if c in public_keys
+        and isinstance(dtype, pl.Categorical)
+        and pl.col(c).meta.is_column()
+    ]
+    if casts:
+        plan = plan.with_columns(casts)
+        schema = plan.collect_schema()
 
     keys_pl: dict[str, pl.Series] = {
         col: _unique(_with_null(pl.Series(col, keyset, dtype=schema.get(col))), "keys")
@@ -550,9 +567,7 @@ def _make_oneway_marginals(
             return plan.group_by(name).agg(dp_len(signed=True))
 
         # fold all unknown values into null
-        if isinstance(keyset.dtype, pl.Categorical):  # pragma: no cover
-            keyset = keyset.cast(pl.Enum(keyset.cast(pl.String)))
-        replace = pl.col(name).replace_strict(keys[name], keyset, default=None)
+        replace = pl.col(name).replace_strict(keyset, keyset, default=None)
 
         return pl.LazyFrame([keyset]).join(
             plan.select(replace).group_by(name).agg(dp_len(signed=True)),
