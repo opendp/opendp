@@ -558,8 +558,8 @@ fn generate_data_converter(func: &Function, typemap: &HashMap<String, String>) -
             if arg.do_not_convert {
                 return format!("c_{name} = {name}");
             };
-            // The native domain and its Python serialization metadata must use
-            // the same margin even if the caller later edits its grouping keys.
+            // Keep the serialized arguments in sync with the native domain
+            // when the caller reuses a margin or column list.
             let value_type = match arg.rust_type.as_ref() {
                 Some(TypeRecipe::Nest { origin, args }) if origin == "Option" => args.first(),
                 other => other,
@@ -567,6 +567,13 @@ fn generate_data_converter(func: &Function, typemap: &HashMap<String, String>) -
             let snapshot = match value_type {
                 Some(TypeRecipe::Name(ty)) if ty == "Margin" => {
                     format!("from copy import deepcopy\n{name} = deepcopy({name})\n")
+                }
+                Some(TypeRecipe::Nest { origin, args })
+                    if origin == "Vec"
+                        && matches!(args.as_slice(), [TypeRecipe::Name(ty)] if ty == "SeriesDomain") =>
+                {
+                    // Series domains are immutable. Only the list needs a copy.
+                    format!("if isinstance({name}, list):\n    {name} = list({name})\n")
                 }
                 _ => String::new(),
             };
