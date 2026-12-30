@@ -65,6 +65,15 @@ def test_numpy_vec_input_uses_ndarray_loader():
     assert list(result) == [1, 2, 3]
 
 
+def test_numpy_readonly_vector():
+    # Arrow and Polars can return read-only views of numeric columns.
+    data = np.frombuffer(np.array([1, 2, 3], dtype=np.int32).tobytes(), dtype=np.int32)
+
+    assert dp.vector_domain(dp.atom_domain(T=dp.i32)).member(data)
+    np.testing.assert_array_equal(dp.as_array()(data), [1, 2, 3])
+    assert not data.flags.writeable
+
+
 def test_numpy_ndarray_validation():
     type_name = RuntimeType("NDArray", ["i32"])
 

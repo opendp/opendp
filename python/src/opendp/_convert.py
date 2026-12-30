@@ -653,6 +653,9 @@ def _numpy_to_slice(val, type_name: RuntimeType) -> FfiSlicePtr:
         raise TypeError(f"Expected dtype {np.dtype(np_dtype)}, got {val.dtype}.")
 
     contiguous = np.ascontiguousarray(val)
+    # ascontiguousarray can return a read-only view, which as_ctypes rejects.
+    if not contiguous.flags.writeable:
+        contiguous = contiguous.copy()
     array = np.ctypeslib.as_ctypes(contiguous)
     ffi_slice = _wrap_in_slice(array, len(contiguous))
     ffi_slice.depends_on(contiguous, array)
