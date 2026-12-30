@@ -26,6 +26,7 @@ odometer = dp.c.make_fully_adaptive_composition(
         input_space,
         # Domains:
         atom,
+        dp.option_domain(atom),
         dp.categorical_domain(),
         dp.series_domain("A", atom),
         dp.lazyframe_domain([dp.series_domain("A", atom)]),
@@ -66,6 +67,15 @@ def test_serializable_equal(dp_obj):
     # (We should remember that if the first serialization
     #  dropped some detail, this test wouldn't catch it.)
     assert serialized == dp.serialize(deserialized)
+
+
+def test_nested_runtime_type():
+    dtype = dp.RuntimeType.parse("Option<Vec<i64>>")
+    restored = dp.deserialize(dp.serialize(dtype))
+
+    assert type(restored) is dp.RuntimeType
+    assert type(restored.args[0]) is dp.RuntimeType
+    assert restored == dtype
 
 
 @pytest.mark.parametrize(

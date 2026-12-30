@@ -1874,6 +1874,18 @@ class _Encoder(json.JSONEncoder):
         if isinstance(obj, Margin):
             return {_MARGIN_FLAG: self.default(asdict(obj))}
 
+        from opendp.typing import RuntimeType
+
+        # Inferred type arguments such as AtomDomain<i64> can occur in constructor metadata.
+        # Subclasses may need more than origin and args to reconstruct them.
+        if type(obj) is RuntimeType:
+            return {
+                _FUNCTION_FLAG: "RuntimeType",
+                _MODULE_FLAG: "typing",
+                _KWARGS_FLAG: {"origin": obj.origin, "args": self.default(obj.args)},
+                "__version__": __version__,
+            }
+
         # OpenDP specific:
         if hasattr(obj, "__opendp_dict__"):
             return self.default({**obj.__opendp_dict__, "__version__": __version__})

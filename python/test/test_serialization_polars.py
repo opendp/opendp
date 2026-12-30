@@ -61,6 +61,15 @@ def test_serializable_domain(dp_domain, in_value, out_value):
             assert not domain.member(out_value)
 
 
+def test_serializable_inferred_domain():
+    ages = pl.Series("age", [21, None, 42])
+    domain = dp.domain_of(ages.to_frame().lazy(), infer=True)
+    restored = dp.deserialize(dp.serialize(domain))
+
+    assert restored == domain
+    assert restored.get_series_domain("age").member(ages)
+
+
 @pytest.mark.parametrize(
     "dp_measurement,value,output_type",
     [
