@@ -70,6 +70,34 @@ def test_serializable_inferred_domain():
     assert restored.get_series_domain("age").member(ages)
 
 
+def test_serializable_inferred_enum():
+    dtype = pl.Enum(["west", "east", "north"])
+    data = pl.Series("region", ["east", None, "west"], dtype=dtype)
+    domain = dp.domain_of(data.to_frame().lazy(), infer=True)
+    restored = dp.deserialize(dp.serialize(domain))
+
+    # Domain equality checks the declared order and the unused category.
+    assert restored == domain
+    assert restored.get_series_domain("region").nullable
+
+
+@pytest.mark.parametrize("labels", [[], ["west", "east"]])
+def test_enum_serialization_is_limited_to_declared_categories(labels):
+    categories = pl.Series("categories", labels, dtype=pl.String)
+    domain = dp.enum_domain(categories)
+    assert dp.deserialize(dp.serialize(domain)) == domain
+    with pytest.raises(Exception, match="OpenDP JSON Encoder does not handle"):
+        dp.serialize(categories)
+
+
+def test_enum_categories_changed_after_construction():
+    categories = pl.Series(["west", "east"])
+    domain = dp.enum_domain(categories)
+    categories[0] = "north"
+    with pytest.raises(ValueError, match="categories have changed"):
+        dp.serialize(domain)
+
+
 @pytest.mark.parametrize(
     "dp_measurement,value,output_type",
     [

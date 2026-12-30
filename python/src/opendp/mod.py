@@ -1851,6 +1851,13 @@ def _b64_str_to_bytes(b64_str):
     return BytesIO(serialized_polars)
 
 
+def _is_enum_domain(spec):
+    return (
+        spec.get(_MODULE_FLAG) == "domains"
+        and spec.get(_FUNCTION_FLAG) == "enum_domain"
+    )
+
+
 class _Encoder(json.JSONEncoder):
     def default(self, obj):
         # Basic types:
@@ -1888,7 +1895,21 @@ class _Encoder(json.JSONEncoder):
 
         # OpenDP specific:
         if hasattr(obj, "__opendp_dict__"):
-            return self.default({**obj.__opendp_dict__, "__version__": __version__})
+            spec = {**obj.__opendp_dict__, "__version__": __version__}
+            if _is_enum_domain(spec):
+                from opendp.domains import enum_domain
+
+                # Only encode declared categories, never arbitrary Series.
+                categories = spec[_KWARGS_FLAG]["categories"].clone()
+                if enum_domain(categories) != obj:
+                    raise ValueError("Enum categories have changed since construction")
+                spec[_KWARGS_FLAG] = {
+                    "categories": {
+                        "name": categories.name,
+                        "values": categories.to_list(),
+                    }
+                }
+            return self.default(spec)
 
         stateful_error_msg = (
             f"OpenDP JSON Encoder does not handle instances of {type(obj)}: "
@@ -1945,7 +1966,14 @@ def _deserialization_hook(dp_dict):
         _check_version(dp_dict)
         module = importlib.import_module(f"opendp.{dp_dict[_MODULE_FLAG]}")
         func = getattr(module, dp_dict[_FUNCTION_FLAG])
-        return func(**dp_dict.get(_KWARGS_FLAG, {}))
+        kwargs = dp_dict.get(_KWARGS_FLAG, {})
+        if _is_enum_domain(dp_dict):
+            pl = import_optional_dependency("polars")
+            categories = kwargs["categories"]
+            kwargs["categories"] = pl.Series(
+                categories["name"], categories["values"], dtype=pl.String
+            )
+        return func(**kwargs)
     if _TUPLE_FLAG in dp_dict:
         return tuple(dp_dict[_TUPLE_FLAG])
     pl = import_optional_dependency("polars", raise_error=False)
