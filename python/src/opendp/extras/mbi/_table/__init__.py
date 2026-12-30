@@ -1,6 +1,6 @@
 """High-level mechanism for applying mbi mechanisms to dataframes with mixed types."""
 
-from math import sqrt
+from math import isfinite, sqrt
 from dataclasses import dataclass, field, replace
 from typing import (
     Any,
@@ -261,7 +261,7 @@ def make_contingency_table(
     }
 
     cuts_pl: dict[str, pl.Series] = {
-        col: _validate_cuts(pl.Series(col, cutset, dtype=schema.get(col)))
+        col: _make_cuts(col, cutset, schema.get(col))
         for col, cutset in (cuts or {}).items()
     }
 
@@ -467,6 +467,27 @@ def _increasing(series):
         message = f'cuts must be strictly increasing: "{series.name}" is not strictly increasing'
         raise ValueError(message)
     return series
+
+
+def _make_cuts(name, cuts, dtype):
+    import polars as pl
+
+    if dtype is not None and dtype.is_integer():
+        # Casting arrays to an integer dtype can silently move a bin edge.
+        # Check each original value before converting a mixed sequence.
+        if not isinstance(cuts, Sequence):
+            cuts = pl.Series(name, cuts)
+        integers = []
+        for cut in cuts:
+            if cut is None:
+                integers.append(None)
+            elif not isfinite(cut) or int(cut) != cut:
+                raise ValueError(f'"{name}" requires integer cut points')
+            else:
+                integers.append(int(cut))
+        cuts = integers
+
+    return _validate_cuts(pl.Series(name, cuts, dtype=dtype))
 
 
 def _validate_cuts(series):

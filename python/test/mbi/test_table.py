@@ -713,6 +713,33 @@ def test_make_contingency_table_rejects_invalid_float_cuts(cuts):
         )
 
 
+@pytest.mark.parametrize("container", ["list", "numpy", "polars"])
+@pytest.mark.parametrize("cut", [-1.5, -2.0])
+def test_integer_cut_values_before_cast(container, cut):
+    pytest.importorskip("mbi")
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl  # type: ignore[import-not-found]
+
+    values = {"list": list, "numpy": np.array, "polars": pl.Series}[container]([cut])
+
+    def make():
+        return dp.mbi.make_contingency_table(
+            dp.lazyframe_domain([dp.series_domain("A", dp.atom_domain(T="i32"))]),
+            dp.frame_distance(dp.symmetric_distance()),
+            dp.max_divergence(),
+            d_in=[dp.polars.Bound(per_group=1)],
+            d_out=1.0,
+            cuts={"A": values},
+        )
+
+    if cut == -1.5:
+        # Rounding toward zero would move -1 into the lower bin.
+        with pytest.raises(ValueError, match="integer cut"):
+            make()
+    else:
+        make()
+
+
 def test_make_contingency_table_rejects_integer_cuts_at_dtype_bounds():
     pytest.importorskip("mbi")
     import numpy as np  # type: ignore[import-not-found]
