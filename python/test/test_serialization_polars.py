@@ -95,6 +95,12 @@ query = cast(LazyFrameQuery, context.query()).select(dp.len(signed=True))
     [
         lf_domain,
         lf_domain_with_margin,
+        pytest.param(
+            dp.with_margin(lf_domain, Margin(by=["A", "B"], invariant="keys")),
+            id="domain-with-grouped-margin",
+        ),
+        pytest.param(Margin(by=(pl.col("B"),)), id="margin-expression"),
+        pytest.param(Margin(by=["2020", "null"]), id="margin-json-like-names"),
         dp.m.make_private_lazyframe(
             lf_domain_with_margin,
             dp.symmetric_distance(),

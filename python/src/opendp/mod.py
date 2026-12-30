@@ -1947,8 +1947,8 @@ def _deserialization_hook(dp_dict):
         if _MARGIN_FLAG in dp_dict:
             from opendp.extras.polars import Margin
 
-            by = [deserialize(v) for v in dp_dict[_MARGIN_FLAG].get("by", [])]
-            return Margin(**{**dp_dict[_MARGIN_FLAG], "by": by})
+            # The JSON object hook has already decoded nested expressions and tuples.
+            return Margin(**dp_dict[_MARGIN_FLAG])
     return dp_dict
 
 
