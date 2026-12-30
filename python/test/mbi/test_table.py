@@ -743,6 +743,35 @@ def test_integer_cut_values_before_cast(container, cut, error):
         make()
 
 
+@pytest.mark.parametrize("container", ["list", "numpy", "polars"])
+@pytest.mark.parametrize("key", [-1.5, -1.0, None])
+def test_integer_keys_before_cast(container, key):
+    pytest.importorskip("mbi")
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl  # type: ignore[import-not-found]
+
+    # A public label of -1.5 must not select the group with code -1.
+    keys = {"list": list, "numpy": np.array, "polars": pl.Series}[container]([key, 2.0])
+    frame = pl.LazyFrame({"code": [-1, 2, 5] * 100})
+    ctx = dp.Context.compositor(
+        data=frame,
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+
+    def make():
+        return ctx.query(epsilon=1.0).contingency_table(
+            keys={"code": keys}, algorithm=Fixed(queries=[Count(("code",))])
+        )
+
+    if key == -1.5:
+        with pytest.raises(ValueError, match="integer keys"):
+            make()
+    else:
+        expected = [None, 2] if key is None else [-1, 2, None]
+        assert make().release().keys["code"].to_list() == expected
+
+
 def test_make_contingency_table_rejects_integer_cuts_at_dtype_bounds():
     pytest.importorskip("mbi")
     import numpy as np  # type: ignore[import-not-found]

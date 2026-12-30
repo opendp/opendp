@@ -256,12 +256,14 @@ def make_contingency_table(
     schema = plan.collect_schema()
 
     keys_pl: dict[str, pl.Series] = {
-        col: _unique(_with_null(pl.Series(col, keyset, dtype=schema.get(col))), "keys")
+        col: _unique(
+            _with_null(_key_series(col, keyset, schema.get(col), "keys")), "keys"
+        )
         for col, keyset in (keys or dict()).items()
     }
 
     cuts_pl: dict[str, pl.Series] = {
-        col: _make_cuts(col, cutset, schema.get(col))
+        col: _validate_cuts(_key_series(col, cutset, schema.get(col), "cut points"))
         for col, cutset in (cuts or {}).items()
     }
 
@@ -469,25 +471,25 @@ def _increasing(series):
     return series
 
 
-def _make_cuts(name, cuts, dtype):
+def _key_series(name, values, dtype, kind):
     import polars as pl
 
     if dtype is not None and dtype.is_integer():
-        # Casting arrays to an integer dtype can silently move a bin edge.
+        # Casting arrays to integers can silently change a key or bin edge.
         # Check each original value before converting a mixed sequence.
-        if not isinstance(cuts, Sequence):
-            cuts = pl.Series(name, cuts)
+        if not isinstance(values, Sequence):
+            values = pl.Series(name, values)
         integers = []
-        for cut in cuts:
-            if cut is None:
+        for value in values:
+            if value is None:
                 integers.append(None)
-            elif not isfinite(cut) or int(cut) != cut:
-                raise ValueError(f'"{name}" requires integer cut points')
+            elif not isfinite(value) or int(value) != value:
+                raise ValueError(f'"{name}" requires integer {kind}')
             else:
-                integers.append(int(cut))
-        cuts = integers
+                integers.append(int(value))
+        values = integers
 
-    return _validate_cuts(pl.Series(name, cuts, dtype=dtype))
+    return pl.Series(name, values, dtype=dtype)
 
 
 def _validate_cuts(series):
