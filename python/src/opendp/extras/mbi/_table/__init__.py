@@ -472,12 +472,16 @@ def _increasing(series):
 
 
 def _key_series(name, values, dtype, kind):
+    import numpy as np
     import polars as pl
 
     if dtype is not None and dtype.is_integer():
         # Casting arrays to integers can silently change a key or bin edge.
         # Check each original value before converting a mixed sequence.
-        if not isinstance(values, Sequence):
+        if isinstance(values, np.ma.MaskedArray):
+            # Preserve masked entries as nulls before Polars drops the mask.
+            values = values.tolist()
+        elif not isinstance(values, Sequence):
             values = pl.Series(name, values)
         integers = []
         for value in values:

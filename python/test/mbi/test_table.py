@@ -772,6 +772,44 @@ def test_integer_keys_before_cast(container, key):
         assert make().release().keys["code"].to_list() == expected
 
 
+def test_masked_integer_keys():
+    pytest.importorskip("mbi")
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl  # type: ignore[import-not-found]
+
+    # The masked value must not become a public category, even if it occurs in the data.
+    keys = np.ma.array([1, 2, 3], mask=[False, True, False])
+    ctx = dp.Context.compositor(
+        data=pl.LazyFrame({"code": [1, 2, 3] * 100}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    table = (
+        ctx.query(epsilon=1.0)
+        .contingency_table(
+            keys={"code": keys}, algorithm=Fixed(queries=[Count(("code",))])
+        )
+        .release()
+    )
+    assert table.keys["code"].to_list() == [1, None, 3]
+
+
+def test_masked_integer_cuts():
+    pytest.importorskip("mbi")
+    import numpy as np  # type: ignore[import-not-found]
+
+    cuts = np.ma.array([1, 2, 3], mask=[False, True, False])
+    with pytest.raises(ValueError, match="cuts must not contain null values"):
+        dp.mbi.make_contingency_table(
+            dp.lazyframe_domain([dp.series_domain("A", dp.atom_domain(T="i32"))]),
+            dp.frame_distance(dp.symmetric_distance()),
+            dp.max_divergence(),
+            d_in=[dp.polars.Bound(per_group=1)],
+            d_out=1.0,
+            cuts={"A": cuts},
+        )
+
+
 def test_make_contingency_table_rejects_integer_cuts_at_dtype_bounds():
     pytest.importorskip("mbi")
     import numpy as np  # type: ignore[import-not-found]
