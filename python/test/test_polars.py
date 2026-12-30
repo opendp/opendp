@@ -110,6 +110,22 @@ def test_small_unsigned_series_ffi(dtype, atom_type, nullable):
     pl_testing.assert_series_equal(t_ident(series), series)
 
 
+@pytest.mark.parametrize("dtype, atom_type", [(pl.Int8, dp.i8), (pl.Int16, dp.i16)])
+@pytest.mark.parametrize("nullable", [False, True])
+def test_small_signed_series_ffi(dtype, atom_type, nullable):
+    element = dp.atom_domain(T=atom_type)
+    if nullable:
+        element = dp.option_domain(element)
+    domain = dp.series_domain("code", element)
+    series = pl.Series("code", [-1, None if nullable else 2], dtype=dtype)
+
+    identity = (domain, dp.symmetric_distance()) >> dp.t.then_identity()
+    pl_testing.assert_series_equal(identity(series), series)
+    if nullable:
+        frame = series.to_frame().lazy()
+        assert dp.domain_of(frame, infer=True) == dp.lazyframe_domain([domain])
+
+
 @pytest.mark.parametrize(
     "measure",
     [dp.max_divergence(), dp.zero_concentrated_divergence()],
