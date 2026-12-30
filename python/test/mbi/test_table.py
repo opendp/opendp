@@ -714,12 +714,16 @@ def test_make_contingency_table_rejects_invalid_float_cuts(cuts):
 
 
 @pytest.mark.parametrize("container", ["list", "numpy", "polars"])
-@pytest.mark.parametrize("cut", [-1.5, -2.0])
-def test_integer_cut_values_before_cast(container, cut):
+@pytest.mark.parametrize(
+    "cut, error",
+    [(-1.5, "integer cut"), (-2.0, None), (None, "cuts must not contain null values")],
+)
+def test_integer_cut_values_before_cast(container, cut, error):
     pytest.importorskip("mbi")
     import numpy as np  # type: ignore[import-not-found]
     import polars as pl  # type: ignore[import-not-found]
 
+    # Rounding -1.5 toward zero would move -1 into the lower bin.
     values = {"list": list, "numpy": np.array, "polars": pl.Series}[container]([cut])
 
     def make():
@@ -732,9 +736,8 @@ def test_integer_cut_values_before_cast(container, cut):
             cuts={"A": values},
         )
 
-    if cut == -1.5:
-        # Rounding toward zero would move -1 into the lower bin.
-        with pytest.raises(ValueError, match="integer cut"):
+    if error is not None:
+        with pytest.raises(ValueError, match=error):
             make()
     else:
         make()
