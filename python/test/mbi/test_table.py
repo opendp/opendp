@@ -13,6 +13,7 @@ from opendp.extras.mbi._table import (
     _get_null_index,
     _increasing,
     _make_oneway_marginals,
+    _match_public_keys,
     _unique,
     _with_null,
 )
@@ -236,6 +237,27 @@ def test_contingency_table_categorical_requires_keys_per_column():
             keys={"region": ["east", "west"]},
             algorithm=Fixed(queries=[Count(("region", "city"))]),
         ).release()
+
+
+def test_public_bin_missing_values():
+    pl = pytest.importorskip("polars")
+    labels = pl.Series("x", ["low", "high"], dtype=pl.Enum(["low", "high"]))
+    frame = pl.DataFrame({"x": [0.0, 1.0, 2.0, None, float("nan")]})
+    bins = frame.select(
+        pl.col("x").cut([1.0], labels=labels.to_list()).cast(labels.dtype)
+    )
+
+    # Counting these labels in a left join must retain all five rows.
+    matched = bins.select(_match_public_keys("x", labels))
+    assert matched["x"].to_list() == ["low", "low", "high", "high", "high"]
+
+
+def test_public_bin_explicit_null_key():
+    pl = pytest.importorskip("polars")
+    keys = pl.Series("x", ["a", None, "b"])
+    frame = pl.DataFrame({"x": ["b", "other", None, "a"]})
+    matched = frame.select(_match_public_keys("x", keys))
+    assert matched["x"].to_list() == ["b", None, None, "a"]
 
 
 def test_contingency_table_int_cuts():

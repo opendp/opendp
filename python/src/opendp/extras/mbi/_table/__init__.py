@@ -230,6 +230,7 @@ def make_contingency_table(
     as well as the noise scale and optional threshold for one-way marginals.
 
     Supplied keys for Categorical columns are matched and returned as strings.
+    For numeric columns with cuts, the last bin includes nulls and NaNs.
 
     :param input_domain: domain of input data
     :param input_metric: how to compute distance between datasets
@@ -538,6 +539,16 @@ def _get_null_index(series, default=None) -> Optional[int]:
     return null_indices.item() if null_indices.len() else default
 
 
+def _match_public_keys(name, keyset):
+    """Use the same fallback as the final cell index lookup."""
+    import polars as pl
+
+    # Without a null cell (as with cut labels), match missing values to
+    # the last label before the public join.
+    default = None if keyset.null_count() else keyset.tail(1)
+    return pl.col(name).replace_strict(keyset, keyset, default=default)
+
+
 def _make_oneway_marginals(
     input_domain: LazyFrameDomain,
     input_metric: FrameDistance,
@@ -567,11 +578,10 @@ def _make_oneway_marginals(
         if keyset is None:
             return plan.group_by(name).agg(dp_len(signed=True))
 
-        # fold all unknown values into null
-        replace = pl.col(name).replace_strict(keyset, keyset, default=None)
-
         return pl.LazyFrame([keyset]).join(
-            plan.select(replace).group_by(name).agg(dp_len(signed=True)),
+            plan.select(_match_public_keys(name, keyset))
+            .group_by(name)
+            .agg(dp_len(signed=True)),
             on=[name],
             how="left",
             nulls_equal=True,
