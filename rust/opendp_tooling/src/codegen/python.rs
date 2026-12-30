@@ -558,8 +558,20 @@ fn generate_data_converter(func: &Function, typemap: &HashMap<String, String>) -
             if arg.do_not_convert {
                 return format!("c_{name} = {name}");
             };
+            // The native domain and its Python serialization metadata must use
+            // the same margin even if the caller later edits its grouping keys.
+            let value_type = match arg.rust_type.as_ref() {
+                Some(TypeRecipe::Nest { origin, args }) if origin == "Option" => args.first(),
+                other => other,
+            };
+            let snapshot = match value_type {
+                Some(TypeRecipe::Name(ty)) if ty == "Margin" => {
+                    format!("from copy import deepcopy\n{name} = deepcopy({name})\n")
+                }
+                _ => String::new(),
+            };
             format!(
-                r#"c_{name} = py_to_c({name}, c_type={c_type}{rust_type_arg})"#,
+                r#"{snapshot}c_{name} = py_to_c({name}, c_type={c_type}{rust_type_arg})"#,
                 c_type = arg.python_origin_ctype(typemap),
                 rust_type_arg = arg
                     .rust_type

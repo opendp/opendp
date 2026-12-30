@@ -123,6 +123,32 @@ def test_serializable_polars(dp_obj):
     assert serialized == dp.serialize(deserialized)
 
 
+@pytest.mark.parametrize("kind", ["frame", "expression"])
+@pytest.mark.parametrize("change", ["grouping", "invariant"])
+def test_margin_snapshot(kind, change):
+    keys = ["A"]
+    margin = Margin(by=keys, invariant="keys")
+
+    def make_domain():
+        if kind == "expression":
+            return dp.wild_expr_domain(
+                [lf_domain.get_series_domain(c) for c in lf_domain.columns], margin
+            )
+        return dp.with_margin(lf_domain, margin)
+
+    domain = make_domain()
+    # Reuse the same configuration for another analysis.
+    if change == "grouping":
+        keys.append("B")
+    else:
+        margin.invariant = "lengths"
+    other = make_domain()
+
+    assert domain != other
+    assert dp.deserialize(dp.serialize(domain)) == domain
+    assert dp.deserialize(dp.serialize(other)) == other
+
+
 @pytest.mark.parametrize(
     "dp_obj",
     [context, dp.Queryable("value", "query_type"), query],
