@@ -206,6 +206,25 @@ def test_split_zero_budget_invalid_weights(weights):
         )
 
 
+def test_zero_rho_child_in_pure_dp():
+    context = dp.Context.compositor(
+        data=[1, 2],
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.125),
+        split_evenly_over=1,
+    )
+    child = (
+        context.query()
+        .compositor(split_evenly_over=2, d_out=0.0, output_measure=dp.max_divergence())
+        .release()
+    )
+
+    assert child.accountant.map(child.d_in) == 0.0
+    with pytest.raises(ValueError, match="exceeds the requested privacy budget"):
+        child.query().count().laplace(10.0).release()
+    assert child.remaining_privacy_loss() == [0.0, 0.0]
+
+
 def test_split_zero_budget_in_child_context():
     context = dp.Context.compositor(
         data=[1, 2],

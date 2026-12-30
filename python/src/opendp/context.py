@@ -1321,6 +1321,9 @@ def _translate_measure_distance(
         return (d_from, 0.0)
 
     if from_to == ("ZeroConcentratedDivergence", "MaxDivergence"):
+        # Zero epsilon maps to zero rho. No finite Laplace scale gives zero epsilon.
+        if d_from == 0:
+            return 0.0
         space = atom_domain(T=float, nan=False), absolute_distance(T=float)
         scale = binary_search_param(
             lambda scale: make_pureDP_to_zCDP(make_laplace(*space, scale)),
