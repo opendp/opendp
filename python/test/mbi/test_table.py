@@ -285,7 +285,10 @@ def test_contingency_table_reuse_requires_hbc(monkeypatch):
             )
 
 
-def test_make_contingency_table_multi_fit():
+@pytest.mark.parametrize(
+    "algorithm", [AIM(), Fixed(queries=[Count(("B", "C"))])], ids=["aim", "fixed"]
+)
+def test_make_contingency_table_multi_fit(algorithm):
     pytest.importorskip("mbi")
     import polars as pl  # type: ignore[import-not-found]
 
@@ -316,11 +319,16 @@ def test_make_contingency_table_multi_fit():
     table2: ContingencyTable = (
         context.query(rho=0.05)
         .select("B", "C")
-        .contingency_table(keys={"C": list(range(20))}, table=table)
+        .contingency_table(
+            keys={"C": list(range(20))}, table=table, algorithm=algorithm
+        )
         .release()
     )
 
     assert table2.schema == {"A": pl.Int64, "B": pl.Int64, "C": pl.Int64}
+
+    assert table2.project(("A", "B")).shape == (6, 11)
+    assert table2.project(("B", "C")).shape == (11, 21)
 
     # reusing `table` as input to a later query must not mutate it
     assert set(table.marginals.cliques()) == cliques_before

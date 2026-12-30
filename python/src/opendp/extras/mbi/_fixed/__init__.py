@@ -113,8 +113,11 @@ class Fixed(Algorithm):
         ) -> tuple[Marginals, MarkovRandomField]:
             all_marginals = marginals.add(*new_releases)
 
-            if model is None:
+            if model is None or not model.domain.supports(input_domain.columns):
                 model_domain = Domain.fromdict(get_cardinalities(input_domain))
+                if model is not None:
+                    # Earlier measurements can refer to columns omitted by this query.
+                    model_domain = model_domain.merge(model.domain)
                 potentials = None
             else:
                 model_domain = model.domain

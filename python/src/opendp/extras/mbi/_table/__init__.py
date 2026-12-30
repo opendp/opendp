@@ -22,6 +22,7 @@ from opendp.combinators import (
     make_composition,
 )
 from opendp.extras.mbi._aim import AIM
+from opendp.extras.mbi._fixed import Fixed
 from opendp.extras.mbi._utilities import (
     prior,
     get_std,
@@ -396,7 +397,8 @@ def make_contingency_table(
             replace(model.potentials, domain=mbi_domain) if same_domain else None
         )
 
-        current_model = model if same_domain else None
+        # Fixed needs the prior domain even when new columns rule out a warm start.
+        current_model = model if same_domain or type(algorithm) is Fixed else None
         if algorithm.needs_model:
             current_model = algorithm.estimator(
                 mbi_domain, current_marginals.flatten(), potentials=potentials
