@@ -230,6 +230,37 @@ def test_contingency_table_categorical_keys(oneway, masked):
 
 @pytest.mark.parametrize("oneway", ["unkeyed", "all"])
 @pytest.mark.parametrize(
+    "labels", [["east", "other", "west"], ["east", "unknown", "west"], [1, 1, 0]]
+)
+def test_contingency_table_masked_enum_keys(oneway, labels):
+    pytest.importorskip("mbi")
+    import numpy as np
+    import polars as pl
+
+    # The masked slot may contain a label outside the Enum or a repeated code.
+    dtype = pl.Enum(["west", "east", "other"])
+    region = pl.Series("region", ["west", "other", "east", None], dtype=dtype)
+    context = dp.Context.compositor(
+        data=region.to_frame().lazy(),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    table = (
+        context.query(epsilon=1.0)
+        .contingency_table(
+            keys={"region": np.ma.array(labels, mask=[False, True, False])},
+            algorithm=Fixed(queries=[Count(("region",))], oneway=oneway),
+        )
+        .release()
+    )
+
+    assert table.schema == {"region": dtype}
+    assert table.keys["region"].to_list() == ["east", None, "west"]
+    assert table.project(["region"]).shape == (3,)
+
+
+@pytest.mark.parametrize("oneway", ["unkeyed", "all"])
+@pytest.mark.parametrize(
     "labels, expected",
     [([True, False], [True, None]), ([True, True, False], [True, None, False])],
 )

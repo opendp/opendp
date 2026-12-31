@@ -283,12 +283,17 @@ def make_contingency_table(
             if not isinstance(values, np.ma.MaskedArray):
                 continue
             dtype = schema.get(col)
-            if dtype == pl.String or (
+            if isinstance(dtype, pl.Enum) and values.ndim == 1:
+                # Cast to Enum in keys_pl only after masking. The fill value
+                # need not be a valid category or code.
+                dtype = None
+            elif dtype != pl.String and not (
                 dtype == pl.Boolean and values.dtype.kind == "b" and values.ndim == 1
             ):
-                fill = "" if values.dtype.kind in "OSTU" else 0
-                labels = pl.Series(col, values.filled(fill), dtype=dtype)
-                keys[col] = labels.set(pl.Series(np.ma.getmaskarray(values)), None)
+                continue
+            fill = "" if values.dtype.kind in "OSTU" else 0
+            labels = pl.Series(col, values.filled(fill), dtype=dtype)
+            keys[col] = labels.set(pl.Series(np.ma.getmaskarray(values)), None)
 
     keys_pl: dict[str, pl.Series] = {
         col: _unique(_with_null(pl.Series(col, keyset, dtype=schema.get(col))), "keys")
