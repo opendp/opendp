@@ -449,6 +449,42 @@ def test_public_timestamp_precision(as_numpy, first_ns):
         assert result.keys["t"].to_physical().to_list() == [1, None, 2]
 
 
+@pytest.mark.parametrize(
+    "source, target, ticks, expected",
+    [
+        ("ns", "ns", [1001, 1002, 2000], [1001, None, 2000]),
+        ("ns", "us", [1000, 3001, 2000], [1, None, 2]),
+        ("ns", "us", [1000, 1000, 2000], [1, None, 2]),
+        ("us", "ns", [1, 2, 3], [1000, None, 3000]),
+        ("us", "ns", [1, None, 3], [1000, None, 3000]),
+    ],
+)
+def test_numpy_missing_timestamp_keys(source, target, ticks, expected):
+    pytest.importorskip("mbi")
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl
+
+    labels = np.array(ticks, dtype=f"datetime64[{source}]")
+    if ticks[1] is not None:
+        # The hidden value must not become a public key or fail validation.
+        labels = np.ma.array(labels, mask=[False, True, False])
+    times = pl.Series("t", ticks * 100, dtype=pl.Datetime(source)).cast(
+        pl.Datetime(target)
+    )
+    context = dp.Context.compositor(
+        data=times.to_frame().lazy(),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    result = (
+        context.query(epsilon=1.0)
+        .contingency_table(keys={"t": labels}, algorithm=Fixed(queries=[Count(("t",))]))
+        .release()
+    )
+    assert result.keys["t"].to_physical().to_list() == expected
+    assert result.project_melted("t")["t"].to_physical().to_list() == expected
+
+
 @pytest.mark.parametrize("unit", ["ns", "us"])
 @pytest.mark.parametrize("zone", [None, "America/New_York"])
 def test_public_timestamp_list(unit, zone):

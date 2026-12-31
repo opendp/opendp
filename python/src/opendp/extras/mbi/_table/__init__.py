@@ -246,6 +246,7 @@ def make_contingency_table(
         assert_features("honest-but-curious")
 
     import_optional_dependency("mbi")
+    import numpy as np
     import polars as pl
     import mbi
 
@@ -253,15 +254,20 @@ def make_contingency_table(
     algorithm = _check_and_snapshot_algorithm(algorithm)
     plan = _lazyframe_from_domain(input_domain)
     schema = plan.collect_schema()
-    # Polars reads a list of pandas Timestamps as Python datetimes, dropping
-    # sub-microsecond precision before either side of the check below.
     keys = dict(keys or {})
     for col, values in keys.items():
-        if (
-            isinstance(schema.get(col), pl.Datetime)
-            and isinstance(values, Sequence)
-            and any(getattr(value, "nanosecond", 0) for value in values)
+        if not isinstance(schema.get(col), pl.Datetime):
+            continue
+        if isinstance(values, np.ndarray) and values.dtype.kind == "M":
+            # Polars ignores NumPy masks. Resolve missing timestamps in the
+            # source unit before casting so NaT is never rescaled as an integer.
+            if isinstance(values, np.ma.MaskedArray):
+                values = values.filled(np.datetime64("NaT", "ns"))
+            keys[col] = pl.Series(col, values)
+        elif isinstance(values, Sequence) and any(
+            getattr(value, "nanosecond", 0) for value in values
         ):
+            # Lists of pandas Timestamps otherwise lose sub-microsecond precision.
             pa = import_optional_dependency("pyarrow")
             keys[col] = pa.array(values, type=pa.timestamp("ns"), from_pandas=True)
 
