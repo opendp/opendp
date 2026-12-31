@@ -253,6 +253,17 @@ def make_contingency_table(
     algorithm = _check_and_snapshot_algorithm(algorithm)
     plan = _lazyframe_from_domain(input_domain)
     schema = plan.collect_schema()
+    # Polars reads a list of pandas Timestamps as Python datetimes, dropping
+    # sub-microsecond precision before either side of the check below.
+    keys = dict(keys or {})
+    for col, values in keys.items():
+        if (
+            isinstance(schema.get(col), pl.Datetime)
+            and isinstance(values, Sequence)
+            and any(getattr(value, "nanosecond", 0) for value in values)
+        ):
+            pa = import_optional_dependency("pyarrow")
+            keys[col] = pa.array(values, type=pa.timestamp("ns"), from_pandas=True)
 
     keys_pl: dict[str, pl.Series] = {
         col: _unique(_with_null(pl.Series(col, keyset, dtype=schema.get(col))), "keys")
@@ -261,7 +272,7 @@ def make_contingency_table(
 
     # A cast from ns to us can silently move a public key onto another group.
     # Compare only the supplied labels, before any appended null cell.
-    for col, values in (keys or {}).items():
+    for col, values in keys.items():
         labels = keys_pl[col]
         if isinstance(labels.dtype, pl.Datetime):
             original = pl.Series(col, values)

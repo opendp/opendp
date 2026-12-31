@@ -449,6 +449,41 @@ def test_public_timestamp_precision(as_numpy, first_ns):
         assert result.keys["t"].to_physical().to_list() == [1, None, 2]
 
 
+@pytest.mark.parametrize("unit", ["ns", "us"])
+@pytest.mark.parametrize("zone", [None, "America/New_York"])
+def test_public_timestamp_list(unit, zone):
+    pytest.importorskip("mbi")
+    pd = pytest.importorskip("pandas")
+    import polars as pl
+
+    # A list of Timestamp scalars can be read as Python datetimes, rounding
+    # the first public key onto the adjacent group at 1000 ns.
+    times = pl.Series("t", [1000, 1001, -1001] * 100, dtype=pl.Datetime("ns", zone))
+    context = dp.Context.compositor(
+        data=times.cast(pl.Datetime(unit, zone)).to_frame().lazy(),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    labels = [
+        pd.Timestamp(1001, unit="ns", tz=zone),
+        None,
+        pd.Timestamp(-1001, unit="ns", tz=zone),
+    ]
+
+    def make():
+        return context.query(epsilon=1.0).contingency_table(
+            keys={"t": labels}, algorithm=Fixed(queries=[Count(("t",))])
+        )
+
+    if unit == "us":
+        with pytest.raises(ValueError, match="timestamp precision"):
+            make()
+    else:
+        result = make().release()
+        assert result.keys["t"].dtype == times.dtype
+        assert result.keys["t"].to_physical().to_list() == [1001, None, -1001]
+
+
 @pytest.mark.parametrize("public", [False, True])
 @pytest.mark.parametrize("zone", [None, "America/New_York"])
 def test_oneway_keeps_distinct_timestamps(monkeypatch, public, zone):
