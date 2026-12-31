@@ -772,15 +772,25 @@ def test_integer_keys_before_cast(container, key):
         assert make().release().keys["code"].to_list() == expected
 
 
-def test_masked_integer_keys():
+@pytest.mark.parametrize(
+    "values, dtype",
+    [
+        ([1, 2, 3], "Int64"),
+        ([1.5, 2.5, 3.5], "Float64"),
+        # Just above the midpoint between adjacent Float32 values.
+        ([2**54 + 2**30 + 1, 9, 1], "Float32"),
+    ],
+)
+def test_masked_numeric_keys(values, dtype):
     pytest.importorskip("mbi")
     import numpy as np  # type: ignore[import-not-found]
     import polars as pl  # type: ignore[import-not-found]
 
     # The masked value must not become a public category, even if it occurs in the data.
-    keys = np.ma.array([1, 2, 3], mask=[False, True, False])
+    keys = np.ma.array(values, mask=[False, True, False])
+    codes = pl.Series("code", keys.data, dtype=getattr(pl, dtype))
     ctx = dp.Context.compositor(
-        data=pl.LazyFrame({"code": [1, 2, 3] * 100}),
+        data=codes.to_frame().lazy(),
         privacy_unit=dp.unit_of(contributions=1),
         privacy_loss=dp.loss_of(epsilon=1.0),
     )
@@ -791,17 +801,18 @@ def test_masked_integer_keys():
         )
         .release()
     )
-    assert table.keys["code"].to_list() == [1, None, 3]
+    assert table.keys["code"].to_list() == [codes[0], None, codes[2]]
 
 
-def test_masked_integer_cuts():
+@pytest.mark.parametrize("dtype", ["i32", "f32", "f64"])
+def test_masked_numeric_cuts(dtype):
     pytest.importorskip("mbi")
     import numpy as np  # type: ignore[import-not-found]
 
     cuts = np.ma.array([1, 2, 3], mask=[False, True, False])
     with pytest.raises(ValueError, match="cuts must not contain null values"):
         dp.mbi.make_contingency_table(
-            dp.lazyframe_domain([dp.series_domain("A", dp.atom_domain(T="i32"))]),
+            dp.lazyframe_domain([dp.series_domain("A", dp.atom_domain(T=dtype))]),
             dp.frame_distance(dp.symmetric_distance()),
             dp.max_divergence(),
             d_in=[dp.polars.Bound(per_group=1)],

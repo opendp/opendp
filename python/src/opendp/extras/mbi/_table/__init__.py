@@ -475,6 +475,11 @@ def _key_series(name, values, dtype, kind):
     import numpy as np
     import polars as pl
 
+    if isinstance(values, np.ma.MaskedArray) and dtype is not None and dtype.is_float():
+        # Cast the array directly to avoid rounding through Python floats.
+        series = pl.Series(name, values.filled(0), dtype=dtype)
+        return series.set(pl.Series(np.ma.getmaskarray(values)), None)
+
     if dtype is not None and dtype.is_integer():
         # Casting arrays to integers can silently change a key or bin edge.
         # Check each original value before converting a mixed sequence.
