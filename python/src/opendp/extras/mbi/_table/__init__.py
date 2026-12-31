@@ -250,6 +250,7 @@ def make_contingency_table(
         assert_features("honest-but-curious")
 
     import_optional_dependency("mbi")
+    import numpy as np
     import polars as pl
     import mbi
 
@@ -273,6 +274,16 @@ def make_contingency_table(
     if casts:
         plan = plan.with_columns(casts)
         schema = plan.collect_schema()
+
+    # Polars reads the data under a NumPy mask. Keep missing labels in
+    # their public positions before adding or checking the null cell.
+    if keys:
+        keys = dict(keys)
+        for col, values in keys.items():
+            if schema.get(col) == pl.String and isinstance(values, np.ma.MaskedArray):
+                fill = "" if values.dtype.kind in "OSTU" else 0
+                labels = pl.Series(col, values.filled(fill), dtype=pl.String)
+                keys[col] = labels.set(pl.Series(np.ma.getmaskarray(values)), None)
 
     keys_pl: dict[str, pl.Series] = {
         col: _unique(_with_null(pl.Series(col, keyset, dtype=schema.get(col))), "keys")

@@ -194,13 +194,21 @@ def test_contingency_table_cut_enum_indexing(oneway, with_null):
 
 
 @pytest.mark.parametrize("oneway", ["unkeyed", "all"])
-def test_contingency_table_categorical_keys(oneway):
+@pytest.mark.parametrize("masked", [False, True])
+def test_contingency_table_categorical_keys(oneway, masked):
     pytest.importorskip("mbi")
+    import numpy as np
     import polars as pl
 
     # The public order differs from the input order. Unlisted labels and
     # missing values share the null cell.
     region = pl.Series("region", ["west", "other", "east", None], dtype=pl.Categorical)
+    if masked:
+        labels = np.ma.array(["east", "other", "west"], mask=[False, True, False])
+        expected = ["east", None, "west"]
+    else:
+        labels = ["east", "west"]
+        expected = ["east", "west", None]
     context = dp.Context.compositor(
         data=region.to_frame().lazy(),
         privacy_unit=dp.unit_of(contributions=1),
@@ -209,13 +217,13 @@ def test_contingency_table_categorical_keys(oneway):
     table = (
         context.query(epsilon=1.0)
         .contingency_table(
-            keys={"region": ["east", "west"]},
+            keys={"region": labels},
             algorithm=Fixed(queries=[Count(("region",))], oneway=oneway),
         )
         .release()
     )
 
-    assert table.keys["region"].to_list() == ["east", "west", None]
+    assert table.keys["region"].to_list() == expected
     assert table.schema == {"region": pl.String}
     assert table.project(["region"]).shape == (3,)
 
