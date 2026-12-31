@@ -12,6 +12,7 @@ We suggest importing under the conventional name ``dp``:
 """
 
 import logging
+from math import copysign
 from numbers import Integral
 from typing import (
     Any,
@@ -1333,22 +1334,28 @@ def _translate_measure_distance(
         )
         return make_laplace(*space, scale).map(constant)
 
-    if from_to == (
-        "Approximate<MaxDivergence>",
-        "ZeroConcentratedDivergence",
-    ):
-
+    def _calibrate_rho(loss):
         def _caster(measurement):
-            return make_fix_delta(make_zCDP_to_approxDP(measurement), delta=d_from[1])
+            return make_fix_delta(make_zCDP_to_approxDP(measurement), delta=loss[1])
 
         space = atom_domain(T=int), absolute_distance(T=float)
         scale = binary_search_param(
             lambda scale: _caster(make_gaussian(*space, scale)),
             d_in=constant,
-            d_out=d_from,
+            d_out=loss,
             T=float,
         )
         return make_gaussian(*space, scale).map(constant)
+
+    if from_to == (
+        "Approximate<MaxDivergence>",
+        "ZeroConcentratedDivergence",
+    ):
+        # No finite Gaussian scale gives (0, 0). Keep negative zero on the
+        # validation path, and still search when delta is positive.
+        if d_from == (0.0, 0.0) and all(copysign(1.0, d) > 0 for d in d_from):
+            return 0.0
+        return _calibrate_rho(d_from)
 
     if from_to == (
         "Approximate<MaxDivergence>",
@@ -1359,9 +1366,7 @@ def _translate_measure_distance(
             raise ValueError(f"alpha ({alpha}) must be in [0, 1)")  # pragma: no cover
         delta_zCDP, delta_inf = delta * (1 - alpha), delta * alpha
 
-        rho = _translate_measure_distance(
-            (epsilon, delta_zCDP), from_measure, zero_concentrated_divergence()
-        )
+        rho = _calibrate_rho((epsilon, delta_zCDP))
         return rho, delta_inf  # type: ignore[return-value]
 
     raise ValueError(

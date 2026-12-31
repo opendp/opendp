@@ -225,6 +225,47 @@ def test_zero_rho_child_in_pure_dp():
     assert child.remaining_privacy_loss() == [0.0, 0.0]
 
 
+@pytest.mark.parametrize("inherited", [False, True])
+def test_zero_approx_dp_child_in_zcdp(inherited):
+    context = dp.Context.compositor(
+        data=[1, 2],
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=(
+            dp.loss_of(epsilon=0.0, delta=0.0)
+            if inherited
+            else dp.loss_of(epsilon=1.0, delta=1e-6)
+        ),
+        split_evenly_over=1,
+    )
+    query = context.query()
+    assert isinstance(query, dp.Query)
+    child = query.compositor(
+        split_evenly_over=2,
+        output_measure=dp.zero_concentrated_divergence(),
+        d_out=None if inherited else (0.0, 0.0),
+    ).release()
+
+    assert child.accountant.map(child.d_in) == 0.0
+    with pytest.raises(ValueError, match="exceeds the requested privacy budget"):
+        child.query().count().gaussian(10.0).release()
+    assert child.remaining_privacy_loss() == [0.0, 0.0]
+
+
+def test_zero_epsilon_with_positive_delta_in_zcdp():
+    context = dp.Context.compositor(
+        data=[1, 2],
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=0.0, delta=1e-6),
+        split_evenly_over=1,
+    )
+    query = context.query()
+    assert isinstance(query, dp.Query)
+    child = query.compositor(
+        split_evenly_over=1, output_measure=dp.zero_concentrated_divergence()
+    ).release()
+    assert child.accountant.map(child.d_in) > 0.0
+
+
 def test_split_zero_budget_in_child_context():
     context = dp.Context.compositor(
         data=[1, 2],
