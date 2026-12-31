@@ -572,8 +572,12 @@ fn generate_data_converter(func: &Function, typemap: &HashMap<String, String>) -
                     if origin == "Vec"
                         && matches!(args.as_slice(), [TypeRecipe::Name(ty)] if ty == "SeriesDomain") =>
                 {
-                    // Series domains are immutable. Only the list needs a copy.
-                    format!("if isinstance({name}, list):\n    {name} = list({name})\n")
+                    // Materialize views and iterators before conversion consumes them.
+                    // Tuples already have a stable JSON representation.
+                    format!(
+                        "from collections.abc import Iterable\n\
+                         if isinstance({name}, Iterable) and not isinstance({name}, tuple):\n    {name} = list({name})\n"
+                    )
                 }
                 _ => String::new(),
             };

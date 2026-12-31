@@ -137,6 +137,21 @@ def test_margin_numpy_limit(field):
 
 
 @pytest.mark.parametrize("kind", ["frame", "expression"])
+@pytest.mark.parametrize("one_shot", [False, True])
+def test_grouped_domain_from_schema(kind, one_shot):
+    schema = {c: lf_domain.get_series_domain(c) for c in lf_domain.columns}
+    columns = iter(schema.values()) if one_shot else schema.values()
+    margin = Margin(by=["A"], invariant="keys")
+    if kind == "expression":
+        domain = dp.wild_expr_domain(columns, margin)
+    else:
+        domain = dp.with_margin(dp.lazyframe_domain(columns), margin)
+
+    schema.clear()
+    assert dp.deserialize(dp.serialize(domain)) == domain
+
+
+@pytest.mark.parametrize("kind", ["frame", "expression"])
 @pytest.mark.parametrize("change", ["grouping", "invariant", "key_type"])
 def test_margin_snapshot(kind, change):
     columns = [lf_domain.get_series_domain(c) for c in lf_domain.columns]
