@@ -256,7 +256,14 @@ def make_contingency_table(
     schema = plan.collect_schema()
     keys = dict(keys or {})
     for col, values in keys.items():
-        if not isinstance(schema.get(col), pl.Datetime):
+        dtype = schema.get(col)
+        masked_days = (
+            dtype == pl.Date
+            and isinstance(values, np.ma.MaskedArray)
+            and values.ndim == 1
+            and values.dtype == np.dtype("datetime64[D]")
+        )
+        if not isinstance(dtype, pl.Datetime) and not masked_days:
             continue
         if isinstance(values, np.ndarray) and values.dtype.kind == "M":
             # Polars ignores NumPy masks. Resolve missing timestamps in the

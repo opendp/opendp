@@ -457,6 +457,8 @@ def test_public_timestamp_precision(as_numpy, first_ns):
         ("ns", "us", [1000, 1000, 2000], [1, None, 2]),
         ("us", "ns", [1, 2, 3], [1000, None, 3000]),
         ("us", "ns", [1, None, 3], [1000, None, 3000]),
+        ("D", "D", [1, 2, 3], [1, None, 3]),
+        ("D", "D", [1, 1, 3], [1, None, 3]),
     ],
 )
 def test_numpy_missing_timestamp_keys(source, target, ticks, expected):
@@ -468,9 +470,9 @@ def test_numpy_missing_timestamp_keys(source, target, ticks, expected):
     if ticks[1] is not None:
         # The hidden value must not become a public key or fail validation.
         labels = np.ma.array(labels, mask=[False, True, False])
-    times = pl.Series("t", ticks * 100, dtype=pl.Datetime(source)).cast(
-        pl.Datetime(target)
-    )
+    source_dtype = pl.Date if source == "D" else pl.Datetime(source)
+    target_dtype = pl.Date if target == "D" else pl.Datetime(target)
+    times = pl.Series("t", ticks * 100, dtype=source_dtype).cast(target_dtype)
     context = dp.Context.compositor(
         data=times.to_frame().lazy(),
         privacy_unit=dp.unit_of(contributions=1),
