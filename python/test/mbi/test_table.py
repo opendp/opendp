@@ -228,6 +228,38 @@ def test_contingency_table_categorical_keys(oneway, masked):
     assert table.project(["region"]).shape == (3,)
 
 
+@pytest.mark.parametrize("oneway", ["unkeyed", "all"])
+@pytest.mark.parametrize(
+    "labels, expected",
+    [([True, False], [True, None]), ([True, True, False], [True, None, False])],
+)
+def test_contingency_table_masked_boolean_keys(oneway, labels, expected):
+    pytest.importorskip("mbi")
+    import numpy as np
+    import polars as pl
+
+    # The second label is missing, even when its backing value repeats the first.
+    keys = np.ma.array(labels)
+    keys[1] = np.ma.masked
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"flag": [True, False, None]}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    table = (
+        context.query(epsilon=1.0)
+        .contingency_table(
+            keys={"flag": keys},
+            algorithm=Fixed(queries=[Count(("flag",))], oneway=oneway),
+        )
+        .release()
+    )
+
+    assert table.keys["flag"].to_list() == expected
+    assert table.schema == {"flag": pl.Boolean}
+    assert table.project(["flag"]).shape == (len(expected),)
+
+
 def test_contingency_table_categorical_requires_keys_per_column():
     pytest.importorskip("mbi")
     import polars as pl

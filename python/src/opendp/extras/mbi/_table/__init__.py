@@ -280,9 +280,14 @@ def make_contingency_table(
     if keys:
         keys = dict(keys)
         for col, values in keys.items():
-            if schema.get(col) == pl.String and isinstance(values, np.ma.MaskedArray):
+            if not isinstance(values, np.ma.MaskedArray):
+                continue
+            dtype = schema.get(col)
+            if dtype == pl.String or (
+                dtype == pl.Boolean and values.dtype.kind == "b" and values.ndim == 1
+            ):
                 fill = "" if values.dtype.kind in "OSTU" else 0
-                labels = pl.Series(col, values.filled(fill), dtype=pl.String)
+                labels = pl.Series(col, values.filled(fill), dtype=dtype)
                 keys[col] = labels.set(pl.Series(np.ma.getmaskarray(values)), None)
 
     keys_pl: dict[str, pl.Series] = {
