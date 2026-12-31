@@ -73,9 +73,10 @@ def test_serializable_equal(dp_obj):
 @pytest.mark.parametrize(
     "dtype, bounds",
     [
-        ("int64", (0, 99)),
-        ("uint64", (2**63 + 1, 2**63 + 9)),
-        ("float32", (0.0, 0.3)),
+        # Numeric tuple types supported by the Rust debug build.
+        ("int32", (0, 99)),
+        ("uint32", (2**31 + 1, 2**31 + 9)),
+        ("float64", (0.0, 0.3)),
     ],
 )
 def test_numpy_atom_bounds_in_option_domain(dtype, bounds):
@@ -90,6 +91,17 @@ def test_numpy_atom_bounds_in_option_domain(dtype, bounds):
     assert restored.element_domain.type == atom.type
     assert restored.element_domain.bounds == tuple(v.item() for v in limits)
     assert atom.__opendp_dict__["__kwargs__"]["bounds"] is limits
+
+
+def test_numpy_atom_bounds_precision():
+    # Check scalar conversion separately for types omitted from debug builds.
+    np = pytest.importorskip("numpy")
+    from opendp.mod import _atom_domain_kwargs
+
+    for dtype, values in [(np.uint64, (2**63 + 1, 2**63 + 9)), (np.float32, (0, 0.3))]:
+        bounds = tuple(np.array(values, dtype=dtype))
+        encoded = _atom_domain_kwargs({"bounds": bounds})
+        assert json.loads(json.dumps(encoded["bounds"])) == [v.item() for v in bounds]
 
 
 def test_numpy_atom_nan_flag():
