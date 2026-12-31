@@ -12,6 +12,37 @@ use polars::prelude::*;
 use super::*;
 
 #[test]
+fn test_group_by_only_invariant_keys() -> Fallible<()> {
+    let domain = LazyFrameDomain::new(vec![
+        SeriesDomain::new("A", AtomDomain::<i32>::default()),
+        SeriesDomain::new("B", AtomDomain::<i32>::default()),
+    ])?
+    .with_margin(Margin::by(["A"]).with_invariant_keys())?
+    .with_margin(Margin::by(["B"]).with_invariant_keys())?;
+    let lf = df!("A" => [1, 1, 2], "B" => [1, 2, 1])?.lazy();
+
+    let make = |keys: Vec<Expr>| {
+        make_private_lazyframe(
+            domain.clone(),
+            SymmetricDistance,
+            Approximate(MaxDivergence),
+            lf.clone().group_by(keys).agg([]),
+            None,
+            None,
+        )
+    };
+
+    // Invariance of each column alone does not imply invariance of their pairs.
+    for keys in [vec![col("A"), col("B")], vec![]] {
+        let err = make(keys).map(|_| ()).unwrap_err();
+        assert_eq!(err.variant, MakeMeasurement);
+    }
+    let measurement = make(vec![col("A")])?;
+    assert_eq!(measurement.map(&1)?, (0., 0.));
+    Ok(())
+}
+
+#[test]
 fn test_reject_float_grouping_keys() -> Fallible<()> {
     macro_rules! check {
         ($ty:ty, $values:expr) => {{

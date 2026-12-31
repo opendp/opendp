@@ -27,8 +27,11 @@ def make_private_group_by(
             L0PInfDistance(middle_metric[0]),
         )
 
-        if t_group_by.output_domain.column.dtype() == DataType.Categorical:
-            raise "Categorical grouping keys have data-dependent encodings. Cast to String or Enum first."
+        dtype = t_group_by.output_domain.column.dtype()
+        if contains_float(dtype):
+            raise "Floating-point grouping keys are not supported."
+        if contains_categorical(dtype):
+            raise "Categorical grouping keys have data-dependent encodings."
 
         group_by_keys.append(t_group_by.invoke(stable_input).expr)
 
@@ -55,15 +58,20 @@ def make_private_group_by(
         )
         for expr in aggs
     ]
-    m_aggs = make_composition(m_expr_aggs)
-
-    f_comp = m_aggs.function
-    f_privacy_map = m_aggs.privacy_map
+    if not m_expr_aggs:  # |\label{line:keys-alone}|
+        if not group_by_keys or margin.invariant is None or key_sanitizer is not None:
+            raise "Grouping without aggregates requires invariant keys and no key filter or join."
+        f_comp = Function.new(lambda _: [])
+        f_privacy_map = PrivacyMap.new_fallible(lambda _: output_measure.compose([]))
+    else:
+        m_aggs = make_composition(m_expr_aggs)
+        f_comp = m_aggs.function
+        f_privacy_map = m_aggs.privacy_map
 
     # 3: prepare for release of `keys` |\label{line:prep-release-keys}|
-    dp_exprs, null_exprs = zip(
-        *((plan.expr, plan.fill) for plan in m_aggs.invoke(input))
-    )
+    plans = f_comp.eval(input)
+    dp_exprs = [plan.expr for plan in plans]
+    null_exprs = [plan.fill for plan in plans]
 
     # 3.2: reconcile information about the threshold |\label{line:reconcile-threshold}|
     if margin.invariant is not None or is_join:  # |\label{line:no-thresholding}|
