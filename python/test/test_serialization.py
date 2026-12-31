@@ -1,5 +1,6 @@
 import json
 import re
+import sys
 
 from opendp.extras.polars import Margin
 import pytest
@@ -67,6 +68,49 @@ def test_serializable_equal(dp_obj):
     # (We should remember that if the first serialization
     #  dropped some detail, this test wouldn't catch it.)
     assert serialized == dp.serialize(deserialized)
+
+
+@pytest.mark.parametrize(
+    "dtype, bounds",
+    [
+        ("int64", (0, 99)),
+        ("uint64", (2**63 + 1, 2**63 + 9)),
+        ("float32", (0.0, 0.3)),
+    ],
+)
+def test_numpy_atom_bounds_in_option_domain(dtype, bounds):
+    np = pytest.importorskip("numpy")
+    limits = tuple(np.array(bounds, dtype=dtype))
+    atom = dp.atom_domain(bounds=limits)
+    domain = dp.option_domain(atom)
+
+    restored = dp.deserialize(dp.serialize(domain))
+
+    assert restored == domain
+    assert restored.element_domain.type == atom.type
+    assert restored.element_domain.bounds == tuple(v.item() for v in limits)
+    assert atom.__opendp_dict__["__kwargs__"]["bounds"] is limits
+
+
+def test_numpy_atom_nan_flag():
+    np = pytest.importorskip("numpy")
+    domain = dp.option_domain(dp.atom_domain(T=dp.f64, nan=np.bool_(False)))
+    assert dp.deserialize(dp.serialize(domain)) == domain
+
+
+def test_numpy_atom_fallback(monkeypatch):
+    domain = dp.option_domain(dp.atom_domain(bounds=(0, 99)))
+    saved = dp.serialize(domain)
+    monkeypatch.setitem(sys.modules, "numpy", None)
+
+    assert dp.serialize(domain) == saved
+    assert dp.deserialize(saved) == domain
+
+
+def test_numpy_atom_bounds_do_not_enable_standalone_scalars():
+    np = pytest.importorskip("numpy")
+    with pytest.raises(Exception, match="OpenDP JSON Encoder does not handle"):
+        dp.serialize(np.int64(99))
 
 
 def test_nested_runtime_type():

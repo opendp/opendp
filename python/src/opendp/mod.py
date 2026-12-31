@@ -1851,6 +1851,24 @@ def _b64_str_to_bytes(b64_str):
     return BytesIO(serialized_polars)
 
 
+def _atom_domain_kwargs(kwargs):
+    # T already records the inferred numeric type. Encode just the scalar
+    # values without changing the domain's original constructor arguments.
+    np = import_optional_dependency("numpy", raise_error=False)
+    if np is None:
+        return kwargs
+
+    kwargs = kwargs.copy()
+    bounds = kwargs.get("bounds")
+    if isinstance(bounds, tuple):
+        kwargs["bounds"] = tuple(
+            v.item() if isinstance(v, (np.integer, np.floating)) else v for v in bounds
+        )
+    if isinstance(kwargs.get("nan"), np.bool_):
+        kwargs["nan"] = kwargs["nan"].item()
+    return kwargs
+
+
 def _is_enum_domain(spec):
     return (
         spec.get(_MODULE_FLAG) == "domains"
@@ -1896,7 +1914,9 @@ class _Encoder(json.JSONEncoder):
         # OpenDP specific:
         if hasattr(obj, "__opendp_dict__"):
             spec = {**obj.__opendp_dict__, "__version__": __version__}
-            if _is_enum_domain(spec):
+            if isinstance(obj, AtomDomain):
+                spec[_KWARGS_FLAG] = _atom_domain_kwargs(spec[_KWARGS_FLAG])
+            elif _is_enum_domain(spec):
                 from opendp.domains import enum_domain
 
                 # Only encode declared categories, never arbitrary Series.
