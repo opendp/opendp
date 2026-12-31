@@ -78,6 +78,34 @@ def test_invariant_keys_no_aggs():
     assert result.to_dict(as_series=False) == {"alpha": ["a", "b"]}
 
 
+def test_keys_only_plan_uses_receiving_context():
+    data = pl.LazyFrame({"year": [2022, 2022, 2023], "quarter": [1, 1, 2]})
+    keys = ["year", "quarter"]
+
+    def query(frame, margins):
+        context = dp.Context.compositor(
+            data=frame,
+            privacy_unit=dp.unit_of(contributions=1),
+            privacy_loss=dp.loss_of(epsilon=0.0),
+            margins=margins,
+        )
+        return context.query(epsilon=0.0)
+
+    joint = [Margin(by=keys, invariant="keys")]
+    client = query(seed(data.collect_schema()), joint)
+    plan = client.group_by(*keys).agg().polars_plan.serialize()
+
+    result = query(data, joint).deserialize(plan).release().collect()
+    assert result.columns == keys
+    assert result.sort(keys).rows() == [(2022, 1), (2023, 2)]
+
+    # The receiver may know both sets of labels without knowing their pairs.
+    separate = [Margin(by=[key], invariant="keys") for key in keys]
+    restored = query(data, separate).deserialize(plan)
+    with pytest.raises(dp.OpenDPException, match="requires invariant keys"):
+        restored.release()
+
+
 def test_domains():
     example_lf(margin=["B"])
     example_lf(margin=["B"], invariant="keys", max_length=50)
