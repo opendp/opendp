@@ -1100,8 +1100,10 @@ impl ProductOrd for AnyObject {
     }
 }
 
-impl Clone for AnyObject {
-    fn clone(&self) -> Self {
+impl AnyObject {
+    /// Clone this object without panicking when its runtime type is unsupported
+    /// or disagrees with its declared `Type`.
+    pub(crate) fn try_clone(&self) -> Fallible<Self> {
         fn clone_plain<T: 'static + Clone>(obj: &AnyObject) -> Fallible<AnyObject> {
             Ok(AnyObject::new(obj.downcast_ref::<T>()?.clone()))
         }
@@ -1121,7 +1123,7 @@ impl Clone for AnyObject {
             Ok(AnyObject::new(obj.downcast_ref::<Vec<T>>()?.clone()))
         }
 
-        match &self.type_.contents {
+        let res = match &self.type_.contents {
             TypeContents::PLAIN(_) => {
                 #[cfg(feature = "polars")]
                 if let Ok(clone) = dispatch!(
@@ -1129,7 +1131,7 @@ impl Clone for AnyObject {
                     [(self.type_, [LazyFrame, DataFrame, Series, Bound, Bounds])],
                     (self)
                 ) {
-                    return clone;
+                    return Ok(clone);
                 }
 
                 dispatch!(
@@ -1162,48 +1164,47 @@ impl Clone for AnyObject {
             }
             TypeContents::TUPLE(type_ids) => {
                 if type_ids.len() != 2 {
-                    unimplemented!("AnyObject Clone: unrecognized tuple length")
+                    return fallible!(FailedCast, "Clone is not implemented for {:?}", self.type_);
                 }
 
                 if type_ids == &vec![TypeId::of::<f64>(), TypeId::of::<ExtrinsicObject>()] {
-                    return clone_tuple2::<f64, ExtrinsicObject>(self).unwrap();
+                    return clone_tuple2::<f64, ExtrinsicObject>(self);
                 }
 
                 dispatch!(clone_tuple2, [
-                    (Type::of_id(&type_ids[0]).unwrap(), @primitives),
-                    (Type::of_id(&type_ids[1]).unwrap(), @primitives)
+                    (Type::of_id(&type_ids[0])?, @primitives),
+                    (Type::of_id(&type_ids[1])?, @primitives)
                 ], (self))
             }
-            TypeContents::ARRAY { .. } => {
-                unimplemented!("AnyObject Clone: attempted to clone array")
+            TypeContents::ARRAY { .. } | TypeContents::SLICE(_) => {
+                return fallible!(FailedCast, "Clone is not implemented for {:?}", self.type_);
             }
-            TypeContents::SLICE(_) => unimplemented!("AnyObject Clone: attempted to clone slice"),
             TypeContents::GENERIC { name, args } => {
                 if *name == "HashMap" {
                     if args.len() != 2 {
-                        panic!("HashMaps should have 2 type arguments");
+                        return fallible!(FailedCast, "HashMaps should have 2 type arguments");
                     }
-                    let K = Type::of_id(&args[0]).unwrap();
-                    let V = Type::of_id(&args[1]).unwrap();
+                    let K = Type::of_id(&args[0])?;
+                    let V = Type::of_id(&args[1])?;
                     if matches!(V.contents, TypeContents::PLAIN("ExtrinsicObject")) {
                         dispatch!(clone_hashmap, [(K, @hashable), (V, [ExtrinsicObject])], (self))
                     } else {
                         dispatch!(clone_hashmap, [(K, @hashable), (V, @primitives)], (self))
                     }
                 } else {
-                    unimplemented!("unrecognized generic {:?}", name)
+                    return fallible!(FailedCast, "Clone is not implemented for {:?}", self.type_);
                 }
             }
             TypeContents::VEC(type_id) => {
                 #[cfg(feature = "polars")]
                 if let Ok(clone) = dispatch!(clone_plain, [(self.type_, [Bound])], (self)) {
-                    return clone;
+                    return Ok(clone);
                 }
 
                 dispatch!(
                     clone_vec,
                     [(
-                        Type::of_id(type_id).unwrap(),
+                        Type::of_id(type_id)?,
                         [
                             u8,
                             u16,
@@ -1226,8 +1227,36 @@ impl Clone for AnyObject {
                     (self)
                 )
             }
+        };
+
+        res.map_err(|err| {
+            err!(
+                FailedCast,
+                "Clone is not implemented for {:?}: {}",
+                self.type_,
+                err
+            )
+        })
+    }
+
+    /// Validate that this object declares `expected` before cloning it fallibly.
+    pub(crate) fn try_clone_as(&self, expected: &Type) -> Fallible<Self> {
+        if &self.type_ != expected {
+            return fallible!(
+                FailedCast,
+                "Expected data of type {}. Got {}",
+                expected.to_string(),
+                self.type_.to_string()
+            );
         }
-        .expect(&format!("Clone is not implemented for {:?}", self.type_))
+        self.try_clone()
+    }
+}
+
+impl Clone for AnyObject {
+    fn clone(&self) -> Self {
+        self.try_clone()
+            .unwrap_or_else(|_| panic!("Clone is not implemented for {:?}", self.type_))
     }
 }
 

@@ -136,7 +136,9 @@ pub extern "C" fn opendp_core__odometer_queryable_invoke(
     query: *const AnyObject,
 ) -> FfiResult<*mut AnyObject> {
     let queryable = try_!(try_as_mut_ref!(queryable).downcast_mut::<AnyOdometerQueryable>());
-    let query = AnyOdometerQuery::Invoke(try_as_ref!(query).clone());
+    let query = try_as_ref!(query);
+    let expected_type: Type = try_!(queryable.eval_internal(&QueryOdometerInvokeType));
+    let query = AnyOdometerQuery::Invoke(try_!(query.try_clone_as(&expected_type)));
 
     let answer = try_!(queryable.eval(&query));
     if let AnyOdometerAnswer::Invoke(answer) = answer {
@@ -202,7 +204,9 @@ pub extern "C" fn opendp_core__odometer_queryable_privacy_loss(
     d_in: *const AnyObject,
 ) -> FfiResult<*mut AnyObject> {
     let queryable = try_!(try_as_mut_ref!(queryable).downcast_mut::<AnyOdometerQueryable>());
-    let d_in = try_as_ref!(d_in).clone();
+    let d_in = try_as_ref!(d_in);
+    let expected_type: Type = try_!(queryable.eval_internal(&QueryOdometerMapType));
+    let d_in = try_!(d_in.try_clone_as(&expected_type));
     queryable.privacy_loss(d_in).into()
 }
 
@@ -267,6 +271,99 @@ mod tests {
         let res = Fallible::from(opendp_core__odometer_invoke(odometer, arg));
 
         assert_eq!(res.err().unwrap().variant, ErrorVariant::FailedCast);
+        Ok(())
+    }
+
+    fn make_test_erased_any_odometer() -> Fallible<AnyOdometer> {
+        use crate::{ffi::any::AnyMeasurement, metrics::DiscreteDistance};
+
+        let odometer =
+            Odometer::<AnyDomain, AnyMetric, AnyMeasure, AnyMeasurement, AnyObject>::new(
+                AnyDomain::new(AtomDomain::<bool>::default()),
+                AnyMetric::new(DiscreteDistance),
+                AnyMeasure::new(MaxDivergence),
+                Function::new_fallible(|arg: &AnyObject| {
+                    let data = arg.downcast_ref::<bool>()?.clone();
+                    Queryable::new_external(
+                        move |query: &OdometerQuery<AnyMeasurement, AnyObject>| {
+                            Ok(match query {
+                                OdometerQuery::Invoke(meas) => {
+                                    let res = meas.invoke(&AnyObject::new(data))?;
+                                    OdometerAnswer::Invoke(res)
+                                }
+                                OdometerQuery::PrivacyLoss(d_in) => {
+                                    let _ = d_in.downcast_ref::<u32>()?;
+                                    OdometerAnswer::PrivacyLoss(AnyObject::new(0.0_f64))
+                                }
+                            })
+                        },
+                    )
+                }),
+            )?;
+        Ok(AnyOdometer::from(odometer))
+    }
+
+    fn make_test_any_measurement() -> Fallible<crate::ffi::any::AnyMeasurement> {
+        use crate::{
+            core::{Measurement, PrivacyMap},
+            metrics::DiscreteDistance,
+        };
+
+        let meas = Measurement::new(
+            AtomDomain::<bool>::default(),
+            DiscreteDistance,
+            MaxDivergence,
+            Function::new(|arg: &bool| *arg),
+            PrivacyMap::new(|d_in: &u32| *d_in as f64),
+        )?;
+        Ok(meas.into_any())
+    }
+
+    #[test]
+    fn test_odometer_queryable_invoke_validates_before_clone() -> Fallible<()> {
+        use crate::ffi::any::AnyMeasurement;
+
+        let odometer = make_test_erased_any_odometer()?;
+        let mut queryable = AnyObject::new(odometer.invoke(&AnyObject::new(true))?);
+
+        let invalid_queries = [
+            AnyObject::new(()),
+            AnyObject::new(1_i32),
+            AnyObject::new_type((), Type::of::<AnyMeasurement>()),
+        ];
+        for query in &invalid_queries {
+            let res: Fallible<AnyObject> =
+                opendp_core__odometer_queryable_invoke(&mut queryable, query).into();
+            assert_eq!(res.err().unwrap().variant, ErrorVariant::FailedCast);
+        }
+
+        let valid_query = AnyObject::new(make_test_any_measurement()?);
+        let res: Fallible<AnyObject> =
+            opendp_core__odometer_queryable_invoke(&mut queryable, &valid_query).into();
+        assert_eq!(res?.downcast::<bool>()?, true);
+        Ok(())
+    }
+
+    #[test]
+    fn test_odometer_queryable_privacy_loss_validates_before_clone() -> Fallible<()> {
+        let odometer = make_test_erased_any_odometer()?;
+        let mut queryable = AnyObject::new(odometer.invoke(&AnyObject::new(true))?);
+
+        let invalid_d_ins = [
+            AnyObject::new(()),
+            AnyObject::new(1_i32),
+            AnyObject::new_type((), Type::of::<u32>()),
+        ];
+        for d_in in &invalid_d_ins {
+            let res: Fallible<AnyObject> =
+                opendp_core__odometer_queryable_privacy_loss(&mut queryable, d_in).into();
+            assert_eq!(res.err().unwrap().variant, ErrorVariant::FailedCast);
+        }
+
+        let valid_d_in = AnyObject::new(1_u32);
+        let res: Fallible<AnyObject> =
+            opendp_core__odometer_queryable_privacy_loss(&mut queryable, &valid_d_in).into();
+        assert_eq!(res?.downcast::<f64>()?, 0.0_f64);
         Ok(())
     }
 }
