@@ -259,6 +259,28 @@ def test_contingency_table_masked_enum_keys(oneway, labels):
     assert table.project(["region"]).shape == (3,)
 
 
+def test_contingency_table_integer_keys_keep_dtype():
+    pytest.importorskip("mbi")
+    import numpy as np
+    import polars as pl
+
+    # On an integer column these are literal IDs, not Enum codes.
+    keys = np.ma.array([1, 0], dtype=np.int32)
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"id": [0, 1, None]}, schema={"id": pl.Int32}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    table = (
+        context.query(epsilon=1.0)
+        .contingency_table(keys={"id": keys}, algorithm=Fixed(queries=[Count(("id",))]))
+        .release()
+    )
+
+    assert table.keys["id"].to_list() == [1, 0, None]
+    assert table.schema == {"id": pl.Int32}
+
+
 @pytest.mark.parametrize("oneway", ["unkeyed", "all"])
 @pytest.mark.parametrize(
     "labels, expected",
