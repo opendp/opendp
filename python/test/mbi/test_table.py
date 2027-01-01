@@ -459,6 +459,10 @@ def test_public_timestamp_precision(as_numpy, first_ns):
         ("us", "ns", [1, None, 3], [1000, None, 3000]),
         ("D", "D", [1, 2, 3], [1, None, 3]),
         ("D", "D", [1, 1, 3], [1, None, 3]),
+        # A public calendar may store timestamps even when the data uses dates.
+        ("ms", "D", [-1, None, 0], [-1, None, 0]),
+        ("us", "D", [-1, -1, 0], [-1, None, 0]),
+        ("ns", "D", [-1, 0, 86_400_000_000_000], [-1, None, 1]),
     ],
 )
 def test_numpy_missing_timestamp_keys(source, target, ticks, expected):
