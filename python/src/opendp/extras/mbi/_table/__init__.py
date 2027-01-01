@@ -2,7 +2,7 @@
 
 from math import sqrt
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import date, datetime
 from typing import (
     Any,
     Literal,
@@ -258,20 +258,20 @@ def make_contingency_table(
     keys = dict(keys or {})
     for col, values in keys.items():
         dtype = schema.get(col)
-        date_array = (
-            dtype == pl.Date and isinstance(values, np.ndarray) and values.ndim == 1
-        )
-        if not isinstance(dtype, pl.Datetime) and not date_array:
-            continue
-        if (
-            isinstance(dtype, pl.Datetime)
-            and isinstance(values, np.ndarray)
-            and values.ndim == 1
-            and values.dtype.kind == "O"
+        array = values if isinstance(values, np.ndarray) and values.ndim == 1 else None
+        if not isinstance(dtype, pl.Datetime) and not (
+            dtype == pl.Date and array is not None
         ):
-            # pandas exports timezone-aware timestamps as objects. Unbox them
-            # like a timestamp list, keeping masked positions as None.
-            labels = values.tolist()
+            continue
+        if array is not None and array.dtype.kind == "O":
+            # pandas exports dates and timezone-aware timestamps as objects.
+            # tolist() keeps masked positions as None.
+            labels = array.tolist()
+            if dtype == pl.Date:
+                # datetime subclasses date. Don't silently discard the time.
+                if all(v is None or type(v) is date for v in labels):
+                    keys[col] = labels
+                continue
             if all(v is None or isinstance(v, datetime) for v in labels):
                 keys[col] = values = labels
         if isinstance(values, np.ndarray) and values.dtype.kind == "M":

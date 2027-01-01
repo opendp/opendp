@@ -491,6 +491,34 @@ def test_numpy_missing_timestamp_keys(source, target, ticks, expected):
     assert result.project_melted("t")["t"].to_physical().to_list() == expected
 
 
+@pytest.mark.parametrize("masked", [False, True])
+def test_public_date_labels(masked):
+    pytest.importorskip("mbi")
+    from datetime import date
+
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl
+
+    first, last = date(2026, 1, 1), date(2026, 1, 3)
+    # pandas exports a Parquet date column as an array of Python dates.
+    labels = np.array([last, None, first])
+    if masked:
+        labels = np.ma.array([last, last, first], mask=[False, True, False])
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"day": [first, first, last, None]}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    result = (
+        context.query(epsilon=1.0)
+        .contingency_table(
+            keys={"day": labels}, algorithm=Fixed(queries=[Count(("day",))])
+        )
+        .release()
+    )
+    assert result.project_melted("day")["day"].to_list() == [last, None, first]
+
+
 @pytest.mark.parametrize("unit", ["ns", "us"])
 @pytest.mark.parametrize("zone", [None, "America/New_York"])
 @pytest.mark.parametrize("source", ["list", "array", "masked"])
