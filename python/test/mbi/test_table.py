@@ -493,7 +493,8 @@ def test_numpy_missing_timestamp_keys(source, target, ticks, expected):
 
 @pytest.mark.parametrize("unit", ["ns", "us"])
 @pytest.mark.parametrize("zone", [None, "America/New_York"])
-def test_public_timestamp_list(unit, zone):
+@pytest.mark.parametrize("source", ["list", "array", "masked"])
+def test_public_timestamps(unit, zone, source):
     pytest.importorskip("mbi")
     pd = pytest.importorskip("pandas")
     import polars as pl
@@ -511,6 +512,15 @@ def test_public_timestamp_list(unit, zone):
         None,
         pd.Timestamp(-1001, unit="ns", tz=zone),
     ]
+    if source == "array":
+        # pandas returns an object array for a timezone-aware schedule.
+        labels = pd.Series(labels).to_numpy()
+    elif source == "masked":
+        import numpy as np
+
+        labels = np.ma.array(
+            [labels[0], labels[0], labels[2]], mask=[False, True, False]
+        )
 
     def make():
         return context.query(epsilon=1.0).contingency_table(

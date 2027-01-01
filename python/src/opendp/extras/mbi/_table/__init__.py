@@ -2,6 +2,7 @@
 
 from math import sqrt
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from typing import (
     Any,
     Literal,
@@ -262,6 +263,17 @@ def make_contingency_table(
         )
         if not isinstance(dtype, pl.Datetime) and not date_array:
             continue
+        if (
+            isinstance(dtype, pl.Datetime)
+            and isinstance(values, np.ndarray)
+            and values.ndim == 1
+            and values.dtype.kind == "O"
+        ):
+            # pandas exports timezone-aware timestamps as objects. Unbox them
+            # like a timestamp list, keeping masked positions as None.
+            labels = values.tolist()
+            if all(v is None or isinstance(v, datetime) for v in labels):
+                keys[col] = values = labels
         if isinstance(values, np.ndarray) and values.dtype.kind == "M":
             # Polars ignores NumPy masks. Resolve missing timestamps in the
             # source unit before casting so NaT is never rescaled as an integer.
