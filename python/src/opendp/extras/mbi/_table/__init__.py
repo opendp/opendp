@@ -236,7 +236,7 @@ def make_contingency_table(
     :param d_out: upper bound on the privacy loss
     :param keys: dictionary of column names and unique categories
     :param cuts: dictionary of column names and left-open bin edges
-    :param table: prior ContingencyTable. Repeated cuts must match the original bins.
+    :param table: prior ContingencyTable. Repeated key sets and cuts must match the original groups.
     :param algorithm: configuration for internal estimation algorithm
 
     # Why honest-but-curious?
@@ -255,6 +255,12 @@ def make_contingency_table(
     plan = _lazyframe_from_domain(input_domain)
     schema = plan.collect_schema()
 
+    input_columns = set(schema)
+    # A repeated group can refer to a column omitted from the new query.
+    if table is not None:
+        for col, values in (table.keys | table.cuts).items():
+            schema.setdefault(col, values.dtype)
+
     keys_pl: dict[str, pl.Series] = {
         col: _unique(_with_null(pl.Series(col, keyset, dtype=schema.get(col))), "keys")
         for col, keyset in (keys or dict()).items()
@@ -272,13 +278,24 @@ def make_contingency_table(
         ]
         return pl.Series(cutset.name, labels)
 
+    if table is not None:
+        # Prior measurements refer to these groups in the original order.
+        for col, keyset in keys_pl.items():
+            if col in table.keys and (
+                col in table.cuts
+                or not keyset.sort().equals(table.keys[col].sort(), check_dtypes=True)
+            ):
+                raise ValueError(f'keys for "{col}" must match the previous table')
+        for col, cutset in cuts_pl.items():
+            if col in table.keys and (
+                col not in table.cuts
+                or not cutset.equals(table.cuts[col], check_dtypes=True)
+            ):
+                raise ValueError(f'cuts for "{col}" must match the previous table')
+
     keys_pl |= {col: get_categories(cutset) for col, cutset in cuts_pl.items()}
 
     if table is not None:
-        # Earlier measurements refer to the original bins.
-        for col, cutset in cuts_pl.items():
-            if col in table.cuts and not cutset.equals(table.cuts[col]):
-                raise ValueError(f'cuts for "{col}" must match the previous table')
         keys_pl |= table.keys
         cuts_pl |= table.cuts
         model = cast(mbi.MarkovRandomField, table.model)
@@ -300,7 +317,7 @@ def make_contingency_table(
         plan = plan.with_columns(
             pl.col(c).cut(cutset, labels=get_categories(cutset))  # type: ignore[arg-type]
             for c, cutset in cuts_pl.items()
-            if c in schema
+            if c in input_columns
         )
 
     if (QO := RuntimeType.infer(d_out)) != output_measure.distance_type:
@@ -310,7 +327,7 @@ def make_contingency_table(
     if isinstance(d_out, tuple):
         d_out, delta = d_out
 
-    all_keys_known = set(input_domain.columns) <= set(keys_pl)
+    all_keys_known = input_columns <= set(keys_pl)
     if delta and all_keys_known:
         message = f"delta ({delta}) must be zero because keys and cuts span all columns"
         raise ValueError(message)
@@ -321,8 +338,7 @@ def make_contingency_table(
     if algorithm.oneway_split is None:
         oneway_split = 0.5
         if algorithm.oneway == ONEWAY_UNKEYED:
-            columns = set(input_domain.columns)
-            oneway_split *= len(columns - set(keys_pl)) / len(columns)
+            oneway_split *= len(input_columns - set(keys_pl)) / len(input_columns)
     else:
         oneway_split = algorithm.oneway_split
 
