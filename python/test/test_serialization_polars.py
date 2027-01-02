@@ -1,4 +1,5 @@
 import io
+from collections import UserList, deque
 from typing import cast
 
 import pytest
@@ -121,6 +122,15 @@ def test_serializable_polars(dp_obj):
     serialized = dp.serialize(dp_obj)
     deserialized = dp.deserialize(serialized)
     assert serialized == dp.serialize(deserialized)
+
+
+@pytest.mark.parametrize("container", [deque, UserList])
+def test_margin_grouping_sequence(container):
+    margin = Margin(by=container(["A", "B"]), invariant="keys")
+    restored = dp.deserialize(dp.serialize(margin))
+    assert restored.by == ["A", "B"]
+    assert restored == margin
+    assert isinstance(margin.by, container)
 
 
 @pytest.mark.parametrize("field", ["max_length", "max_groups"])

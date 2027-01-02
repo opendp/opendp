@@ -1875,6 +1875,10 @@ class _Encoder(json.JSONEncoder):
 
         if isinstance(obj, Margin):
             fields = asdict(obj)
+            # Margin.by accepts other sequences, but JSON only needs their keys.
+            by = fields["by"]
+            if isinstance(by, Sequence) and not isinstance(by, (list, tuple, str)):
+                fields["by"] = list(by)
             # NumPy integer limits work in the native domain but need Python
             # integers for JSON. Keep the existing encoding of built-in types.
             for name in ("max_length", "max_groups"):
