@@ -235,7 +235,7 @@ def make_contingency_table(
     :param d_in: bounds on distances between adjacent input datasets
     :param d_out: upper bound on the privacy loss
     :param keys: dictionary of column names and unique categories
-    :param cuts: dictionary of column names and left-open bin edges
+    :param cuts: dictionary of column names and left-open bin edges. Omit columns listed in keys.
     :param table: prior ContingencyTable. Repeated key sets and cuts must match the original groups.
     :param algorithm: configuration for internal estimation algorithm
 
@@ -254,6 +254,11 @@ def make_contingency_table(
     algorithm = _check_and_snapshot_algorithm(algorithm)
     plan = _lazyframe_from_domain(input_domain)
     schema = plan.collect_schema()
+
+    if keys is not None and cuts is not None:
+        for col in keys:
+            if col in cuts:
+                raise ValueError(f'cannot specify both keys and cuts for "{col}"')
 
     input_columns = set(schema)
     # A repeated group can refer to a column omitted from the new query.

@@ -360,6 +360,38 @@ def test_contingency_table_invalid_shape():
         )
 
 
+@pytest.mark.parametrize("extend", [False, True])
+def test_contingency_table_conflicting_groups(extend):
+    pytest.importorskip("mbi")
+    import polars as pl  # type: ignore[import-not-found]
+
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"site": [1, 2, 1] * 100, "age": [18, 19, 65] * 100}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.25 if extend else 0.125),
+    )
+    table = None
+    if extend:
+        table = (
+            context.query(rho=0.125)
+            .select("site")
+            .contingency_table(keys={"site": [1, 2]})
+            .release()
+        )
+
+    def query(keys):
+        return context.query(rho=0.125).contingency_table(
+            keys=keys, cuts={"age": [20, 60]}, table=table
+        )
+
+    with pytest.raises(ValueError, match='both keys and cuts for "age"'):
+        query({"site": [1, 2], "age": [18, 19, 65]})
+
+    # The rejected request should leave room for a corrected query.
+    updated = query({"site": [1, 2]}).release()
+    assert updated.cuts["age"].to_list() == [20, 60]
+
+
 def test_contingency_table_reused_cuts():
     pytest.importorskip("mbi")
     import polars as pl  # type: ignore[import-not-found]
