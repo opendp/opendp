@@ -325,6 +325,8 @@ def test_contingency_table_integer_keys_keep_dtype():
         ([True, True, False], [True, None, False]),
         ([1, 0], [True, None]),
         ([1, 1, 0], [True, None, False]),
+        ([0.0, 1.0], [False, None]),
+        ([0.0, float("nan"), 1.0], [False, None, True]),
     ],
 )
 def test_contingency_table_masked_boolean_keys(oneway, labels, expected):
