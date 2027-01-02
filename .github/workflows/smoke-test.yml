@@ -120,7 +120,7 @@ jobs:
         if: steps.rust-build-cache.outputs.cache-hit != 'true'
         uses: mozilla-actions/sccache-action@v0.0.10
         with:
-          version: "v0.15.0"  # Ensure sccache binary supports cache v2 API
+          version: "v0.16.0"  # Ensure sccache binary supports cache v2 API
 
       - name: Build
         if: steps.rust-build-cache.outputs.cache-hit != 'true'
