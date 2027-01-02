@@ -12,6 +12,7 @@ We suggest importing under the conventional name ``dp``:
 """
 
 import logging
+from math import copysign
 from numbers import Integral
 from typing import (
     Any,
@@ -994,7 +995,7 @@ class Query(object):
         :param alpha: Optional parameter to split delta between zCDP conversion and δ-approximate in approx-ZCDP
         """
 
-        d_out = d_out or self._d_out
+        d_out = self._d_out if d_out is None else d_out
 
         if d_out is None:
             raise ValueError(
@@ -1243,7 +1244,18 @@ def _normalize_compositor(
             d_mids=_scale_weights(scale, weights),
         )
 
-    scale = binary_search_param(_scale_ac, d_in=d_in, d_out=d_out, T=float)
+    # Scaling zero leaves every allocation unchanged, so the search has no boundary.
+    if weights and d_out in (0.0, (0.0, 0.0)):
+        # Multiplying by zero erased the signs of the original weights.
+        if split_by_weights is not None and (
+            any(w < 0 for w in split_by_weights) or not any(split_by_weights)
+        ):
+            raise ValueError(
+                "Weights must be nonnegative with at least one positive weight."
+            )
+        scale = 1.0
+    else:
+        scale = binary_search_param(_scale_ac, d_in=d_in, d_out=d_out, T=float)
 
     # return the accountant and d_mids
     return _scale_ac(scale), _scale_weights(scale, weights), None
@@ -1310,6 +1322,9 @@ def _translate_measure_distance(
         return (d_from, 0.0)
 
     if from_to == ("ZeroConcentratedDivergence", "MaxDivergence"):
+        # Zero epsilon maps to zero rho. No finite Laplace scale gives zero epsilon.
+        if d_from == 0:
+            return 0.0
         space = atom_domain(T=float, nan=False), absolute_distance(T=float)
         scale = binary_search_param(
             lambda scale: make_pureDP_to_zCDP(make_laplace(*space, scale)),
@@ -1319,22 +1334,29 @@ def _translate_measure_distance(
         )
         return make_laplace(*space, scale).map(constant)
 
-    if from_to == (
-        "Approximate<MaxDivergence>",
-        "ZeroConcentratedDivergence",
-    ):
+    def _calibrate_rho(loss):
+        # No finite Gaussian scale gives (0, 0). Check the original budget
+        # before splitting delta, and leave negative zero to validation.
+        if d_from == (0.0, 0.0) and all(copysign(1.0, d) > 0 for d in d_from):
+            return 0.0
 
         def _caster(measurement):
-            return make_fix_delta(make_zCDP_to_approxDP(measurement), delta=d_from[1])
+            return make_fix_delta(make_zCDP_to_approxDP(measurement), delta=loss[1])
 
         space = atom_domain(T=int), absolute_distance(T=float)
         scale = binary_search_param(
             lambda scale: _caster(make_gaussian(*space, scale)),
             d_in=constant,
-            d_out=d_from,
+            d_out=loss,
             T=float,
         )
         return make_gaussian(*space, scale).map(constant)
+
+    if from_to == (
+        "Approximate<MaxDivergence>",
+        "ZeroConcentratedDivergence",
+    ):
+        return _calibrate_rho(d_from)
 
     if from_to == (
         "Approximate<MaxDivergence>",
@@ -1345,9 +1367,7 @@ def _translate_measure_distance(
             raise ValueError(f"alpha ({alpha}) must be in [0, 1)")  # pragma: no cover
         delta_zCDP, delta_inf = delta * (1 - alpha), delta * alpha
 
-        rho = _translate_measure_distance(
-            (epsilon, delta_zCDP), from_measure, zero_concentrated_divergence()
-        )
+        rho = _calibrate_rho((epsilon, delta_zCDP))
         return rho, delta_inf  # type: ignore[return-value]
 
     raise ValueError(

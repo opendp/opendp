@@ -39,3 +39,18 @@ fn test_fix_delta_approx_adp() -> Fallible<()> {
     assert_eq!(del, 2e-7);
     Ok(())
 }
+
+#[test]
+fn test_fix_delta_exact_remainder() -> Fallible<()> {
+    let measure = Approximate(SmoothedMaxDivergence);
+    let curve = |fixed| (PrivacyProfile::new(|_| Ok(0.0)), fixed);
+    for delta in [0.0, 1e-7] {
+        assert_eq!(measure.fix_delta(&curve(delta), delta)?, (0.0, delta));
+    }
+    let step = PrivacyProfile::new(|eps| Ok(if eps < 1.0 { 0.5 } else { 0.0 }));
+    assert_eq!(measure.fix_delta(&(step, 1e-7), 1e-7)?, (1.0, 1e-7));
+    assert!(measure.fix_delta(&curve(1e-7), 0.0).is_err());
+    assert!(measure.fix_delta(&curve(2.0), 2.0).is_err());
+    assert!(measure.fix_delta(&curve(0.0), -0.0).is_err());
+    Ok(())
+}

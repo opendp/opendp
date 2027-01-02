@@ -176,6 +176,117 @@ def test_context_init_split_by_weights():
         context.query().count().laplace().release(data=[1, 2, 3])
 
 
+@pytest.mark.parametrize(
+    "split", [{"split_evenly_over": 2}, {"split_by_weights": [1, 2]}]
+)
+@pytest.mark.parametrize(
+    "loss", [dp.loss_of(epsilon=0), dp.loss_of(epsilon=0.0, delta=0.0)]
+)
+def test_split_zero_budget(split, loss):
+    context = dp.Context.compositor(
+        data=[1, 2],
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=loss,
+        **split,
+    )
+    assert context.accountant.map(context.d_in) == loss[1]
+    with pytest.raises(ValueError, match="exceeds the requested privacy budget"):
+        context.query().count().laplace(1.0).release()
+    assert context.remaining_privacy_loss() == [loss[1], loss[1]]
+
+
+@pytest.mark.parametrize("weights", [[0, 0], [1, -1]])
+def test_split_zero_budget_invalid_weights(weights):
+    with pytest.raises(ValueError, match="Weights must be nonnegative"):
+        dp.Context.compositor(
+            data=[1, 2],
+            privacy_unit=dp.unit_of(contributions=1),
+            privacy_loss=dp.loss_of(epsilon=0.0),
+            split_by_weights=weights,
+        )
+
+
+def test_zero_rho_child_in_pure_dp():
+    context = dp.Context.compositor(
+        data=[1, 2],
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.125),
+        split_evenly_over=1,
+    )
+    child = (
+        context.query()
+        .compositor(split_evenly_over=2, d_out=0.0, output_measure=dp.max_divergence())
+        .release()
+    )
+
+    assert child.accountant.map(child.d_in) == 0.0
+    with pytest.raises(ValueError, match="exceeds the requested privacy budget"):
+        child.query().count().laplace(10.0).release()
+    assert child.remaining_privacy_loss() == [0.0, 0.0]
+
+
+@pytest.mark.parametrize("inherited", [False, True])
+@pytest.mark.parametrize("approximate", [False, True])
+def test_zero_approx_dp_child_in_zcdp(inherited, approximate):
+    context = dp.Context.compositor(
+        data=[1, 2],
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=(
+            dp.loss_of(epsilon=0.0, delta=0.0)
+            if inherited
+            else dp.loss_of(epsilon=1.0, delta=1e-6)
+        ),
+        split_evenly_over=1,
+    )
+    query = context.query()
+    assert isinstance(query, dp.Query)
+    measure = dp.zero_concentrated_divergence()
+    zero = (0.0, 0.0) if approximate else 0.0
+    child = query.compositor(
+        split_evenly_over=2,
+        output_measure=dp.approximate(measure) if approximate else measure,
+        alpha=0.3 if approximate else None,
+        d_out=None if inherited else (0.0, 0.0),
+    ).release()
+
+    assert child.accountant.map(child.d_in) == zero
+    with pytest.raises(ValueError, match="exceeds the requested privacy budget"):
+        child.query().count().gaussian(10.0).release()
+    assert child.remaining_privacy_loss() == [zero, zero]
+
+
+def test_zero_epsilon_with_positive_delta_in_zcdp():
+    context = dp.Context.compositor(
+        data=[1, 2],
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=0.0, delta=1e-6),
+        split_evenly_over=1,
+    )
+    query = context.query()
+    assert isinstance(query, dp.Query)
+    child = query.compositor(
+        split_evenly_over=1, output_measure=dp.zero_concentrated_divergence()
+    ).release()
+    assert child.accountant.map(child.d_in) > 0.0
+
+
+def test_split_zero_budget_in_child_context():
+    context = dp.Context.compositor(
+        data=[1, 2],
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+        split_evenly_over=2,
+    )
+
+    child = context.query().compositor(split_evenly_over=2, d_out=0.0).release()
+    assert child.remaining_privacy_loss() == [0.0, 0.0]
+    with pytest.raises(ValueError, match="exceeds the requested privacy budget"):
+        child.query().count().laplace(10.0).release()
+
+    inherited = context.query().compositor(split_evenly_over=2).release()
+    assert inherited.remaining_privacy_loss() == [0.25, 0.25]
+
+
 def test_context_init_split_evenly_over():
     context = dp.Context.compositor(
         data=[1, 2, 3],
