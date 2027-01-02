@@ -10,7 +10,9 @@ instances of :py:class:`opendp.mod.Domain` are either inputs or outputs for func
 from __future__ import annotations
 import ctypes
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from numbers import Integral
+from operator import index
 from typing import (
     Any,
     Literal,
@@ -1835,6 +1837,16 @@ _MODULE_FLAG = "__module__"
 _KWARGS_FLAG = "__kwargs__"
 
 
+def _normalize_margin_by(margin):
+    from opendp.extras.polars import Margin
+
+    # Some grouping sequences (e.g. sqlite3.Row) cannot be deep-copied.
+    if isinstance(margin, Margin) and isinstance(margin.by, Sequence):
+        if not isinstance(margin.by, (list, tuple, str)):
+            return replace(margin, by=list(margin.by))
+    return margin
+
+
 def _bytes_to_b64_str(serialized_polars):
     from base64 import b64encode
 
@@ -1872,7 +1884,14 @@ class _Encoder(json.JSONEncoder):
         from opendp.extras.polars import Margin
 
         if isinstance(obj, Margin):
-            return {_MARGIN_FLAG: self.default(asdict(obj))}
+            fields = asdict(_normalize_margin_by(obj))
+            # NumPy integer limits work in the native domain but need Python
+            # integers for JSON. Keep the existing encoding of built-in types.
+            for name in ("max_length", "max_groups"):
+                limit = fields[name]
+                if isinstance(limit, Integral) and not isinstance(limit, int):
+                    fields[name] = index(limit)
+            return {_MARGIN_FLAG: self.default(fields)}
 
         # OpenDP specific:
         if hasattr(obj, "__opendp_dict__"):
@@ -1947,8 +1966,8 @@ def _deserialization_hook(dp_dict):
         if _MARGIN_FLAG in dp_dict:
             from opendp.extras.polars import Margin
 
-            by = [deserialize(v) for v in dp_dict[_MARGIN_FLAG].get("by", [])]
-            return Margin(**{**dp_dict[_MARGIN_FLAG], "by": by})
+            # The JSON object hook has already decoded nested expressions and tuples.
+            return Margin(**dp_dict[_MARGIN_FLAG])
     return dp_dict
 
 

@@ -558,8 +558,35 @@ fn generate_data_converter(func: &Function, typemap: &HashMap<String, String>) -
             if arg.do_not_convert {
                 return format!("c_{name} = {name}");
             };
+            // Keep the serialized arguments in sync with the native domain
+            // when the caller reuses a margin or column list.
+            let value_type = match arg.rust_type.as_ref() {
+                Some(TypeRecipe::Nest { origin, args }) if origin == "Option" => args.first(),
+                other => other,
+            };
+            let snapshot = match value_type {
+                Some(TypeRecipe::Name(ty)) if ty == "Margin" => {
+                    format!(
+                        "from copy import deepcopy\n\
+                         from opendp.mod import _normalize_margin_by\n\
+                         {name} = deepcopy(_normalize_margin_by({name}))\n"
+                    )
+                }
+                Some(TypeRecipe::Nest { origin, args })
+                    if origin == "Vec"
+                        && matches!(args.as_slice(), [TypeRecipe::Name(ty)] if ty == "SeriesDomain") =>
+                {
+                    // Materialize views and iterators before conversion consumes them.
+                    // Tuples already have a stable JSON representation.
+                    format!(
+                        "from collections.abc import Iterable\n\
+                         if isinstance({name}, Iterable) and not isinstance({name}, tuple):\n    {name} = list({name})\n"
+                    )
+                }
+                _ => String::new(),
+            };
             format!(
-                r#"c_{name} = py_to_c({name}, c_type={c_type}{rust_type_arg})"#,
+                r#"{snapshot}c_{name} = py_to_c({name}, c_type={c_type}{rust_type_arg})"#,
                 c_type = arg.python_origin_ctype(typemap),
                 rust_type_arg = arg
                     .rust_type

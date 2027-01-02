@@ -1,4 +1,6 @@
 import io
+from collections import UserList, deque
+from contextlib import closing
 from typing import cast
 
 import pytest
@@ -95,6 +97,12 @@ query = cast(LazyFrameQuery, context.query()).select(dp.len(signed=True))
     [
         lf_domain,
         lf_domain_with_margin,
+        pytest.param(
+            dp.with_margin(lf_domain, Margin(by=["A", "B"], invariant="keys")),
+            id="domain-with-grouped-margin",
+        ),
+        pytest.param(Margin(by=(pl.col("B"),)), id="margin-expression"),
+        pytest.param(Margin(by=["2020", "null"]), id="margin-json-like-names"),
         dp.m.make_private_lazyframe(
             lf_domain_with_margin,
             dp.symmetric_distance(),
@@ -115,6 +123,84 @@ def test_serializable_polars(dp_obj):
     serialized = dp.serialize(dp_obj)
     deserialized = dp.deserialize(serialized)
     assert serialized == dp.serialize(deserialized)
+
+
+@pytest.mark.parametrize("container", [deque, UserList])
+def test_margin_grouping_sequence(container):
+    margin = Margin(by=container(["A", "B"]), invariant="keys")
+    restored = dp.deserialize(dp.serialize(margin))
+    assert restored.by == ["A", "B"]
+    assert restored == margin
+    assert isinstance(margin.by, container)
+
+
+def test_margin_sqlite_row():
+    sqlite3 = pytest.importorskip("sqlite3")
+    # A row of grouping columns may be iterable without supporting deepcopy.
+    with closing(sqlite3.connect(":memory:")) as conn:
+        conn.row_factory = sqlite3.Row
+        keys = conn.execute("SELECT 'A', 'B'").fetchone()
+
+    margin = Margin(by=keys, invariant="keys")
+    domain = dp.with_margin(lf_domain, margin)
+    assert dp.deserialize(dp.serialize(margin)).by == ["A", "B"]
+    assert dp.deserialize(dp.serialize(domain)) == domain
+    assert margin.by is keys
+
+
+@pytest.mark.parametrize("field", ["max_length", "max_groups"])
+def test_margin_numpy_limit(field):
+    np = pytest.importorskip("numpy")
+    # Public sample caps for three survey years.
+    caps = np.array([1200, 1600, 2000], dtype=np.uint32)
+    limit = caps.max() if field == "max_length" else np.count_nonzero(caps, axis=0)
+    margin = Margin(by=["A"], **{field: limit})
+    domain = dp.with_margin(lf_domain, margin)
+
+    assert dp.deserialize(dp.serialize(domain)) == domain
+    assert dp.serialize(margin) == dp.serialize(Margin(by=["A"], **{field: int(limit)}))
+
+
+@pytest.mark.parametrize("kind", ["frame", "expression"])
+@pytest.mark.parametrize("one_shot", [False, True])
+def test_grouped_domain_from_schema(kind, one_shot):
+    schema = {c: lf_domain.get_series_domain(c) for c in lf_domain.columns}
+    columns = iter(schema.values()) if one_shot else schema.values()
+    margin = Margin(by=["A"], invariant="keys")
+    if kind == "expression":
+        domain = dp.wild_expr_domain(columns, margin)
+    else:
+        domain = dp.with_margin(dp.lazyframe_domain(columns), margin)
+
+    schema.clear()
+    assert dp.deserialize(dp.serialize(domain)) == domain
+
+
+@pytest.mark.parametrize("kind", ["frame", "expression"])
+@pytest.mark.parametrize("change", ["grouping", "invariant", "key_type"])
+def test_margin_snapshot(kind, change):
+    columns = [lf_domain.get_series_domain(c) for c in lf_domain.columns]
+    keys = ["A"]
+    margin = Margin(by=keys, invariant="keys")
+
+    def make_domain():
+        if kind == "expression":
+            return dp.wild_expr_domain(columns, margin)
+        return dp.with_margin(dp.lazyframe_domain(columns), margin)
+
+    domain = make_domain()
+    # Reuse the same configuration for another analysis.
+    if change == "grouping":
+        keys.append("B")
+    elif change == "invariant":
+        margin.invariant = "lengths"
+    else:
+        columns[0] = dp.series_domain("A", dp.atom_domain(T="i64"))
+    other = make_domain()
+
+    assert domain != other
+    assert dp.deserialize(dp.serialize(domain)) == domain
+    assert dp.deserialize(dp.serialize(other)) == other
 
 
 @pytest.mark.parametrize(
