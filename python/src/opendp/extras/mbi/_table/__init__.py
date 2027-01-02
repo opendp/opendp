@@ -480,14 +480,18 @@ def _key_series(name, values, dtype, kind):
         series = pl.Series(name, values.filled(0), dtype=dtype)
         return series.set(pl.Series(np.ma.getmaskarray(values)), None)
 
-    # Iterating a masked array gives np.ma.masked rather than None.
-    if isinstance(values, (list, tuple)) and any(v is np.ma.masked for v in values):
-        values = [None if v is np.ma.masked else v for v in values]
-        # As for the array above, cast integer labels directly to Float32.
+    if isinstance(values, (list, tuple)):
+        # list(array) yields masked scalars, whereas array.tolist() yields None.
+        if any(v is np.ma.masked for v in values):
+            values = [None if v is np.ma.masked else v for v in values]
+
+        # Avoid double rounding via Float64. Int128 fits signed and unsigned labels.
         if dtype == pl.Float32 and all(
-            v is None or isinstance(v, (int, np.integer)) for v in values
+            v is None
+            or (isinstance(v, (int, np.integer)) and -(2**127) <= int(v) < 2**127)
+            for v in values
         ):
-            return pl.Series(name, values).cast(dtype)
+            return pl.Series(name, values, dtype=pl.Int128).cast(dtype)
 
     if dtype is not None and dtype.is_integer():
         # Casting arrays to integers can silently change a key or bin edge.

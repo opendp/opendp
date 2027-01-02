@@ -781,7 +781,9 @@ def test_integer_keys_before_cast(container, key):
         ([2**54 + 2**30 + 1, 9, 1], "Float32"),
     ],
 )
-@pytest.mark.parametrize("container", [None, list, tuple])
+@pytest.mark.parametrize(
+    "container", [None, list, tuple, pytest.param(lambda a: a.tolist(), id="tolist")]
+)
 def test_masked_numeric_keys(values, dtype, container):
     pytest.importorskip("mbi")
     import numpy as np  # type: ignore[import-not-found]
