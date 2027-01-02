@@ -360,6 +360,157 @@ def test_contingency_table_invalid_shape():
         )
 
 
+@pytest.mark.parametrize("extend", [False, True])
+def test_contingency_table_conflicting_groups(extend):
+    pytest.importorskip("mbi")
+    import polars as pl  # type: ignore[import-not-found]
+
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"site": [1, 2, 1] * 100, "age": [18, 19, 65] * 100}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.25 if extend else 0.125),
+    )
+    table = None
+    if extend:
+        table = (
+            context.query(rho=0.125)
+            .select("site")
+            .contingency_table(keys={"site": [1, 2]})
+            .release()
+        )
+
+    def query(keys):
+        return context.query(rho=0.125).contingency_table(
+            keys=keys, cuts={"age": [20, 60]}, table=table
+        )
+
+    with pytest.raises(ValueError, match='both keys and cuts for "age"'):
+        query({"site": [1, 2], "age": [18, 19, 65]})
+
+    # The rejected request should leave room for a corrected query.
+    updated = query({"site": [1, 2]}).release()
+    assert updated.cuts["age"].to_list() == [20, 60]
+
+
+@pytest.mark.parametrize("kind", ["keys", "cuts"])
+def test_contingency_table_keeps_original_groups(kind):
+    pytest.importorskip("mbi")
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl
+
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"age": [10, 20, 20]}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.25),
+    )
+    groups = np.array([10, 20], dtype=np.int64)
+
+    def query(table=None):
+        return context.query(rho=0.125).contingency_table(
+            **{kind: {"age": groups}},
+            table=table,
+            algorithm=Fixed(queries=[Count(("age",))]),
+        )
+
+    table = query().release()
+    # Editing the input for a later query must not relabel previous counts.
+    groups[1] = 30
+    if kind == "keys":
+        assert table.project_melted("age")["age"].to_list() == [10, 20, None]
+    else:
+        assert table.cuts["age"].to_list() == [10, 20]
+    with pytest.raises(ValueError, match=f'{kind} for "age" must match'):
+        query(table)
+
+    groups[1] = 20
+    assert query(table).release().keys["age"].equals(table.keys["age"])
+
+
+def test_contingency_table_reused_cuts():
+    pytest.importorskip("mbi")
+    import polars as pl  # type: ignore[import-not-found]
+
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"age": [5, 15, 25] * 100}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.375),
+    )
+
+    def query(cuts=None, table=None, keys=None):
+        return context.query(rho=0.125).contingency_table(
+            cuts=cuts,
+            table=table,
+            keys=keys,
+            algorithm=Fixed(queries=[Count(("age",))]),
+        )
+
+    table = query({"age": [10]}).release()
+    with pytest.raises(ValueError, match='cuts for "age" must match'):
+        query({"age": [20]}, table)
+    with pytest.raises(ValueError, match='keys for "age" must match'):
+        query(table=table, keys={"age": [5, 15]})
+
+    for cuts in (None, {"age": pl.Series([10], dtype=pl.Int32)}):
+        updated = query(cuts, table).release()
+        assert updated.cuts["age"].to_list() == [10]
+
+
+def test_contingency_table_reused_keys():
+    pytest.importorskip("mbi")
+    import polars as pl  # type: ignore[import-not-found]
+
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"site": [1, 2, 3] * 100}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.375),
+    )
+
+    def query(table=None, **kwargs):
+        return context.query(rho=0.125).contingency_table(
+            table=table, algorithm=Fixed(queries=[Count(("site",))]), **kwargs
+        )
+
+    table = query(keys={"site": [1, 2]}).release()
+    for keys in ([1, 3], [1], [1, 2, 3]):
+        with pytest.raises(ValueError, match='keys for "site" must match'):
+            query(table, keys={"site": keys})
+    with pytest.raises(ValueError, match='cuts for "site" must match'):
+        query(table, cuts={"site": [2]})
+
+    # Keep the indices of the original measurements, including the null bucket.
+    updated = query(table, keys={"site": [None, 2, 1]}).release()
+    assert updated.keys["site"].to_list() == [1, 2, None]
+    assert query(table).release().keys["site"].equals(table.keys["site"])
+
+
+def test_contingency_table_repeated_cut_outside_projection():
+    pytest.importorskip("mbi")
+    import polars as pl  # type: ignore[import-not-found]
+
+    context = dp.Context.compositor(
+        data=pl.LazyFrame(
+            {"A": pl.Series([1, 2] * 100, dtype=pl.Float32), "B": [0, 1] * 100}
+        ),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.25),
+    )
+    cuts = {"A": [1.1]}
+    table = (
+        context.query(rho=0.125)
+        .contingency_table(keys={"B": [0, 1]}, cuts=cuts)
+        .release()
+    )
+
+    # Without A in the new input, inferring Float64 would change the boundary.
+    updated = (
+        context.query(rho=0.125)
+        .select("B")
+        .contingency_table(cuts=cuts, table=table)
+        .release()
+    )
+    assert updated.cuts["A"].equals(table.cuts["A"], check_dtypes=True)
+
+
 def test_contingency_table_missing_cut():
     pytest.importorskip("mbi")
     with pytest.raises(ValueError, match='"B" in cuts is not present in keys'):

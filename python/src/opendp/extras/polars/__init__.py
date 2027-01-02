@@ -1247,8 +1247,8 @@ class LazyFrameQuery:
         """Release an approximation to a contingency table across all columns.
 
         :param keys: dictionary of column names and unique categories
-        :param cuts: dictionary of column names and bin edges for numerical columns
-        :param table: ContingencyTable from prior release
+        :param cuts: dictionary of column names and bin edges for numerical columns. Omit columns listed in keys.
+        :param table: prior ContingencyTable. Repeated key sets and cuts must match the original groups.
         :param algorithm: configuration for internal estimation algorithm
 
         # Why honest-but-curious?
