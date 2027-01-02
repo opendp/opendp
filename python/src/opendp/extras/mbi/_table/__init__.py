@@ -298,6 +298,14 @@ def make_contingency_table(
             ):
                 raise ValueError(f'cuts for "{col}" must match the previous table')
 
+    # Polars can share a NumPy buffer even after clone(). Editing the input
+    # for a later query must not relabel counts in a previous release.
+    rows = pl.int_range(pl.len(), dtype=pl.get_index_type())
+    for groups in (keys_pl, cuts_pl):
+        for col, series in groups.items():
+            if table is None or col not in table.keys:
+                groups[col] = series.gather(rows)
+
     keys_pl |= {col: get_categories(cutset) for col, cutset in cuts_pl.items()}
 
     if table is not None:

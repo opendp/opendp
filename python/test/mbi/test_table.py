@@ -392,6 +392,40 @@ def test_contingency_table_conflicting_groups(extend):
     assert updated.cuts["age"].to_list() == [20, 60]
 
 
+@pytest.mark.parametrize("kind", ["keys", "cuts"])
+def test_contingency_table_keeps_original_groups(kind):
+    pytest.importorskip("mbi")
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl
+
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"age": [10, 20, 20]}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.25),
+    )
+    groups = np.array([10, 20], dtype=np.int64)
+
+    def query(table=None):
+        return context.query(rho=0.125).contingency_table(
+            **{kind: {"age": groups}},
+            table=table,
+            algorithm=Fixed(queries=[Count(("age",))]),
+        )
+
+    table = query().release()
+    # Editing the input for a later query must not relabel previous counts.
+    groups[1] = 30
+    if kind == "keys":
+        assert table.project_melted("age")["age"].to_list() == [10, 20, None]
+    else:
+        assert table.cuts["age"].to_list() == [10, 20]
+    with pytest.raises(ValueError, match=f'{kind} for "age" must match'):
+        query(table)
+
+    groups[1] = 20
+    assert query(table).release().keys["age"].equals(table.keys["age"])
+
+
 def test_contingency_table_reused_cuts():
     pytest.importorskip("mbi")
     import polars as pl  # type: ignore[import-not-found]
