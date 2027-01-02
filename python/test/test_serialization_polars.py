@@ -70,6 +70,20 @@ def test_serializable_inferred_domain():
     assert restored.get_series_domain("age").member(ages)
 
 
+@pytest.mark.parametrize("dtype", ["int32", "int64", "uint32", "uint64"])
+def test_serializable_array_numpy_width(dtype):
+    np = pytest.importorskip("numpy")
+    width = np.dtype(dtype).type(3)
+    array = dp.array_domain(dp.atom_domain(T=float), width=width)
+    domain = dp.series_domain("features", dp.option_domain(array))
+
+    restored = dp.deserialize(dp.serialize(domain))
+
+    assert restored == domain
+    assert restored.nullable
+    assert array.__opendp_dict__["__kwargs__"]["width"] is width
+
+
 def test_serializable_inferred_enum():
     dtype = pl.Enum(["west", "east", "north"])
     data = pl.Series("region", ["east", None, "west"], dtype=dtype)

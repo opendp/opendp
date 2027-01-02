@@ -1869,11 +1869,8 @@ def _atom_domain_kwargs(kwargs):
     return kwargs
 
 
-def _is_enum_domain(spec):
-    return (
-        spec.get(_MODULE_FLAG) == "domains"
-        and spec.get(_FUNCTION_FLAG) == "enum_domain"
-    )
+def _is_domain_constructor(spec, name):
+    return spec.get(_MODULE_FLAG) == "domains" and spec.get(_FUNCTION_FLAG) == name
 
 
 class _Encoder(json.JSONEncoder):
@@ -1916,7 +1913,14 @@ class _Encoder(json.JSONEncoder):
             spec = {**obj.__opendp_dict__, "__version__": __version__}
             if isinstance(obj, AtomDomain):
                 spec[_KWARGS_FLAG] = _atom_domain_kwargs(spec[_KWARGS_FLAG])
-            elif _is_enum_domain(spec):
+            elif _is_domain_constructor(spec, "array_domain"):
+                # Only convert immutable scalars, not arrays that may have changed.
+                np = import_optional_dependency("numpy", raise_error=False)
+                kwargs = spec[_KWARGS_FLAG]
+                width = kwargs["width"]
+                if np is not None and isinstance(width, np.integer):
+                    spec[_KWARGS_FLAG] = {**kwargs, "width": width.item()}
+            elif _is_domain_constructor(spec, "enum_domain"):
                 from opendp.domains import enum_domain
 
                 # Only encode declared categories, never arbitrary Series.
@@ -1987,7 +1991,7 @@ def _deserialization_hook(dp_dict):
         module = importlib.import_module(f"opendp.{dp_dict[_MODULE_FLAG]}")
         func = getattr(module, dp_dict[_FUNCTION_FLAG])
         kwargs = dp_dict.get(_KWARGS_FLAG, {})
-        if _is_enum_domain(dp_dict):
+        if _is_domain_constructor(dp_dict, "enum_domain"):
             pl = import_optional_dependency("polars")
             categories = kwargs["categories"]
             kwargs["categories"] = pl.Series(
