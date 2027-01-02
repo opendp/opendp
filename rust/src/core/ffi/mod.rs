@@ -33,12 +33,27 @@ impl FfiSlice {
     }
 }
 
+/// C-compatible error payload returned inside [`FfiResult::Err`].
+///
+/// Fields are restricted to the crate so external safe Rust cannot construct
+/// arbitrary pointers that `Drop` passes to `CString::from_raw`.
+///
+/// ```compile_fail
+/// use opendp::core::FfiError;
+/// use std::ffi::c_char;
+///
+/// let _ = FfiError {
+///     variant: std::ptr::dangling_mut::<c_char>(),
+///     message: std::ptr::null_mut(),
+///     backtrace: std::ptr::null_mut(),
+/// };
+/// ```
 #[repr(C)]
 pub struct FfiError {
-    pub variant: *mut c_char,
-    pub message: *mut c_char,
+    pub(crate) variant: *mut c_char,
+    pub(crate) message: *mut c_char,
     // MAY BE NULL!
-    pub backtrace: *mut c_char,
+    pub(crate) backtrace: *mut c_char,
 }
 
 impl FfiError {
