@@ -475,10 +475,14 @@ def _key_series(name, values, dtype, kind):
     import numpy as np
     import polars as pl
 
-    if isinstance(values, np.ma.MaskedArray) and dtype is not None and dtype.is_float():
-        # Cast the array directly to avoid rounding through Python floats.
-        series = pl.Series(name, values.filled(0), dtype=dtype)
-        return series.set(pl.Series(np.ma.getmaskarray(values)), None)
+    if isinstance(values, np.ndarray) and dtype is not None and dtype.is_float():
+        if values.ndim == 1 and values.dtype == object:
+            # Nullable numeric arrays need the same conversion as lists with None.
+            values = values.tolist()
+        elif isinstance(values, np.ma.MaskedArray):
+            # Cast the array directly to avoid rounding through Python floats.
+            series = pl.Series(name, values.filled(0), dtype=dtype)
+            return series.set(pl.Series(np.ma.getmaskarray(values)), None)
 
     if isinstance(values, (list, tuple)):
         # list(array) yields masked scalars, whereas array.tolist() yields None.

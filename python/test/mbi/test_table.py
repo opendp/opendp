@@ -772,6 +772,22 @@ def test_integer_keys_before_cast(container, key):
         assert make().release().keys["code"].to_list() == expected
 
 
+def _object_array(values):
+    import numpy as np  # type: ignore[import-not-found]
+
+    return np.array(values.tolist(), dtype=object)
+
+
+_MASKED_CONTAINERS = [
+    None,
+    list,
+    tuple,
+    pytest.param(lambda a: a.tolist(), id="tolist"),
+    pytest.param(lambda a: a.astype(object), id="masked-object"),
+    pytest.param(_object_array, id="object"),
+]
+
+
 @pytest.mark.parametrize(
     "values, dtype",
     [
@@ -781,9 +797,7 @@ def test_integer_keys_before_cast(container, key):
         ([2**54 + 2**30 + 1, 9, 1], "Float32"),
     ],
 )
-@pytest.mark.parametrize(
-    "container", [None, list, tuple, pytest.param(lambda a: a.tolist(), id="tolist")]
-)
+@pytest.mark.parametrize("container", _MASKED_CONTAINERS)
 def test_masked_numeric_keys(values, dtype, container):
     pytest.importorskip("mbi")
     import numpy as np  # type: ignore[import-not-found]
@@ -810,7 +824,7 @@ def test_masked_numeric_keys(values, dtype, container):
 
 
 @pytest.mark.parametrize("dtype", ["i32", "f32", "f64"])
-@pytest.mark.parametrize("container", [None, list, tuple])
+@pytest.mark.parametrize("container", _MASKED_CONTAINERS)
 def test_masked_numeric_cuts(dtype, container):
     pytest.importorskip("mbi")
     import numpy as np  # type: ignore[import-not-found]
