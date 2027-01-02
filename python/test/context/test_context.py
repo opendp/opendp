@@ -226,7 +226,8 @@ def test_zero_rho_child_in_pure_dp():
 
 
 @pytest.mark.parametrize("inherited", [False, True])
-def test_zero_approx_dp_child_in_zcdp(inherited):
+@pytest.mark.parametrize("approximate", [False, True])
+def test_zero_approx_dp_child_in_zcdp(inherited, approximate):
     context = dp.Context.compositor(
         data=[1, 2],
         privacy_unit=dp.unit_of(contributions=1),
@@ -239,16 +240,19 @@ def test_zero_approx_dp_child_in_zcdp(inherited):
     )
     query = context.query()
     assert isinstance(query, dp.Query)
+    measure = dp.zero_concentrated_divergence()
+    zero = (0.0, 0.0) if approximate else 0.0
     child = query.compositor(
         split_evenly_over=2,
-        output_measure=dp.zero_concentrated_divergence(),
+        output_measure=dp.approximate(measure) if approximate else measure,
+        alpha=0.3 if approximate else None,
         d_out=None if inherited else (0.0, 0.0),
     ).release()
 
-    assert child.accountant.map(child.d_in) == 0.0
+    assert child.accountant.map(child.d_in) == zero
     with pytest.raises(ValueError, match="exceeds the requested privacy budget"):
         child.query().count().gaussian(10.0).release()
-    assert child.remaining_privacy_loss() == [0.0, 0.0]
+    assert child.remaining_privacy_loss() == [zero, zero]
 
 
 def test_zero_epsilon_with_positive_delta_in_zcdp():

@@ -1335,6 +1335,11 @@ def _translate_measure_distance(
         return make_laplace(*space, scale).map(constant)
 
     def _calibrate_rho(loss):
+        # No finite Gaussian scale gives (0, 0). Check the original budget
+        # before splitting delta, and leave negative zero to validation.
+        if d_from == (0.0, 0.0) and all(copysign(1.0, d) > 0 for d in d_from):
+            return 0.0
+
         def _caster(measurement):
             return make_fix_delta(make_zCDP_to_approxDP(measurement), delta=loss[1])
 
@@ -1351,10 +1356,6 @@ def _translate_measure_distance(
         "Approximate<MaxDivergence>",
         "ZeroConcentratedDivergence",
     ):
-        # No finite Gaussian scale gives (0, 0). Keep negative zero on the
-        # validation path, and still search when delta is positive.
-        if d_from == (0.0, 0.0) and all(copysign(1.0, d) > 0 for d in d_from):
-            return 0.0
         return _calibrate_rho(d_from)
 
     if from_to == (
