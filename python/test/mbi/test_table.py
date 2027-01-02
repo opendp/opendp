@@ -360,6 +360,30 @@ def test_contingency_table_invalid_shape():
         )
 
 
+def test_contingency_table_reused_cuts():
+    pytest.importorskip("mbi")
+    import polars as pl  # type: ignore[import-not-found]
+
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"age": [5, 15, 25] * 100}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.375),
+    )
+
+    def query(cuts=None, table=None):
+        return context.query(rho=0.125).contingency_table(
+            cuts=cuts, table=table, algorithm=Fixed(queries=[Count(("age",))])
+        )
+
+    table = query({"age": [10]}).release()
+    with pytest.raises(ValueError, match='cuts for "age" must match'):
+        query({"age": [20]}, table)
+
+    for cuts in (None, {"age": pl.Series([10], dtype=pl.Int32)}):
+        updated = query(cuts, table).release()
+        assert updated.cuts["age"].to_list() == [10]
+
+
 def test_contingency_table_missing_cut():
     pytest.importorskip("mbi")
     with pytest.raises(ValueError, match='"B" in cuts is not present in keys'):

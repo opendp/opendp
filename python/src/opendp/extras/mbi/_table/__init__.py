@@ -236,7 +236,7 @@ def make_contingency_table(
     :param d_out: upper bound on the privacy loss
     :param keys: dictionary of column names and unique categories
     :param cuts: dictionary of column names and left-open bin edges
-    :param table: ContingencyTable from prior release
+    :param table: prior ContingencyTable. Repeated cuts must match the original bins.
     :param algorithm: configuration for internal estimation algorithm
 
     # Why honest-but-curious?
@@ -275,6 +275,10 @@ def make_contingency_table(
     keys_pl |= {col: get_categories(cutset) for col, cutset in cuts_pl.items()}
 
     if table is not None:
+        # Earlier measurements refer to the original bins.
+        for col, cutset in cuts_pl.items():
+            if col in table.cuts and not cutset.equals(table.cuts[col]):
+                raise ValueError(f'cuts for "{col}" must match the previous table')
         keys_pl |= table.keys
         cuts_pl |= table.cuts
         model = cast(mbi.MarkovRandomField, table.model)

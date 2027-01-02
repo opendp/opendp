@@ -1248,7 +1248,7 @@ class LazyFrameQuery:
 
         :param keys: dictionary of column names and unique categories
         :param cuts: dictionary of column names and bin edges for numerical columns
-        :param table: ContingencyTable from prior release
+        :param table: prior ContingencyTable. Repeated cuts must match the original bins.
         :param algorithm: configuration for internal estimation algorithm
 
         # Why honest-but-curious?
