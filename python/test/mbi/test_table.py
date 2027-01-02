@@ -781,7 +781,8 @@ def test_integer_keys_before_cast(container, key):
         ([2**54 + 2**30 + 1, 9, 1], "Float32"),
     ],
 )
-def test_masked_numeric_keys(values, dtype):
+@pytest.mark.parametrize("container", [None, list, tuple])
+def test_masked_numeric_keys(values, dtype, container):
     pytest.importorskip("mbi")
     import numpy as np  # type: ignore[import-not-found]
     import polars as pl  # type: ignore[import-not-found]
@@ -789,6 +790,8 @@ def test_masked_numeric_keys(values, dtype):
     # The masked value must not become a public category, even if it occurs in the data.
     keys = np.ma.array(values, mask=[False, True, False])
     codes = pl.Series("code", keys.data, dtype=getattr(pl, dtype))
+    if container is not None:
+        keys = container(keys)
     ctx = dp.Context.compositor(
         data=codes.to_frame().lazy(),
         privacy_unit=dp.unit_of(contributions=1),
@@ -805,11 +808,14 @@ def test_masked_numeric_keys(values, dtype):
 
 
 @pytest.mark.parametrize("dtype", ["i32", "f32", "f64"])
-def test_masked_numeric_cuts(dtype):
+@pytest.mark.parametrize("container", [None, list, tuple])
+def test_masked_numeric_cuts(dtype, container):
     pytest.importorskip("mbi")
     import numpy as np  # type: ignore[import-not-found]
 
     cuts = np.ma.array([1, 2, 3], mask=[False, True, False])
+    if container is not None:
+        cuts = container(cuts)
     with pytest.raises(ValueError, match="cuts must not contain null values"):
         dp.mbi.make_contingency_table(
             dp.lazyframe_domain([dp.series_domain("A", dp.atom_domain(T=dtype))]),
