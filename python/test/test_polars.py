@@ -97,6 +97,25 @@ def test_lazyframe_ffi():
 
 
 @pytest.mark.parametrize("dtype, atom_type", [(pl.UInt8, dp.u8), (pl.UInt16, dp.u16)])
+def test_infer_small_unsigned_domain(dtype, atom_type):
+    frame = pl.LazyFrame({"code": [1, None]}, schema={"code": dtype})
+    element = dp.option_domain(dp.atom_domain(T=atom_type))
+    expected = dp.lazyframe_domain([dp.series_domain("code", element)])
+    assert dp.domain_of(frame, infer=True) == expected
+
+
+@pytest.mark.parametrize("dtype, atom_type", [(pl.UInt8, dp.u8), (pl.UInt16, dp.u16)])
+def test_infer_small_unsigned_array_domain(dtype, atom_type):
+    frame = pl.LazyFrame(
+        {"codes": [[1, 2, 3], None]}, schema={"codes": pl.Array(dtype, 3)}
+    )
+    inferred = dp.domain_of(frame, infer=True)
+    array = dp.array_domain(dp.atom_domain(T=atom_type), 3)
+    expected = dp.lazyframe_domain([dp.series_domain("codes", dp.option_domain(array))])
+    assert inferred == expected
+
+
+@pytest.mark.parametrize("dtype, atom_type", [(pl.UInt8, dp.u8), (pl.UInt16, dp.u16)])
 @pytest.mark.parametrize("nullable", [False, True])
 def test_small_unsigned_series_ffi(dtype, atom_type, nullable):
     element_domain = dp.atom_domain(T=atom_type)

@@ -44,7 +44,7 @@ pub extern "C" fn opendp_domains__array_domain(
     dispatch!(monomorphize, [
         (D, [
             AtomDomain<bool>, AtomDomain<String>,
-            AtomDomain<u32>, AtomDomain<u64>,
+            AtomDomain<u8>, AtomDomain<u16>, AtomDomain<u32>, AtomDomain<u64>,
             AtomDomain<i8>, AtomDomain<i16>, AtomDomain<i32>, AtomDomain<i64>,
             AtomDomain<f32>, AtomDomain<f64>,
             AtomDomain<NaiveTime>, AtomDomain<NaiveDate>,
