@@ -491,8 +491,8 @@ def test_numpy_missing_timestamp_keys(source, target, ticks, expected):
     assert result.project_melted("t")["t"].to_physical().to_list() == expected
 
 
-@pytest.mark.parametrize("masked", [False, True])
-def test_public_date_labels(masked):
+@pytest.mark.parametrize("source", ["array", "masked", "pandas"])
+def test_public_date_labels(source):
     pytest.importorskip("mbi")
     from datetime import date
 
@@ -500,10 +500,13 @@ def test_public_date_labels(masked):
     import polars as pl
 
     first, last = date(2026, 1, 1), date(2026, 1, 3)
-    # pandas exports a Parquet date column as an array of Python dates.
-    labels = np.array([last, None, first])
-    if masked:
+    if source == "pandas":
+        pd = pytest.importorskip("pandas")
+        labels = pd.Series(pd.to_datetime([last, None, first])).dt.date.to_numpy()
+    elif source == "masked":
         labels = np.ma.array([last, last, first], mask=[False, True, False])
+    else:
+        labels = np.array([last, None, first])
     context = dp.Context.compositor(
         data=pl.LazyFrame({"day": [first, first, last, None]}),
         privacy_unit=dp.unit_of(contributions=1),
@@ -517,6 +520,25 @@ def test_public_date_labels(masked):
         .release()
     )
     assert result.project_melted("day")["day"].to_list() == [last, None, first]
+
+
+def test_public_date_labels_reject_time_of_day():
+    pytest.importorskip("mbi")
+    from datetime import date, datetime
+
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl
+
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"day": [date(2026, 1, 1)]}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    labels = np.array([datetime(2026, 1, 1, 12, 30)], dtype=object)
+    with pytest.raises(pl.exceptions.ComputeError):
+        context.query(epsilon=1.0).contingency_table(
+            keys={"day": labels}, algorithm=Fixed(queries=[Count(("day",))])
+        )
 
 
 @pytest.mark.parametrize("dtype", [object, "datetime64[ns]"])

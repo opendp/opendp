@@ -271,6 +271,11 @@ def make_contingency_table(
             # tolist() keeps masked positions as None.
             labels = array.tolist()
             if dtype == pl.Date:
+                import sys
+
+                # NaT is a datetime subclass. Only look for it if pandas is loaded.
+                nat = getattr(sys.modules.get("pandas"), "NaT", None)
+                labels = [None if v is nat else v for v in labels]
                 # datetime subclasses date. Don't silently discard the time.
                 if all(v is None or type(v) is date for v in labels):
                     keys[col] = labels
