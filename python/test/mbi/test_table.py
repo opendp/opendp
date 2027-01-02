@@ -519,6 +519,46 @@ def test_public_date_labels(masked):
     assert result.project_melted("day")["day"].to_list() == [last, None, first]
 
 
+@pytest.mark.parametrize("dtype", [object, "datetime64[ns]"])
+def test_reuse_public_calendar_after_projection(dtype):
+    pytest.importorskip("mbi")
+    from datetime import date
+
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl
+
+    first, last = date(2026, 1, 1), date(2026, 1, 3)
+    labels = np.ma.array([last, last, first], dtype=dtype, mask=[False, True, False])
+    data = pl.LazyFrame({"day": [first, last], "sector": ["A", "B"]})
+    if dtype is not object:
+        data = data.with_columns(pl.col("day").cast(pl.Datetime("ns")))
+
+    context = dp.Context.compositor(
+        data=data,
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.25),
+    )
+    keys = {"day": labels, "sector": ["A", "B"]}
+    table = (
+        context.query(rho=0.125)
+        .contingency_table(
+            keys=keys, algorithm=Fixed(queries=[Count(("day", "sector"))])
+        )
+        .release()
+    )
+    # Reuse the same calendar even though the second query omits day.
+    updated = (
+        context.query(rho=0.125)
+        .select("sector")
+        .contingency_table(
+            keys=keys, table=table, algorithm=Fixed(queries=[Count(("sector",))])
+        )
+        .release()
+    )
+    assert updated.keys["day"].equals(table.keys["day"], check_dtypes=True)
+    assert updated.keys["day"].is_null().to_list() == [False, True, False]
+
+
 @pytest.mark.parametrize("unit", ["ns", "us"])
 @pytest.mark.parametrize("zone", [None, "America/New_York"])
 @pytest.mark.parametrize("source", ["list", "array", "masked"])

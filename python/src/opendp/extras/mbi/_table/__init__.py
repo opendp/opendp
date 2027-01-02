@@ -258,6 +258,9 @@ def make_contingency_table(
     keys = dict(keys or {})
     for col, values in keys.items():
         dtype = schema.get(col)
+        # A later query can reuse the same calendar without selecting its column.
+        if dtype is None and table is not None and col in table.keys:
+            dtype = table.keys[col].dtype
         array = values if isinstance(values, np.ndarray) and values.ndim == 1 else None
         if not isinstance(dtype, pl.Datetime) and not (
             dtype == pl.Date and array is not None
