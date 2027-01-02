@@ -89,6 +89,25 @@ def test_numpy_masked_vector(readonly):
     np.testing.assert_array_equal(dp.as_array()(data.compressed()), [3, 7])
 
 
+def test_numpy_masked_list():
+    data = np.ma.masked_equal(np.array([3.0, 99.0, 7.0]), 99.0)
+
+    with pytest.raises(TypeError, match="masked values"):
+        dp.as_array()(list(data))
+
+    np.testing.assert_array_equal(
+        dp.as_array()(list(data.filled(np.nan))), [3, np.nan, 7]
+    )
+    np.testing.assert_array_equal(dp.as_array()(list(data.compressed())), [3, 7])
+
+
+@pytest.mark.parametrize("type_name", ["Vec<f32>", "Vec<f64>"])
+def test_numpy_masked_iterator(type_name):
+    missing = np.ma.array(99.0, mask=True)
+    with pytest.raises(TypeError, match="masked values"):
+        py_to_c(iter([3.0, missing, 7.0]), AnyObjectPtr, type_name=type_name)
+
+
 def test_numpy_vector_with_no_masked_values():
     data = np.ma.array([3, 7], mask=[False, False], dtype=np.int32)
     np.testing.assert_array_equal(dp.as_array()(data), [3, 7])
