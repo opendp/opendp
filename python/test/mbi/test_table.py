@@ -259,6 +259,42 @@ def test_contingency_table_masked_enum_keys(oneway, labels):
     assert table.project(["region"]).shape == (3,)
 
 
+def test_contingency_table_reuse_masked_keys_after_projection():
+    pytest.importorskip("mbi")
+    import numpy as np
+    import polars as pl
+
+    data = pl.LazyFrame({"region": ["east", "west"], "sector": ["A", "B"]}).cast(
+        pl.Categorical
+    )
+    context = dp.Context.compositor(
+        data=data,
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.25),
+    )
+    # The hidden duplicate is still missing when region leaves the projection.
+    labels = np.ma.array(["east", "east", "west"], mask=[False, True, False])
+    keys = {"region": labels, "sector": ["A", "B"]}
+    first = (
+        context.query(rho=0.125)
+        .contingency_table(
+            keys=keys, algorithm=Fixed(queries=[Count(("region", "sector"))])
+        )
+        .release()
+    )
+    second = (
+        context.query(rho=0.125)
+        .select("sector")
+        .contingency_table(
+            keys=keys, table=first, algorithm=Fixed(queries=[Count(("sector",))])
+        )
+        .release()
+    )
+
+    assert second.keys["region"].to_list() == ["east", None, "west"]
+    assert second.project(["region", "sector"]).shape == (3, 3)
+
+
 def test_contingency_table_integer_keys_keep_dtype():
     pytest.importorskip("mbi")
     import numpy as np

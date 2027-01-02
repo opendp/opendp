@@ -257,23 +257,21 @@ def make_contingency_table(
     d_in = _snapshot_bounds(d_in)
     algorithm = _check_and_snapshot_algorithm(algorithm)
     plan = _lazyframe_from_domain(input_domain)
-    schema = plan.collect_schema()
 
-    # Group and index by the supplied labels instead of category codes.
-    # Only cast literal column names so a selector cannot change other columns.
-    public_keys = set(keys or {})
-    if table is not None:
-        public_keys.update(table.keys)
-    casts = [
-        pl.col(c).cast(pl.String, strict=False)
-        for c, dtype in schema.items()
-        if c in public_keys
-        and isinstance(dtype, pl.Categorical)
-        and pl.col(c).meta.is_column()
-    ]
+    # A repeated public key can refer to a column omitted from this query.
+    # Use the earlier label type unless the column is in the current plan.
+    key_types = table.schema if table is not None else {}
+    casts = []
+    for col, input_type in plan.collect_schema().items():
+        if col not in key_types and (keys is None or col not in keys):
+            continue
+        key_types[col] = input_type
+        # Only cast literal names so a selector cannot change other columns.
+        if isinstance(input_type, pl.Categorical) and pl.col(col).meta.is_column():
+            casts.append(pl.col(col).cast(pl.String, strict=False))
+            key_types[col] = pl.String
     if casts:
         plan = plan.with_columns(casts)
-        schema = plan.collect_schema()
 
     # Polars reads the data under a NumPy mask. Keep missing labels in
     # their public positions before adding or checking the null cell.
@@ -282,7 +280,7 @@ def make_contingency_table(
         for col, values in keys.items():
             if not isinstance(values, np.ma.MaskedArray):
                 continue
-            dtype = schema.get(col)
+            dtype = key_types.get(col)
             if isinstance(dtype, pl.Enum) and values.ndim == 1:
                 # Cast to Enum in keys_pl only after masking. The fill value
                 # need not be a valid category or code.
@@ -294,6 +292,8 @@ def make_contingency_table(
             fill = "" if values.dtype.kind in "OSTU" else 0
             labels = pl.Series(col, values.filled(fill), dtype=dtype)
             keys[col] = labels.set(pl.Series(np.ma.getmaskarray(values)), None)
+
+    schema = plan.collect_schema()
 
     keys_pl: dict[str, pl.Series] = {
         col: _unique(_with_null(pl.Series(col, keyset, dtype=schema.get(col))), "keys")
