@@ -81,7 +81,17 @@ impl FixDeltaMeasure for Approximate<SmoothedMaxDivergence> {
         (curve, fixed_delta): &(PrivacyProfile, f64),
         delta: f64,
     ) -> Fallible<(f64, f64)> {
-        let remaining_delta = delta.neg_inf_sub(&fixed_delta)?;
+        // Subtraction rounded toward negative infinity can return -0.0 for
+        // exact cancellation. The profile rejects negative zero.
+        let remaining_delta = if delta == *fixed_delta
+            && delta.is_sign_positive()
+            && fixed_delta.is_sign_positive()
+            && delta <= 1.0
+        {
+            0.0
+        } else {
+            delta.neg_inf_sub(&fixed_delta)?
+        };
         curve.epsilon(remaining_delta).map(|v| (v, delta.clone()))
     }
 }
