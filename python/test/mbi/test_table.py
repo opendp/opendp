@@ -713,6 +713,136 @@ def test_make_contingency_table_rejects_invalid_float_cuts(cuts):
         )
 
 
+@pytest.mark.parametrize("container", ["list", "numpy", "polars"])
+@pytest.mark.parametrize(
+    "cut, error",
+    [(-1.5, "integer cut"), (-2.0, None), (None, "cuts must not contain null values")],
+)
+def test_integer_cut_values_before_cast(container, cut, error):
+    pytest.importorskip("mbi")
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl  # type: ignore[import-not-found]
+
+    # Rounding -1.5 toward zero would move -1 into the lower bin.
+    values = {"list": list, "numpy": np.array, "polars": pl.Series}[container]([cut])
+
+    def make():
+        return dp.mbi.make_contingency_table(
+            dp.lazyframe_domain([dp.series_domain("A", dp.atom_domain(T="i32"))]),
+            dp.frame_distance(dp.symmetric_distance()),
+            dp.max_divergence(),
+            d_in=[dp.polars.Bound(per_group=1)],
+            d_out=1.0,
+            cuts={"A": values},
+        )
+
+    if error is not None:
+        with pytest.raises(ValueError, match=error):
+            make()
+    else:
+        make()
+
+
+@pytest.mark.parametrize("container", ["list", "numpy", "polars"])
+@pytest.mark.parametrize("key", [-1.5, -1.0, None])
+def test_integer_keys_before_cast(container, key):
+    pytest.importorskip("mbi")
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl  # type: ignore[import-not-found]
+
+    # A public label of -1.5 must not select the group with code -1.
+    keys = {"list": list, "numpy": np.array, "polars": pl.Series}[container]([key, 2.0])
+    frame = pl.LazyFrame({"code": [-1, 2, 5] * 100})
+    ctx = dp.Context.compositor(
+        data=frame,
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+
+    def make():
+        return ctx.query(epsilon=1.0).contingency_table(
+            keys={"code": keys}, algorithm=Fixed(queries=[Count(("code",))])
+        )
+
+    if key == -1.5:
+        with pytest.raises(ValueError, match="integer keys"):
+            make()
+    else:
+        expected = [None, 2] if key is None else [-1, 2, None]
+        assert make().release().keys["code"].to_list() == expected
+
+
+def _object_array(values):
+    import numpy as np  # type: ignore[import-not-found]
+
+    return np.array(values.tolist(), dtype=object)
+
+
+_MASKED_CONTAINERS = [
+    None,
+    list,
+    tuple,
+    pytest.param(lambda a: a.tolist(), id="tolist"),
+    pytest.param(lambda a: a.astype(object), id="masked-object"),
+    pytest.param(_object_array, id="object"),
+]
+
+
+@pytest.mark.parametrize(
+    "values, dtype",
+    [
+        ([1, 2, 3], "Int64"),
+        ([1.5, 2.5, 3.5], "Float64"),
+        # Just above the midpoint between adjacent Float32 values.
+        ([2**54 + 2**30 + 1, 9, 1], "Float32"),
+    ],
+)
+@pytest.mark.parametrize("container", _MASKED_CONTAINERS)
+def test_masked_numeric_keys(values, dtype, container):
+    pytest.importorskip("mbi")
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl  # type: ignore[import-not-found]
+
+    # The masked value must not become a public category, even if it occurs in the data.
+    keys = np.ma.array(values, mask=[False, True, False])
+    codes = pl.Series("code", keys.data, dtype=getattr(pl, dtype))
+    if container is not None:
+        keys = container(keys)
+    ctx = dp.Context.compositor(
+        data=codes.to_frame().lazy(),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    table = (
+        ctx.query(epsilon=1.0)
+        .contingency_table(
+            keys={"code": keys}, algorithm=Fixed(queries=[Count(("code",))])
+        )
+        .release()
+    )
+    assert table.keys["code"].to_list() == [codes[0], None, codes[2]]
+
+
+@pytest.mark.parametrize("dtype", ["i32", "f32", "f64"])
+@pytest.mark.parametrize("container", _MASKED_CONTAINERS)
+def test_masked_numeric_cuts(dtype, container):
+    pytest.importorskip("mbi")
+    import numpy as np  # type: ignore[import-not-found]
+
+    cuts = np.ma.array([1, 2, 3], mask=[False, True, False])
+    if container is not None:
+        cuts = container(cuts)
+    with pytest.raises(ValueError, match="cuts must not contain null values"):
+        dp.mbi.make_contingency_table(
+            dp.lazyframe_domain([dp.series_domain("A", dp.atom_domain(T=dtype))]),
+            dp.frame_distance(dp.symmetric_distance()),
+            dp.max_divergence(),
+            d_in=[dp.polars.Bound(per_group=1)],
+            d_out=1.0,
+            cuts={"A": cuts},
+        )
+
+
 def test_make_contingency_table_rejects_integer_cuts_at_dtype_bounds():
     pytest.importorskip("mbi")
     import numpy as np  # type: ignore[import-not-found]

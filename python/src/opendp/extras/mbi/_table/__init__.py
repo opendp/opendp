@@ -1,6 +1,6 @@
 """High-level mechanism for applying mbi mechanisms to dataframes with mixed types."""
 
-from math import sqrt
+from math import isfinite, sqrt
 from dataclasses import dataclass, field, replace
 from typing import (
     Any,
@@ -256,12 +256,14 @@ def make_contingency_table(
     schema = plan.collect_schema()
 
     keys_pl: dict[str, pl.Series] = {
-        col: _unique(_with_null(pl.Series(col, keyset, dtype=schema.get(col))), "keys")
+        col: _unique(
+            _with_null(_key_series(col, keyset, schema.get(col), "keys")), "keys"
+        )
         for col, keyset in (keys or dict()).items()
     }
 
     cuts_pl: dict[str, pl.Series] = {
-        col: _validate_cuts(pl.Series(col, cutset, dtype=schema.get(col)))
+        col: _validate_cuts(_key_series(col, cutset, schema.get(col), "cut points"))
         for col, cutset in (cuts or {}).items()
     }
 
@@ -467,6 +469,53 @@ def _increasing(series):
         message = f'cuts must be strictly increasing: "{series.name}" is not strictly increasing'
         raise ValueError(message)
     return series
+
+
+def _key_series(name, values, dtype, kind):
+    import numpy as np
+    import polars as pl
+
+    if isinstance(values, np.ndarray) and dtype is not None and dtype.is_float():
+        if values.ndim == 1 and values.dtype == object:
+            # Nullable numeric arrays need the same conversion as lists with None.
+            values = values.tolist()
+        elif isinstance(values, np.ma.MaskedArray):
+            # Cast the array directly to avoid rounding through Python floats.
+            series = pl.Series(name, values.filled(0), dtype=dtype)
+            return series.set(pl.Series(np.ma.getmaskarray(values)), None)
+
+    if isinstance(values, (list, tuple)):
+        # list(array) yields masked scalars, whereas array.tolist() yields None.
+        if any(v is np.ma.masked for v in values):
+            values = [None if v is np.ma.masked else v for v in values]
+
+        # Avoid double rounding via Float64. Int128 fits signed and unsigned labels.
+        if dtype == pl.Float32 and all(
+            v is None
+            or (isinstance(v, (int, np.integer)) and -(2**127) <= int(v) < 2**127)
+            for v in values
+        ):
+            return pl.Series(name, values, dtype=pl.Int128).cast(dtype)
+
+    if dtype is not None and dtype.is_integer():
+        # Casting arrays to integers can silently change a key or bin edge.
+        # Check each original value before converting a mixed sequence.
+        if isinstance(values, np.ma.MaskedArray):
+            # Preserve masked entries as nulls before Polars drops the mask.
+            values = values.tolist()
+        elif not isinstance(values, Sequence):
+            values = pl.Series(name, values)
+        integers = []
+        for value in values:
+            if value is None:
+                integers.append(None)
+            elif not isfinite(value) or int(value) != value:
+                raise ValueError(f'"{name}" requires integer {kind}')
+            else:
+                integers.append(int(value))
+        values = integers
+
+    return pl.Series(name, values, dtype=dtype)
 
 
 def _validate_cuts(series):
