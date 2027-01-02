@@ -1,5 +1,6 @@
 import io
 from collections import UserList, deque
+from contextlib import closing
 from typing import cast
 
 import pytest
@@ -131,6 +132,20 @@ def test_margin_grouping_sequence(container):
     assert restored.by == ["A", "B"]
     assert restored == margin
     assert isinstance(margin.by, container)
+
+
+def test_margin_sqlite_row():
+    sqlite3 = pytest.importorskip("sqlite3")
+    # A row of grouping columns may be iterable without supporting deepcopy.
+    with closing(sqlite3.connect(":memory:")) as conn:
+        conn.row_factory = sqlite3.Row
+        keys = conn.execute("SELECT 'A', 'B'").fetchone()
+
+    margin = Margin(by=keys, invariant="keys")
+    domain = dp.with_margin(lf_domain, margin)
+    assert dp.deserialize(dp.serialize(margin)).by == ["A", "B"]
+    assert dp.deserialize(dp.serialize(domain)) == domain
+    assert margin.by is keys
 
 
 @pytest.mark.parametrize("field", ["max_length", "max_groups"])

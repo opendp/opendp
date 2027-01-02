@@ -566,7 +566,11 @@ fn generate_data_converter(func: &Function, typemap: &HashMap<String, String>) -
             };
             let snapshot = match value_type {
                 Some(TypeRecipe::Name(ty)) if ty == "Margin" => {
-                    format!("from copy import deepcopy\n{name} = deepcopy({name})\n")
+                    format!(
+                        "from copy import deepcopy\n\
+                         from opendp.mod import _normalize_margin_by\n\
+                         {name} = deepcopy(_normalize_margin_by({name}))\n"
+                    )
                 }
                 Some(TypeRecipe::Nest { origin, args })
                     if origin == "Vec"

@@ -10,7 +10,7 @@ instances of :py:class:`opendp.mod.Domain` are either inputs or outputs for func
 from __future__ import annotations
 import ctypes
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from numbers import Integral
 from operator import index
 from typing import (
@@ -1837,6 +1837,16 @@ _MODULE_FLAG = "__module__"
 _KWARGS_FLAG = "__kwargs__"
 
 
+def _normalize_margin_by(margin):
+    from opendp.extras.polars import Margin
+
+    # Some grouping sequences (e.g. sqlite3.Row) cannot be deep-copied.
+    if isinstance(margin, Margin) and isinstance(margin.by, Sequence):
+        if not isinstance(margin.by, (list, tuple, str)):
+            return replace(margin, by=list(margin.by))
+    return margin
+
+
 def _bytes_to_b64_str(serialized_polars):
     from base64 import b64encode
 
@@ -1874,11 +1884,7 @@ class _Encoder(json.JSONEncoder):
         from opendp.extras.polars import Margin
 
         if isinstance(obj, Margin):
-            fields = asdict(obj)
-            # Margin.by accepts other sequences, but JSON only needs their keys.
-            by = fields["by"]
-            if isinstance(by, Sequence) and not isinstance(by, (list, tuple, str)):
-                fields["by"] = list(by)
+            fields = asdict(_normalize_margin_by(obj))
             # NumPy integer limits work in the native domain but need Python
             # integers for JSON. Keep the existing encoding of built-in types.
             for name in ("max_length", "max_groups"):
