@@ -284,7 +284,12 @@ def test_contingency_table_integer_keys_keep_dtype():
 @pytest.mark.parametrize("oneway", ["unkeyed", "all"])
 @pytest.mark.parametrize(
     "labels, expected",
-    [([True, False], [True, None]), ([True, True, False], [True, None, False])],
+    [
+        ([True, False], [True, None]),
+        ([True, True, False], [True, None, False]),
+        ([1, 0], [True, None]),
+        ([1, 1, 0], [True, None, False]),
+    ],
 )
 def test_contingency_table_masked_boolean_keys(oneway, labels, expected):
     pytest.importorskip("mbi")

@@ -288,7 +288,7 @@ def make_contingency_table(
                 # need not be a valid category or code.
                 dtype = None
             elif dtype != pl.String and not (
-                dtype == pl.Boolean and values.dtype.kind == "b" and values.ndim == 1
+                dtype == pl.Boolean and values.dtype.kind in "biu" and values.ndim == 1
             ):
                 continue
             fill = "" if values.dtype.kind in "OSTU" else 0
