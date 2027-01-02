@@ -1246,6 +1246,9 @@ class LazyFrameQuery:
     ) -> "ContingencyTableQuery":
         """Release an approximation to a contingency table across all columns.
 
+        For columns with cuts, the last bin includes nulls and NaNs.
+        To distinguish missing values, recode them before binning.
+
         :param keys: dictionary of column names and unique categories
         :param cuts: dictionary of column names and bin edges for numerical columns
         :param table: ContingencyTable from prior release

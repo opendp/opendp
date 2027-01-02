@@ -13,6 +13,7 @@ from opendp.extras.mbi._table import (
     _get_null_index,
     _increasing,
     _make_oneway_marginals,
+    _match_public_keys,
     _unique,
     _with_null,
 )
@@ -190,6 +191,209 @@ def test_contingency_table_cut_enum_indexing(oneway, with_null):
     assert table.keys["A"].to_list() == ["(-inf, 0.5]", "(0.5, inf]"]
     assert table.schema == {"A": pl.String}
     assert table.project(["A"]).shape == (2,)
+
+
+@pytest.mark.parametrize("oneway", ["unkeyed", "all"])
+@pytest.mark.parametrize("masked", [False, True])
+def test_contingency_table_categorical_keys(oneway, masked):
+    pytest.importorskip("mbi")
+    import numpy as np
+    import polars as pl
+
+    # The public order differs from the input order. Unlisted labels and
+    # missing values share the null cell.
+    region = pl.Series("region", ["west", "other", "east", None], dtype=pl.Categorical)
+    if masked:
+        labels = np.ma.array(["east", "other", "west"], mask=[False, True, False])
+        expected = ["east", None, "west"]
+    else:
+        labels = ["east", "west"]
+        expected = ["east", "west", None]
+    context = dp.Context.compositor(
+        data=region.to_frame().lazy(),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    table = (
+        context.query(epsilon=1.0)
+        .contingency_table(
+            keys={"region": labels},
+            algorithm=Fixed(queries=[Count(("region",))], oneway=oneway),
+        )
+        .release()
+    )
+
+    assert table.keys["region"].to_list() == expected
+    assert table.schema == {"region": pl.String}
+    assert table.project(["region"]).shape == (3,)
+
+
+@pytest.mark.parametrize("oneway", ["unkeyed", "all"])
+@pytest.mark.parametrize(
+    "labels", [["east", "other", "west"], ["east", "unknown", "west"], [1, 1, 0]]
+)
+def test_contingency_table_masked_enum_keys(oneway, labels):
+    pytest.importorskip("mbi")
+    import numpy as np
+    import polars as pl
+
+    # The masked slot may contain a label outside the Enum or a repeated code.
+    dtype = pl.Enum(["west", "east", "other"])
+    region = pl.Series("region", ["west", "other", "east", None], dtype=dtype)
+    context = dp.Context.compositor(
+        data=region.to_frame().lazy(),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    table = (
+        context.query(epsilon=1.0)
+        .contingency_table(
+            keys={"region": np.ma.array(labels, mask=[False, True, False])},
+            algorithm=Fixed(queries=[Count(("region",))], oneway=oneway),
+        )
+        .release()
+    )
+
+    assert table.schema == {"region": dtype}
+    assert table.keys["region"].to_list() == ["east", None, "west"]
+    assert table.project(["region"]).shape == (3,)
+
+
+def test_contingency_table_reuse_masked_keys_after_projection():
+    pytest.importorskip("mbi")
+    import numpy as np
+    import polars as pl
+
+    data = pl.LazyFrame({"region": ["east", "west"], "sector": ["A", "B"]}).cast(
+        pl.Categorical
+    )
+    context = dp.Context.compositor(
+        data=data,
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.25),
+    )
+    # The hidden duplicate is still missing when region leaves the projection.
+    labels = np.ma.array(["east", "east", "west"], mask=[False, True, False])
+    keys = {"region": labels, "sector": ["A", "B"]}
+    first = (
+        context.query(rho=0.125)
+        .contingency_table(
+            keys=keys, algorithm=Fixed(queries=[Count(("region", "sector"))])
+        )
+        .release()
+    )
+    second = (
+        context.query(rho=0.125)
+        .select("sector")
+        .contingency_table(
+            keys=keys, table=first, algorithm=Fixed(queries=[Count(("sector",))])
+        )
+        .release()
+    )
+
+    assert second.keys["region"].to_list() == ["east", None, "west"]
+    assert second.project(["region", "sector"]).shape == (3, 3)
+
+
+def test_contingency_table_integer_keys_keep_dtype():
+    pytest.importorskip("mbi")
+    import numpy as np
+    import polars as pl
+
+    # On an integer column these are literal IDs, not Enum codes.
+    keys = np.ma.array([1, 0], dtype=np.int32)
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"id": [0, 1, None]}, schema={"id": pl.Int32}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    table = (
+        context.query(epsilon=1.0)
+        .contingency_table(keys={"id": keys}, algorithm=Fixed(queries=[Count(("id",))]))
+        .release()
+    )
+
+    assert table.keys["id"].to_list() == [1, 0, None]
+    assert table.schema == {"id": pl.Int32}
+
+
+@pytest.mark.parametrize("oneway", ["unkeyed", "all"])
+@pytest.mark.parametrize(
+    "labels, expected",
+    [
+        ([True, False], [True, None]),
+        ([True, True, False], [True, None, False]),
+        ([1, 0], [True, None]),
+        ([1, 1, 0], [True, None, False]),
+        ([0.0, 1.0], [False, None]),
+        ([0.0, float("nan"), 1.0], [False, None, True]),
+    ],
+)
+def test_contingency_table_masked_boolean_keys(oneway, labels, expected):
+    pytest.importorskip("mbi")
+    import numpy as np
+    import polars as pl
+
+    # The second label is missing, even when its backing value repeats the first.
+    keys = np.ma.array(labels)
+    keys[1] = np.ma.masked
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"flag": [True, False, None]}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    table = (
+        context.query(epsilon=1.0)
+        .contingency_table(
+            keys={"flag": keys},
+            algorithm=Fixed(queries=[Count(("flag",))], oneway=oneway),
+        )
+        .release()
+    )
+
+    assert table.keys["flag"].to_list() == expected
+    assert table.schema == {"flag": pl.Boolean}
+    assert table.project(["flag"]).shape == (len(expected),)
+
+
+def test_contingency_table_categorical_requires_keys_per_column():
+    pytest.importorskip("mbi")
+    import polars as pl
+
+    data = pl.LazyFrame({"region": ["west", "east"], "city": ["A", "B"]}).cast(
+        pl.Categorical
+    )
+    context = dp.Context.compositor(
+        data=data,
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0, delta=1e-7),
+    )
+    with pytest.raises(dp.OpenDPException, match="Categories are data-dependent"):
+        context.query(epsilon=1.0, delta=1e-7).contingency_table(
+            keys={"region": ["east", "west"]},
+            algorithm=Fixed(queries=[Count(("region", "city"))]),
+        ).release()
+
+
+def test_public_bin_missing_values():
+    pl = pytest.importorskip("polars")
+    labels = pl.Series("x", ["low", "high"], dtype=pl.Enum(["low", "high"]))
+    frame = pl.DataFrame({"x": [0.0, 1.0, 2.0, None, float("nan")]})
+    bins = frame.select(
+        pl.col("x").cut([1.0], labels=labels.to_list()).cast(labels.dtype)
+    )
+
+    # Counting these labels in a left join must retain all five rows.
+    matched = bins.select(_match_public_keys("x", labels))
+    assert matched["x"].to_list() == ["low", "low", "high", "high", "high"]
+
+
+def test_public_bin_explicit_null_key():
+    pl = pytest.importorskip("polars")
+    keys = pl.Series("x", ["a", None, "b"])
+    frame = pl.DataFrame({"x": ["b", "other", None, "a"]})
+    matched = frame.select(_match_public_keys("x", keys))
+    assert matched["x"].to_list() == ["b", None, None, "a"]
 
 
 def test_contingency_table_int_cuts():
@@ -976,12 +1180,17 @@ def test_oneway_split_zero_unknown_keys():
         )
 
 
-def test_table_extension_removes_need_for_new_oneway_phase():
+@pytest.mark.parametrize("categorical", [False, True])
+def test_table_extension_removes_need_for_new_oneway_phase(categorical):
     pytest.importorskip("mbi")
     import polars as pl  # type: ignore[import-not-found]
 
+    labels = ["b", "a", "c"] if categorical else [0, 1, 2]
+    values = pl.Series(
+        "A", labels * 10, dtype=pl.Categorical if categorical else pl.Int64
+    )
     context = dp.Context.compositor(
-        data=pl.LazyFrame({"A": [0, 1, 2] * 10, "B": [0, 1] * 15}),
+        data=pl.LazyFrame({"A": values, "B": [0, 1] * 15}),
         privacy_unit=dp.unit_of(contributions=1),
         privacy_loss=dp.loss_of(epsilon=2.0),
     )
@@ -990,7 +1199,7 @@ def test_table_extension_removes_need_for_new_oneway_phase():
         context.query(epsilon=1.0)
         .select("A")
         .contingency_table(
-            keys={"A": [0, 1, 2]},
+            keys={"A": labels},
             algorithm=Fixed(queries=[Count(("A",))]),
         )
         .release()
@@ -1006,7 +1215,8 @@ def test_table_extension_removes_need_for_new_oneway_phase():
         )
         .release()
     )
-    assert table2.schema == {"A": pl.Int64, "B": pl.Int64}
+    assert table2.schema == {"A": pl.String if categorical else pl.Int64, "B": pl.Int64}
+    assert table2.keys["A"].to_list() == [*labels, None]
 
 
 def test_integer_cuts_reject_precision_loss():

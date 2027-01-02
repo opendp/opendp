@@ -229,6 +229,9 @@ def make_contingency_table(
     """Return a measurement that releases a :class:`.ContingencyTable`,
     as well as the noise scale and optional threshold for one-way marginals.
 
+    Supplied keys for Categorical columns are matched and returned as strings.
+    For numeric columns with cuts, the last bin includes nulls and NaNs.
+
     :param input_domain: domain of input data
     :param input_metric: how to compute distance between datasets
     :param output_measure: how to measure privacy of release
@@ -247,12 +250,49 @@ def make_contingency_table(
         assert_features("honest-but-curious")
 
     import_optional_dependency("mbi")
+    import numpy as np
     import polars as pl
     import mbi
 
     d_in = _snapshot_bounds(d_in)
     algorithm = _check_and_snapshot_algorithm(algorithm)
     plan = _lazyframe_from_domain(input_domain)
+
+    # A repeated public key can refer to a column omitted from this query.
+    # Use the earlier label type unless the column is in the current plan.
+    key_types = table.schema if table is not None else {}
+    casts = []
+    for col, input_type in plan.collect_schema().items():
+        if col not in key_types and (keys is None or col not in keys):
+            continue
+        key_types[col] = input_type
+        # Only cast literal names so a selector cannot change other columns.
+        if isinstance(input_type, pl.Categorical) and pl.col(col).meta.is_column():
+            casts.append(pl.col(col).cast(pl.String, strict=False))
+            key_types[col] = pl.String
+    if casts:
+        plan = plan.with_columns(casts)
+
+    # Polars reads the data under a NumPy mask. Keep missing labels in
+    # their public positions before adding or checking the null cell.
+    if keys:
+        keys = dict(keys)
+        for col, values in keys.items():
+            if not isinstance(values, np.ma.MaskedArray):
+                continue
+            dtype = key_types.get(col)
+            if isinstance(dtype, pl.Enum) and values.ndim == 1:
+                # Cast to Enum in keys_pl only after masking. The fill value
+                # need not be a valid category or code.
+                dtype = None
+            elif dtype != pl.String and not (
+                dtype == pl.Boolean and values.dtype.kind in "biuf" and values.ndim == 1
+            ):
+                continue
+            fill = "" if values.dtype.kind in "OSTU" else 0
+            labels = pl.Series(col, values.filled(fill), dtype=dtype)
+            keys[col] = labels.set(pl.Series(np.ma.getmaskarray(values)), None)
+
     schema = plan.collect_schema()
 
     keys_pl: dict[str, pl.Series] = {
@@ -520,6 +560,16 @@ def _get_null_index(series, default=None) -> Optional[int]:
     return null_indices.item() if null_indices.len() else default
 
 
+def _match_public_keys(name, keyset):
+    """Use the same fallback as the final cell index lookup."""
+    import polars as pl
+
+    # Without a null cell (as with cut labels), match missing values to
+    # the last label before the public join.
+    default = None if keyset.null_count() else keyset.tail(1)
+    return pl.col(name).replace_strict(keyset, keyset, default=default)
+
+
 def _make_oneway_marginals(
     input_domain: LazyFrameDomain,
     input_metric: FrameDistance,
@@ -549,13 +599,10 @@ def _make_oneway_marginals(
         if keyset is None:
             return plan.group_by(name).agg(dp_len(signed=True))
 
-        # fold all unknown values into null
-        if isinstance(keyset.dtype, pl.Categorical):  # pragma: no cover
-            keyset = keyset.cast(pl.Enum(keyset.cast(pl.String)))
-        replace = pl.col(name).replace_strict(keys[name], keyset, default=None)
-
         return pl.LazyFrame([keyset]).join(
-            plan.select(replace).group_by(name).agg(dp_len(signed=True)),
+            plan.select(_match_public_keys(name, keyset))
+            .group_by(name)
+            .agg(dp_len(signed=True)),
             on=[name],
             how="left",
             nulls_equal=True,
