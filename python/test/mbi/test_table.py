@@ -420,6 +420,252 @@ def test_contingency_table_delta():
     )
 
 
+@pytest.mark.parametrize("as_numpy", [False, True])
+@pytest.mark.parametrize("first_ns", [1000, 1001, -1001])
+def test_public_timestamp_precision(as_numpy, first_ns):
+    pytest.importorskip("mbi")
+    import polars as pl
+
+    times = pl.Series("t", [1, 2] * 100, dtype=pl.Datetime("us"))
+    labels = pl.Series("t", [first_ns, None, 2000], dtype=pl.Datetime("ns"))
+    context = dp.Context.compositor(
+        data=times.to_frame().lazy(),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+
+    def make():
+        return context.query(epsilon=1.0).contingency_table(
+            keys={"t": labels.to_numpy() if as_numpy else labels},
+            algorithm=Fixed(queries=[Count(("t",))]),
+        )
+
+    if first_ns != 1000:
+        # A fractional microsecond must not be rounded onto another group.
+        with pytest.raises(ValueError, match="timestamp precision"):
+            make()
+    else:
+        result = make().release()
+        assert result.keys["t"].to_physical().to_list() == [1, None, 2]
+
+
+@pytest.mark.parametrize(
+    "source, target, ticks, expected",
+    [
+        ("ns", "ns", [1001, 1002, 2000], [1001, None, 2000]),
+        ("ns", "us", [1000, 3001, 2000], [1, None, 2]),
+        ("ns", "us", [1000, 1000, 2000], [1, None, 2]),
+        ("us", "ns", [1, 2, 3], [1000, None, 3000]),
+        ("us", "ns", [1, None, 3], [1000, None, 3000]),
+        ("D", "D", [1, 2, 3], [1, None, 3]),
+        ("D", "D", [1, 1, 3], [1, None, 3]),
+        # A public calendar may store timestamps even when the data uses dates.
+        ("ms", "D", [-1, None, 0], [-1, None, 0]),
+        ("us", "D", [-1, -1, 0], [-1, None, 0]),
+        ("ns", "D", [-1, 0, 86_400_000_000_000], [-1, None, 1]),
+    ],
+)
+def test_numpy_missing_timestamp_keys(source, target, ticks, expected):
+    pytest.importorskip("mbi")
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl
+
+    labels = np.array(ticks, dtype=f"datetime64[{source}]")
+    if ticks[1] is not None:
+        # The hidden value must not become a public key or fail validation.
+        labels = np.ma.array(labels, mask=[False, True, False])
+    source_dtype = pl.Date if source == "D" else pl.Datetime(source)
+    target_dtype = pl.Date if target == "D" else pl.Datetime(target)
+    times = pl.Series("t", ticks * 100, dtype=source_dtype).cast(target_dtype)
+    context = dp.Context.compositor(
+        data=times.to_frame().lazy(),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    result = (
+        context.query(epsilon=1.0)
+        .contingency_table(keys={"t": labels}, algorithm=Fixed(queries=[Count(("t",))]))
+        .release()
+    )
+    assert result.keys["t"].to_physical().to_list() == expected
+    assert result.project_melted("t")["t"].to_physical().to_list() == expected
+
+
+@pytest.mark.parametrize("source", ["array", "masked", "pandas"])
+def test_public_date_labels(source):
+    pytest.importorskip("mbi")
+    from datetime import date
+
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl
+
+    first, last = date(2026, 1, 1), date(2026, 1, 3)
+    if source == "pandas":
+        pd = pytest.importorskip("pandas")
+        labels = pd.Series(pd.to_datetime([last, None, first])).dt.date.to_numpy()
+    elif source == "masked":
+        labels = np.ma.array([last, last, first], mask=[False, True, False])
+    else:
+        labels = np.array([last, None, first])
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"day": [first, first, last, None]}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    result = (
+        context.query(epsilon=1.0)
+        .contingency_table(
+            keys={"day": labels}, algorithm=Fixed(queries=[Count(("day",))])
+        )
+        .release()
+    )
+    assert result.project_melted("day")["day"].to_list() == [last, None, first]
+
+
+def test_public_date_labels_reject_time_of_day():
+    pytest.importorskip("mbi")
+    from datetime import date, datetime
+
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl
+
+    context = dp.Context.compositor(
+        data=pl.LazyFrame({"day": [date(2026, 1, 1)]}),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    labels = np.array([datetime(2026, 1, 1, 12, 30)], dtype=object)
+    with pytest.raises(pl.exceptions.ComputeError):
+        context.query(epsilon=1.0).contingency_table(
+            keys={"day": labels}, algorithm=Fixed(queries=[Count(("day",))])
+        )
+
+
+@pytest.mark.parametrize("dtype", [object, "datetime64[ns]"])
+def test_reuse_public_calendar_after_projection(dtype):
+    pytest.importorskip("mbi")
+    from datetime import date
+
+    import numpy as np  # type: ignore[import-not-found]
+    import polars as pl
+
+    first, last = date(2026, 1, 1), date(2026, 1, 3)
+    labels = np.ma.array([last, last, first], dtype=dtype, mask=[False, True, False])
+    data = pl.LazyFrame({"day": [first, last], "sector": ["A", "B"]})
+    if dtype is not object:
+        data = data.with_columns(pl.col("day").cast(pl.Datetime("ns")))
+
+    context = dp.Context.compositor(
+        data=data,
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(rho=0.25),
+    )
+    keys = {"day": labels, "sector": ["A", "B"]}
+    table = (
+        context.query(rho=0.125)
+        .contingency_table(
+            keys=keys, algorithm=Fixed(queries=[Count(("day", "sector"))])
+        )
+        .release()
+    )
+    # Reuse the same calendar even though the second query omits day.
+    updated = (
+        context.query(rho=0.125)
+        .select("sector")
+        .contingency_table(
+            keys=keys, table=table, algorithm=Fixed(queries=[Count(("sector",))])
+        )
+        .release()
+    )
+    assert updated.keys["day"].equals(table.keys["day"], check_dtypes=True)
+    assert updated.keys["day"].is_null().to_list() == [False, True, False]
+
+
+@pytest.mark.parametrize("unit", ["ns", "us"])
+@pytest.mark.parametrize("zone", [None, "America/New_York"])
+@pytest.mark.parametrize("source", ["list", "array", "masked"])
+def test_public_timestamps(unit, zone, source):
+    pytest.importorskip("mbi")
+    pd = pytest.importorskip("pandas")
+    import polars as pl
+
+    # A list of Timestamp scalars can be read as Python datetimes, rounding
+    # the first public key onto the adjacent group at 1000 ns.
+    times = pl.Series("t", [1000, 1001, -1001] * 100, dtype=pl.Datetime("ns", zone))
+    context = dp.Context.compositor(
+        data=times.cast(pl.Datetime(unit, zone)).to_frame().lazy(),
+        privacy_unit=dp.unit_of(contributions=1),
+        privacy_loss=dp.loss_of(epsilon=1.0),
+    )
+    labels = [
+        pd.Timestamp(1001, unit="ns", tz=zone),
+        None,
+        pd.Timestamp(-1001, unit="ns", tz=zone),
+    ]
+    if source == "array":
+        # pandas returns an object array for a timezone-aware schedule.
+        labels = pd.Series(labels).to_numpy()
+    elif source == "masked":
+        import numpy as np
+
+        labels = np.ma.array(
+            [labels[0], labels[0], labels[2]], mask=[False, True, False]
+        )
+
+    def make():
+        return context.query(epsilon=1.0).contingency_table(
+            keys={"t": labels}, algorithm=Fixed(queries=[Count(("t",))])
+        )
+
+    if unit == "us":
+        with pytest.raises(ValueError, match="timestamp precision"):
+            make()
+    else:
+        result = make().release()
+        assert result.keys["t"].dtype == times.dtype
+        assert result.keys["t"].to_physical().to_list() == [1001, None, -1001]
+
+
+@pytest.mark.parametrize("public", [False, True])
+@pytest.mark.parametrize("zone", [None, "America/New_York"])
+def test_oneway_keeps_distinct_timestamps(monkeypatch, public, zone):
+    pytest.importorskip("mbi")
+    import polars as pl
+    from opendp.domains import _lazyframe_from_domain
+
+    # Adjacent nanoseconds, or the two occurrences of 01:30 on Nov 2, 2025.
+    early, late = (1, 2) if zone is None else (1762061400000000, 1762065000000000)
+    dtype = pl.Datetime("ns" if zone is None else "us", zone)
+    times = pl.Series("t", [late, None, early], dtype=dtype)
+    frame = times.to_frame().lazy()
+    domain = dp.domain_of(frame, infer=True)
+    # Supply fixed released counts so the check is independent of random noise.
+    counts = pl.DataFrame({"t": times.gather([1, 0, 2]), "len": [-1, 7, 3]})
+    monkeypatch.setattr(dp.polars.OnceFrame, "collect", lambda self: counts)
+
+    measure = dp.max_divergence()
+    oneway, _, _ = _make_oneway_marginals(
+        domain,
+        dp.frame_distance(dp.symmetric_distance()),
+        measure if public else dp.approximate(measure),
+        d_in=[dp.polars.Bound(per_group=1)],
+        d_out=1.0 if public else (1.0, 1e-7),
+        keys={"t": times} if public else {},
+        plan=_lazyframe_from_domain(domain),
+        unknown_only=False,
+        has_prior_total=False,
+        release_total=False,
+    )
+    keys, (release,) = oneway(frame)
+    if public:
+        assert release.noisy_measurement.tolist() == [7, -1, 3]
+    else:
+        assert keys["t"].dtype == dtype
+        assert keys["t"].to_physical().to_list() == [early, late, None]
+        assert release.noisy_measurement.tolist() == [3, 7]
+        assert release.query == SelectPrefixQuery(2)
+
+
 def test_make_oneway_marginals_releases_total():
     pytest.importorskip("mbi")
     import polars as pl  # type: ignore[import-not-found]

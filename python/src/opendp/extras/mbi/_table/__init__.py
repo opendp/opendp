@@ -2,9 +2,9 @@
 
 from math import sqrt
 from dataclasses import dataclass, field, replace
+from datetime import date, datetime
 from typing import (
     Any,
-    Iterator,
     Literal,
     Mapping,
     Optional,
@@ -247,6 +247,7 @@ def make_contingency_table(
         assert_features("honest-but-curious")
 
     import_optional_dependency("mbi")
+    import numpy as np
     import polars as pl
     import mbi
 
@@ -254,11 +255,61 @@ def make_contingency_table(
     algorithm = _check_and_snapshot_algorithm(algorithm)
     plan = _lazyframe_from_domain(input_domain)
     schema = plan.collect_schema()
+    keys = dict(keys or {})
+    for col, values in keys.items():
+        dtype = schema.get(col)
+        # A later query can reuse the same calendar without selecting its column.
+        if dtype is None and table is not None and col in table.keys:
+            dtype = table.keys[col].dtype
+        array = values if isinstance(values, np.ndarray) and values.ndim == 1 else None
+        if not isinstance(dtype, pl.Datetime) and not (
+            dtype == pl.Date and array is not None
+        ):
+            continue
+        if array is not None and array.dtype.kind == "O":
+            # pandas exports dates and timezone-aware timestamps as objects.
+            # tolist() keeps masked positions as None.
+            labels = array.tolist()
+            if dtype == pl.Date:
+                import sys
+
+                # NaT is a datetime subclass. Only look for it if pandas is loaded.
+                nat = getattr(sys.modules.get("pandas"), "NaT", None)
+                labels = [None if v is nat else v for v in labels]
+                # datetime subclasses date. Don't silently discard the time.
+                if all(v is None or type(v) is date for v in labels):
+                    keys[col] = labels
+                continue
+            if all(v is None or isinstance(v, datetime) for v in labels):
+                keys[col] = values = labels
+        if isinstance(values, np.ndarray) and values.dtype.kind == "M":
+            # Polars ignores NumPy masks. Resolve missing timestamps in the
+            # source unit before casting so NaT is never rescaled as an integer.
+            if isinstance(values, np.ma.MaskedArray):
+                values = values.filled(np.datetime64("NaT", "ns"))
+            keys[col] = pl.Series(col, values)
+        elif isinstance(values, Sequence) and any(
+            getattr(value, "nanosecond", 0) for value in values
+        ):
+            # Lists of pandas Timestamps otherwise lose sub-microsecond precision.
+            pa = import_optional_dependency("pyarrow")
+            keys[col] = pa.array(values, type=pa.timestamp("ns"), from_pandas=True)
 
     keys_pl: dict[str, pl.Series] = {
         col: _unique(_with_null(pl.Series(col, keyset, dtype=schema.get(col))), "keys")
         for col, keyset in (keys or dict()).items()
     }
+
+    # A cast from ns to us can silently move a public key onto another group.
+    # Compare only the supplied labels, before any appended null cell.
+    for col, values in keys.items():
+        labels = keys_pl[col]
+        if isinstance(labels.dtype, pl.Datetime):
+            original = pl.Series(col, values)
+            if isinstance(original.dtype, pl.Datetime) and not original.equals(
+                labels.head(len(original)).cast(original.dtype)
+            ):
+                raise ValueError(f'keys for "{col}" lose timestamp precision')
 
     cuts_pl: dict[str, pl.Series] = {
         col: _validate_cuts(pl.Series(col, cutset, dtype=schema.get(col)))
@@ -617,35 +668,28 @@ def _make_oneway_marginals(
                 )
 
             for name, count in zip(names, counts):
-                count = count.sort(name)
-                lookup = dict(zip(count[name], count["len"]))
-
+                # Keep keys in Polars. Python datetimes can lose nanoseconds or
+                # compare equal across the two occurrences of a repeated hour.
                 if name in keys:
-                    values_iter: Iterator[int] = (lookup[k] for k in keys[name])
-                    values = np.fromiter(values_iter, dtype=np.int64)
+                    values = keys[name].replace_strict(
+                        count[name], count["len"], return_dtype=pl.Int64
+                    )
                     lm_counts.append(
-                        LinearMeasurement(values, clique=[name], stddev=std)
+                        LinearMeasurement(values.to_numpy(), clique=[name], stddev=std)
                     )
                 else:
-                    dtype = count[name].dtype
-                    observed_keys = [key for key in lookup if key is not None]
-
+                    observed = count.drop_nulls(name).sort(name)
                     # Null represents both actual nulls and values omitted by
                     # private key discovery. Keep it as a latent final cell.
-                    new_keys[name] = pl.Series(
-                        name, [*observed_keys, None], dtype=dtype
-                    )
+                    new_keys[name] = _with_null(observed[name])
 
-                    if observed_keys:
-                        values = np.fromiter(
-                            (lookup[key] for key in observed_keys), dtype=np.int64
-                        )
+                    if observed.height:
                         lm_counts.append(
                             LinearMeasurement(
-                                values,
+                                observed["len"].cast(pl.Int64).to_numpy(),
                                 clique=[name],
                                 stddev=std,
-                                query=SelectPrefixQuery(len(observed_keys)),
+                                query=SelectPrefixQuery(observed.height),
                             )
                         )
 
