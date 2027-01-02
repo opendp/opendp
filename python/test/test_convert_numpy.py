@@ -65,6 +65,54 @@ def test_numpy_vec_input_uses_ndarray_loader():
     assert list(result) == [1, 2, 3]
 
 
+def test_numpy_readonly_vector():
+    # Arrow and Polars can return read-only views of numeric columns.
+    data = np.frombuffer(np.array([1, 2, 3], dtype=np.int32).tobytes(), dtype=np.int32)
+
+    assert dp.vector_domain(dp.atom_domain(T=dp.i32)).member(data)
+    np.testing.assert_array_equal(dp.as_array()(data), [1, 2, 3])
+    assert not data.flags.writeable
+
+
+@pytest.mark.parametrize("readonly", [True, False])
+def test_numpy_masked_vector(readonly):
+    values = np.array([3, 99, 7], dtype=np.int32)
+    values.flags.writeable = not readonly
+    data = np.ma.masked_equal(values, 99, copy=False)
+
+    with pytest.raises(TypeError, match="masked values"):
+        dp.as_array()(data)
+    with pytest.warns(UserWarning, match="masked values"):
+        assert not dp.vector_domain(dp.atom_domain(T=dp.i32)).member(data)
+
+    np.testing.assert_array_equal(dp.as_array()(data.filled(0)), [3, 0, 7])
+    np.testing.assert_array_equal(dp.as_array()(data.compressed()), [3, 7])
+
+
+def test_numpy_masked_list():
+    data = np.ma.masked_equal(np.array([3.0, 99.0, 7.0]), 99.0)
+
+    with pytest.raises(TypeError, match="masked values"):
+        dp.as_array()(list(data))
+
+    np.testing.assert_array_equal(
+        dp.as_array()(list(data.filled(np.nan))), [3, np.nan, 7]
+    )
+    np.testing.assert_array_equal(dp.as_array()(list(data.compressed())), [3, 7])
+
+
+@pytest.mark.parametrize("type_name", ["Vec<f32>", "Vec<f64>"])
+def test_numpy_masked_iterator(type_name):
+    missing = np.ma.array(99.0, mask=True)
+    with pytest.raises(TypeError, match="masked values"):
+        py_to_c(iter([3.0, missing, 7.0]), AnyObjectPtr, type_name=type_name)
+
+
+def test_numpy_vector_with_no_masked_values():
+    data = np.ma.array([3, 7], mask=[False, False], dtype=np.int32)
+    np.testing.assert_array_equal(dp.as_array()(data), [3, 7])
+
+
 def test_numpy_ndarray_validation():
     type_name = RuntimeType("NDArray", ["i32"])
 

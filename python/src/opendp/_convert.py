@@ -49,6 +49,7 @@ _NUMPY_COMPATIBLE_ATOM_TYPES = frozenset(ATOM_MAP) - {
     "AnyMeasurementPtr",
     "AnyTransformationPtr",
 }
+_MASKED_VALUES_ERROR = "Fill or remove masked values before converting to a vector."
 
 
 def _numpy_dtype_for_rust_type(type_name: str) -> Any:
@@ -572,8 +573,15 @@ def _vector_to_slice(val: Sequence[Any], type_name: RuntimeType) -> FfiSlicePtr:
         array = domain_array_type(*val)  # type: ignore[operator]
         return _wrap_in_slice(array, len(val))
 
-    # remaining inner types should be atomic
-    val = [_check_and_cast_scalar(inner_type_name, v) for v in val]
+    # Iterating a masked array leaves masked entries in the list. Casting
+    # them to floats would implicitly fill those entries with NaN.
+    ndarray = np.ndarray if np is not None else ()
+    converted = []
+    for v in val:
+        if isinstance(v, ndarray) and np.ma.is_masked(v):
+            raise TypeError(_MASKED_VALUES_ERROR)
+        converted.append(_check_and_cast_scalar(inner_type_name, v))
+    val = converted
 
     if inner_type_name == "String":
 
@@ -652,7 +660,14 @@ def _numpy_to_slice(val, type_name: RuntimeType) -> FfiSlicePtr:
     if val.dtype != np.dtype(np_dtype):
         raise TypeError(f"Expected dtype {np.dtype(np_dtype)}, got {val.dtype}.")
 
+    # ascontiguousarray drops the mask and exposes the underlying values.
+    if np.ma.is_masked(val):
+        raise TypeError(_MASKED_VALUES_ERROR)
+
     contiguous = np.ascontiguousarray(val)
+    # ascontiguousarray can return a read-only view, which as_ctypes rejects.
+    if not contiguous.flags.writeable:
+        contiguous = contiguous.copy()
     array = np.ctypeslib.as_ctypes(contiguous)
     ffi_slice = _wrap_in_slice(array, len(contiguous))
     ffi_slice.depends_on(contiguous, array)
