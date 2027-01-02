@@ -1851,6 +1851,28 @@ def _b64_str_to_bytes(b64_str):
     return BytesIO(serialized_polars)
 
 
+def _atom_domain_kwargs(kwargs):
+    # T already records the inferred numeric type. Encode just the scalar
+    # values without changing the domain's original constructor arguments.
+    np = import_optional_dependency("numpy", raise_error=False)
+    if np is None:
+        return kwargs
+
+    kwargs = kwargs.copy()
+    bounds = kwargs.get("bounds")
+    if isinstance(bounds, tuple):
+        kwargs["bounds"] = tuple(
+            v.item() if isinstance(v, (np.integer, np.floating)) else v for v in bounds
+        )
+    if isinstance(kwargs.get("nan"), np.bool_):
+        kwargs["nan"] = kwargs["nan"].item()
+    return kwargs
+
+
+def _is_domain_constructor(spec, name):
+    return spec.get(_MODULE_FLAG) == "domains" and spec.get(_FUNCTION_FLAG) == name
+
+
 class _Encoder(json.JSONEncoder):
     def default(self, obj):
         # Basic types:
@@ -1874,9 +1896,44 @@ class _Encoder(json.JSONEncoder):
         if isinstance(obj, Margin):
             return {_MARGIN_FLAG: self.default(asdict(obj))}
 
+        from opendp.typing import RuntimeType
+
+        # Inferred type arguments such as AtomDomain<i64> can occur in constructor metadata.
+        # Subclasses may need more than origin and args to reconstruct them.
+        if type(obj) is RuntimeType:
+            return {
+                _FUNCTION_FLAG: "RuntimeType",
+                _MODULE_FLAG: "typing",
+                _KWARGS_FLAG: {"origin": obj.origin, "args": self.default(obj.args)},
+                "__version__": __version__,
+            }
+
         # OpenDP specific:
         if hasattr(obj, "__opendp_dict__"):
-            return self.default({**obj.__opendp_dict__, "__version__": __version__})
+            spec = {**obj.__opendp_dict__, "__version__": __version__}
+            if isinstance(obj, AtomDomain):
+                spec[_KWARGS_FLAG] = _atom_domain_kwargs(spec[_KWARGS_FLAG])
+            elif _is_domain_constructor(spec, "array_domain"):
+                # Only convert immutable scalars, not arrays that may have changed.
+                np = import_optional_dependency("numpy", raise_error=False)
+                kwargs = spec[_KWARGS_FLAG]
+                width = kwargs["width"]
+                if np is not None and isinstance(width, np.integer):
+                    spec[_KWARGS_FLAG] = {**kwargs, "width": width.item()}
+            elif _is_domain_constructor(spec, "enum_domain"):
+                from opendp.domains import enum_domain
+
+                # Only encode declared categories, never arbitrary Series.
+                categories = spec[_KWARGS_FLAG]["categories"].clone()
+                if enum_domain(categories) != obj:
+                    raise ValueError("Enum categories have changed since construction")
+                spec[_KWARGS_FLAG] = {
+                    "categories": {
+                        "name": categories.name,
+                        "values": categories.to_list(),
+                    }
+                }
+            return self.default(spec)
 
         stateful_error_msg = (
             f"OpenDP JSON Encoder does not handle instances of {type(obj)}: "
@@ -1933,7 +1990,14 @@ def _deserialization_hook(dp_dict):
         _check_version(dp_dict)
         module = importlib.import_module(f"opendp.{dp_dict[_MODULE_FLAG]}")
         func = getattr(module, dp_dict[_FUNCTION_FLAG])
-        return func(**dp_dict.get(_KWARGS_FLAG, {}))
+        kwargs = dp_dict.get(_KWARGS_FLAG, {})
+        if _is_domain_constructor(dp_dict, "enum_domain"):
+            pl = import_optional_dependency("polars")
+            categories = kwargs["categories"]
+            kwargs["categories"] = pl.Series(
+                categories["name"], categories["values"], dtype=pl.String
+            )
+        return func(**kwargs)
     if _TUPLE_FLAG in dp_dict:
         return tuple(dp_dict[_TUPLE_FLAG])
     pl = import_optional_dependency("polars", raise_error=False)

@@ -1,5 +1,6 @@
 import json
 import re
+import sys
 
 from opendp.extras.polars import Margin
 import pytest
@@ -26,6 +27,7 @@ odometer = dp.c.make_fully_adaptive_composition(
         input_space,
         # Domains:
         atom,
+        dp.option_domain(atom),
         dp.categorical_domain(),
         dp.series_domain("A", atom),
         dp.lazyframe_domain([dp.series_domain("A", atom)]),
@@ -66,6 +68,70 @@ def test_serializable_equal(dp_obj):
     # (We should remember that if the first serialization
     #  dropped some detail, this test wouldn't catch it.)
     assert serialized == dp.serialize(deserialized)
+
+
+@pytest.mark.parametrize(
+    "dtype, bounds",
+    [
+        # Numeric tuple types supported by the Rust debug build.
+        ("int32", (0, 99)),
+        ("uint32", (2**31 + 1, 2**31 + 9)),
+        ("float64", (0.0, 0.3)),
+    ],
+)
+def test_numpy_atom_bounds_in_option_domain(dtype, bounds):
+    np = pytest.importorskip("numpy")
+    limits = tuple(np.array(bounds, dtype=dtype))
+    atom = dp.atom_domain(bounds=limits)
+    domain = dp.option_domain(atom)
+
+    restored = dp.deserialize(dp.serialize(domain))
+
+    assert restored == domain
+    assert restored.element_domain.type == atom.type
+    assert restored.element_domain.bounds == tuple(v.item() for v in limits)
+    assert atom.__opendp_dict__["__kwargs__"]["bounds"] is limits
+
+
+def test_numpy_atom_bounds_precision():
+    # Check scalar conversion separately for types omitted from debug builds.
+    np = pytest.importorskip("numpy")
+    from opendp.mod import _atom_domain_kwargs
+
+    for dtype, values in [(np.uint64, (2**63 + 1, 2**63 + 9)), (np.float32, (0, 0.3))]:
+        bounds = tuple(np.array(values, dtype=dtype))
+        encoded = _atom_domain_kwargs({"bounds": bounds})
+        assert json.loads(json.dumps(encoded["bounds"])) == [v.item() for v in bounds]
+
+
+def test_numpy_atom_nan_flag():
+    np = pytest.importorskip("numpy")
+    domain = dp.option_domain(dp.atom_domain(T=dp.f64, nan=np.bool_(False)))
+    assert dp.deserialize(dp.serialize(domain)) == domain
+
+
+def test_numpy_atom_fallback(monkeypatch):
+    domain = dp.option_domain(dp.atom_domain(bounds=(0, 99)))
+    saved = dp.serialize(domain)
+    monkeypatch.setitem(sys.modules, "numpy", None)
+
+    assert dp.serialize(domain) == saved
+    assert dp.deserialize(saved) == domain
+
+
+def test_numpy_atom_bounds_do_not_enable_standalone_scalars():
+    np = pytest.importorskip("numpy")
+    with pytest.raises(Exception, match="OpenDP JSON Encoder does not handle"):
+        dp.serialize(np.int64(99))
+
+
+def test_nested_runtime_type():
+    dtype = dp.RuntimeType.parse("Option<Vec<i64>>")
+    restored = dp.deserialize(dp.serialize(dtype))
+
+    assert type(restored) is dp.RuntimeType
+    assert type(restored.args[0]) is dp.RuntimeType
+    assert restored == dtype
 
 
 @pytest.mark.parametrize(

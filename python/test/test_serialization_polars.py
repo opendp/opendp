@@ -61,6 +61,57 @@ def test_serializable_domain(dp_domain, in_value, out_value):
             assert not domain.member(out_value)
 
 
+def test_serializable_inferred_domain():
+    ages = pl.Series("age", [21, None, 42])
+    domain = dp.domain_of(ages.to_frame().lazy(), infer=True)
+    restored = dp.deserialize(dp.serialize(domain))
+
+    assert restored == domain
+    assert restored.get_series_domain("age").member(ages)
+
+
+@pytest.mark.parametrize("dtype", ["int32", "int64", "uint32", "uint64"])
+def test_serializable_array_numpy_width(dtype):
+    np = pytest.importorskip("numpy")
+    width = np.dtype(dtype).type(3)
+    array = dp.array_domain(dp.atom_domain(T=float), width=width)
+    domain = dp.series_domain("features", dp.option_domain(array))
+
+    restored = dp.deserialize(dp.serialize(domain))
+
+    assert restored == domain
+    assert restored.nullable
+    assert array.__opendp_dict__["__kwargs__"]["width"] is width
+
+
+def test_serializable_inferred_enum():
+    dtype = pl.Enum(["west", "east", "north"])
+    data = pl.Series("region", ["east", None, "west"], dtype=dtype)
+    domain = dp.domain_of(data.to_frame().lazy(), infer=True)
+    restored = dp.deserialize(dp.serialize(domain))
+
+    # Domain equality checks the declared order and the unused category.
+    assert restored == domain
+    assert restored.get_series_domain("region").nullable
+
+
+@pytest.mark.parametrize("labels", [[], ["west", "east"]])
+def test_enum_serialization_is_limited_to_declared_categories(labels):
+    categories = pl.Series("categories", labels, dtype=pl.String)
+    domain = dp.enum_domain(categories)
+    assert dp.deserialize(dp.serialize(domain)) == domain
+    with pytest.raises(Exception, match="OpenDP JSON Encoder does not handle"):
+        dp.serialize(categories)
+
+
+def test_enum_categories_changed_after_construction():
+    categories = pl.Series(["west", "east"])
+    domain = dp.enum_domain(categories)
+    categories[0] = "north"
+    with pytest.raises(ValueError, match="categories have changed"):
+        dp.serialize(domain)
+
+
 @pytest.mark.parametrize(
     "dp_measurement,value,output_type",
     [
